@@ -1,4 +1,4 @@
-# AI视频生成系统配置文件
+# AI剧本生成系统配置文件
 # 支持多API源 + 模块级配置
 
 # ===========================================
@@ -48,66 +48,10 @@ modules:
     temperature: 0.3
     max_tokens: 500
 
-  # 关键帧生成
-  keyframe_generator:
-    source: "openai"
-    model: "gpt-5.2"
-    temperature: 0.7
-    max_tokens: 1500
-
-  keyframe_reviewer:
-    source: "openai"
-    model: "gpt-5.2"
-    temperature: 0.3
-    max_tokens: 500
-
-  # 运镜选择
-  camera_selector:
-    source: "openai"
-    model: "gpt-5.2"
-    temperature: 0.5
-    max_tokens: 1000
-
-  camera_reviewer:
-    source: "openai"
-    model: "gpt-5.2"
-    temperature: 0.3
-    max_tokens: 500
-
-  # 视频生成
-  video_generator:
-    source: "openai"
-    model: "gpt-5.2"
-    temperature: 0.5
-    max_tokens: 1000
-
-  video_reviewer:
-    source: "openai"
-    model: "gpt-5.2"
-    temperature: 0.3
-    max_tokens: 500
-
-# ===========================================
-# 图像生成配置
-# ===========================================
-image_generation:
-  model: "stabilityai/stable-diffusion-xl-base-1.0"
-  image_size: [1024, 1024]
-  num_inference_steps: 50
-
-# ===========================================
-# 视频生成配置
-# ===========================================
-video_generation:
-  fps: 24
-  duration_between_keyframes: 3
-  output_format: "mp4"
-
 # ===========================================
 # 路径配置
 # ===========================================
 paths:
-  camera_movements: "docs/camera_movements.md"
   output_dir: "outputs"
 
 # ===========================================

@@ -12,8 +12,6 @@
 [Phase 3] 剧本生成 → 剧本审核 → 修改优化
     ↓
 [Phase 4] 视觉化设计 → 分镜脚本
-    ↓
-[Phase 5] 关键帧生成 → 运镜选择 → 视频生成
 ```
 
 ---
@@ -276,21 +274,6 @@ storyboard:
 
 ---
 
-## Phase 5: 视频生成（现有流程）
-
-### Step 11-14: 现有Agent流程
-
-| 步骤 | Agent | 输入 | 输出 |
-|------|-------|------|------|
-| 11 | KeyframeGenerator | 分镜脚本 | 关键帧图像 |
-| 12 | KeyframeReviewer | 关键帧序列 | 审核结果 |
-| 13 | CameraSelector | 关键帧+剧本 | 运镜方案 |
-| 14 | CameraReviewer | 运镜方案 | 审核结果 |
-| 15 | VideoGenerator | 关键帧+运镜 | 视频片段 |
-| 16 | VideoReviewer | 视频片段 | 审核结果 |
-
----
-
 ## 完整Agent列表
 
 | # | Agent名称 | 职责 | 自动化程度 |
@@ -305,12 +288,6 @@ storyboard:
 | 8 | ScriptReviewer | 剧本审核 | 全自动 |
 | 9 | VisualDesigner | 视觉设计 | 全自动 |
 | 10 | StoryboardGenerator | 分镜生成 | 全自动 |
-| 11 | KeyframeGenerator | 关键帧生成 | 全自动 |
-| 12 | KeyframeReviewer | 关键帧审核 | 全自动 |
-| 13 | CameraSelector | 运镜选择 | 全自动 |
-| 14 | CameraReviewer | 运镜审核 | 全自动 |
-| 15 | VideoGenerator | 视频生成 | 全自动 |
-| 16 | VideoReviewer | 视频审核 | 全自动 |
 
 ---
 
@@ -367,22 +344,7 @@ storyboard:
 └─────────────────┘
     │
     ▼
-┌─────────────────┐     ┌─────────────────┐
-│ KeyframeGenerator│ ←─→│ KeyframeReviewer│
-└─────────────────┘     └─────────────────┘
-    │
-    ▼
-┌─────────────────┐     ┌─────────────────┐
-│ CameraSelector  │ ←─→ │ CameraReviewer  │
-└─────────────────┘     └─────────────────┘
-    │
-    ▼
-┌─────────────────┐     ┌─────────────────┐
-│ VideoGenerator  │ ←─→ │ VideoReviewer   │
-└─────────────────┘     └─────────────────┘
-    │
-    ▼
-最终视频输出
+分镜脚本输出（后续视频生成流程已移除）
 ```
 
 ---
@@ -403,8 +365,3 @@ storyboard:
 ### 第三阶段
 - [ ] VisualDesigner
 - [ ] StoryboardGenerator
-
-### 第四阶段
-- [ ] KeyframeGenerator
-- [ ] CameraSelector
-- [ ] VideoGenerator

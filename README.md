@@ -1,8 +1,8 @@
-# AI视频生成系统
+# AI剧本生成系统
 
 ## 项目概述
 
-本项目是一个基于AI的自动化视频生成系统，使用LangChain框架整合多个AI模型，实现从灵感到视频的全流程生成。
+本项目是一个基于AI的自动化剧本生成系统，使用LangChain框架整合多个AI模型，实现从灵感到剧本的结构化生成。
 
 **创作流程：**
 ```
@@ -11,8 +11,6 @@ Stage 1: 概念设计（灵感→主题→角色→类型）
 Stage 2: 剧本结构（待实现）
     ↓
 Stage 3: 剧本撰写
-    ↓
-关键帧生成 → 运镜选择 → 视频生成
 ```
 
 ## 核心功能
@@ -24,7 +22,7 @@ Stage 3: 剧本撰写
   - 相似度检索和分数过滤
 - **RAGRetriever**: 高级检索接口
   - 为各阶段提供参考案例
-  - 支持概念库、剧本库、角色库、运镜库等
+  - 支持概念库、剧本库、角色库等
 - **DocumentLoader**: 文档加载器
   - 支持Markdown、TXT、PDF格式
 - **EmbeddingManager**: 嵌入模型管理
@@ -91,26 +89,6 @@ Stage 3: 剧本撰写
 - **ScriptGenerator**: 基于概念设计生成完整剧本
 - **ScriptReviewer**: 审核剧本质量和可视化可行性
 
-### 视频生成阶段
-
-#### 关键帧生成模块
-- **KeyframeGenerator**: 使用Stable Diffusion生成关键帧图像
-- **KeyframeReviewer**: 审核关键帧一致性
-
-#### 运镜选择模块
-- **CameraSelector**: 智能选择运镜方式
-- **CameraReviewer**: 审核运镜合理性
-- 支持8种运镜方式（推镜头、拉镜头、平移等）
-
-#### 视频生成模块
-- **VideoGenerator**: 生成关键帧间的过渡视频
-- **VideoReviewer**: 审核视频质量
-- 支持视频片段合并
-
-#### 主流程编排
-- **VideoPipeline**: 整合所有模块的端到端流程
-- 自动化审核与重试机制
-
 ## 项目结构
 
 ```
@@ -129,7 +107,7 @@ video_generate/
 │   ├── crag_architecture.md       # CRAG架构设计
 │   ├── crag_usage_examples.md     # CRAG使用示例
 │   ├── workflow.md                # 工作流程详解
-│   └── camera_movements.md        # 运镜方式库
+│   └── ...
 ├── scripts/
 │   └── build_knowledge_base.py    # 知识库构建脚本
 ├── src/
@@ -162,18 +140,6 @@ video_generate/
 │   │       ├── generator.py      # ScriptGenerator
 │   │       ├── reviewer.py       # ScriptReviewer
 │   │       └── script_parser.py  # ChineseScriptParser
-│   ├── keyframe_generator/        # 关键帧生成
-│   │   └── generator.py
-│   ├── camera_selector/           # 运镜选择
-│   │   └── selector.py
-│   ├── video_generator/           # 视频生成
-│   │   └── generator.py
-│   ├── reviewers/                 # 其他审核模块
-│   │   ├── keyframe_reviewer.py
-│   │   ├── camera_reviewer.py
-│   │   └── video_reviewer.py
-│   └── pipeline/                  # 主流程编排
-│       └── pipeline.py
 ├── data/                          # 数据目录
 │   ├── knowledge_base/            # 知识库源文档
 │   │   ├── conceptual/            # 概念设计知识库（哲学思想）
@@ -388,6 +354,7 @@ print(f"角色数量: {len(design.initial_characters)}")
 
 ```python
 from src.script_generator import ScriptGenerator, ScriptReviewer
+from src.models import ReviewStatus
 
 # 创建生成器
 generator = ScriptGenerator()
@@ -399,29 +366,12 @@ script = generator.generate(theme="一个程序员的一天")
 reviewer = ScriptReviewer()
 status, feedback = reviewer.review(script)
 
-if status == "rejected":
+if status == ReviewStatus.REJECTED:
     # 根据反馈重新生成
     script = generator.regenerate_with_feedback(script, feedback)
 
 print(f"场景数量: {len(script.scenes)}")
 print(script.content)
-```
-
-### 完整流程
-
-```python
-from src.pipeline import VideoPipeline
-
-# 创建流程
-pipeline = VideoPipeline()
-
-# 生成视频
-final_video = pipeline.generate_video(
-    theme="一个程序员的一天",
-    style_prefix="cinematic, high quality, 4k"
-)
-
-print(f"视频已生成: {final_video.final_video_path}")
 ```
 
 ## 配置说明
@@ -518,8 +468,6 @@ crag:
 - **框架**: LangChain
 - **LLM**: OpenAI GPT-4 / 兼容API（DeepSeek, 本地模型等）
 - **RAG**: ChromaDB（向量数据库）+ OpenAI Embeddings
-- **图像生成**: Stable Diffusion XL
-- **视频处理**: OpenCV, FFmpeg
 - **数据验证**: Pydantic
 - **配置管理**: YAML + python-dotenv
 
@@ -528,7 +476,7 @@ crag:
 详细流程请参考：
 - [导演创作流程](docs/director_workflow.md)
 - [Agent实现方案](docs/agent_workflow_design.md)
-- [工作流程详解](docs/workflow.md)
+- [剧本工作流程详解](docs/script_workflow.md)
 - [RAG使用手册](docs/rag_user_guide.md)
 - [CRAG架构设计](docs/crag_architecture.md)
 
@@ -540,7 +488,7 @@ crag:
 └──────────────┘     └──────────────┘     └──────────────┘
         ↓
 ┌──────────────┐     ┌──────────────┐     ┌──────────────┐
-│ 关键帧生成   │ ──> │ 运镜选择     │ ──> │ 视频生成     │
+（关键帧/运镜/视频生成模块已移除，当前仅保留文本剧本生成流程）
 │ + 审核       │     │ + 审核       │     │ + 审核       │
 └──────────────┘     └──────────────┘     └──────────────┘
 ```
@@ -661,10 +609,6 @@ text_splitter = RecursiveCharacterTextSplitter()
 
 ## 扩展功能
 
-### 添加新的运镜方式
-
-编辑 `docs/camera_movements.md`，添加新的运镜定义。
-
 ### 添加新的API源
 
 在 `config/config.yaml` 的 `api_sources` 中添加：
@@ -675,10 +619,6 @@ api_sources:
     base_url: "https://your-api.com/v1"
     api_key_env: "CUSTOM_API_KEY"
 ```
-
-### 集成专业视频生成API
-
-在 `src/video_generator/generator.py` 的 `_generate_with_api` 方法中集成Runway, Pika Labs等API。
 
 ### 添加新的Stage
 
@@ -727,7 +667,7 @@ python test_code/test_openai_config.py
 
 ## 注意事项
 
-1. **GPU需求**: 关键帧生成需要GPU支持（Stable Diffusion）
+1. **GPU需求**: 当前流程仅生成文本剧本，无需GPU
 2. **API费用**: 使用OpenAI和Stability API会产生费用
 3. **存储空间**: 生成的图像和视频会占用较大空间
 4. **test_code目录**: 该目录不会提交到Git（已在.gitignore中）
@@ -764,10 +704,6 @@ python test_code/test_openai_config.py
 - [x] **Stage 3: 剧本撰写阶段**
   - [x] ScriptGenerator
   - [x] ScriptReviewer
-- [ ] **Stage 4-6: 视频生成阶段**（基础实现）
-  - [ ] KeyframeGenerator
-  - [ ] CameraSelector
-  - [ ] VideoGenerator
 
 ## License
 

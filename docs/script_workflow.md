@@ -32,7 +32,7 @@
 └───────────────────────────────────────────────────────────┘
         │
         ▼
-    后续视频生成流程...
+    （后续视频生成流程已移除）
 ```
 
 ---
@@ -259,7 +259,7 @@ review_status: "approved"
        ↓
 4. ScriptReviewer.review(script)
        ↓
-   ┌─── approved ───→ 进入视频生成
+   ┌─── approved ───→ 输出剧本
    │
    └─── rejected ───→ ScriptGenerator.regenerate_with_feedback(script, feedback)
                               ↓
