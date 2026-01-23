@@ -1,7 +1,7 @@
 """
 概念知识库专用文档加载器
 
-���对哲学概念知识库的结构化加载与智能分块
+针对哲学概念知识库的结构化加载与智能分块
 """
 import re
 from pathlib import Path
@@ -295,7 +295,7 @@ def build_conceptual_knowledge_base(
         source_path: 知识库源文件路径
         kb_name: 知识库名称
     """
-    from src.rag import KnowledgeBase
+    from .knowledge_base import KnowledgeBase
 
     # 加载文档
     loader = ConceptualKnowledgeLoader(source_path)
@@ -315,7 +315,7 @@ def build_conceptual_knowledge_base(
 
     # 构建知识库
     kb = KnowledgeBase(kb_name)
-    kb.add_documents_from_list(documents)
+    kb.build_index(documents)
 
     print(f"知识库 '{kb_name}' 构建完成")
 

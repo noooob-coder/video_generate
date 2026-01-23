@@ -41,7 +41,7 @@ class ScriptGenerator(IGenerator):
 
         messages = [
             SystemMessage(content=system_prompt),
-            HumanMessage(content=f"请基于以下主题创作一个短视频剧本：{theme}")
+            HumanMessage(content=f"请基于以下主题创作一个短片剧本：{theme}")
         ]
 
         script_content = self._llm_provider.invoke(messages)
@@ -63,7 +63,7 @@ class ScriptGenerator(IGenerator):
 
         # 第一轮：原始请求
         self._llm_provider.chat(
-            HumanMessage(content=f"请基于以下主题创作一个短视频剧本：{script.theme}")
+            HumanMessage(content=f"请基于以下主题创作一个短片剧本：{script.theme}")
         )
 
         # 第二轮：提供之前的剧本

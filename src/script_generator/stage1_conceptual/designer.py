@@ -109,7 +109,7 @@ class ConceptualDesigner:
 
             return ConceptualDesign(
                 inspiration_source=data.get("inspiration_source", original_input),
-                inspiration_type=data.get("inspiration_type", "���他"),
+                inspiration_type=data.get("inspiration_type", "其他"),
                 core_theme=data.get("core_theme", ""),
                 theme_statement=data.get("theme_statement", ""),
                 emotional_goal=data.get("emotional_goal", ""),
@@ -122,7 +122,7 @@ class ConceptualDesigner:
             )
 
         except json.JSONDecodeError:
-            # 如果无法解析JSON，��取��键信息
+            # 如果无法解析JSON，提取关键信息
             return self._fallback_parse(response, original_input)
 
     def _fallback_parse(self, response: str, original_input: str) -> ConceptualDesign:

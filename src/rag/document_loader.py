@@ -1,139 +1,79 @@
 """
-文档加载器
+Document loader for building local knowledge bases.
 
-加载不同格式的文档：
-- Markdown (.md)
-- 文本文件 (.txt)
-- PDF (.pdf)
+This implementation is intentionally lightweight and avoids pulling in optional
+deps from `langchain_community` that may transitively import heavy NLP stacks.
 """
-from typing import List
+
+from __future__ import annotations
+
 from pathlib import Path
+from typing import List, Optional
+
 from langchain_core.documents import Document
-from langchain_community.document_loaders import (
-    TextLoader,
-    DirectoryLoader,
-)
 
 
 class DocumentLoader:
-    """
-    文档加载器
-
-    支持加载单个文件或整个目录
-    """
-
-    def __init__(self):
-        """初始化文档加载器"""
-        pass
+    """Load local files/directories into LangChain `Document` objects."""
 
     def load_file(self, file_path: str) -> List[Document]:
-        """
-        加载单个文件
-
-        Args:
-            file_path: 文件路径
-
-        Returns:
-            文档列表
-        """
         path = Path(file_path)
-
         if not path.exists():
-            raise FileNotFoundError(f"文件不存在: {file_path}")
+            raise FileNotFoundError(f"File not found: {file_path}")
+        if path.is_dir():
+            raise ValueError(f"Expected a file, got a directory: {file_path}")
 
-        # 根据文件扩展名选择加载器
         suffix = path.suffix.lower()
 
-        if suffix in ['.md', '.txt']:
-            loader = TextLoader(str(path), encoding='utf-8')
-            return loader.load()
-        elif suffix == '.pdf':
-            return self._load_pdf(str(path))
-        else:
-            # 默认作为文本文件加载
-            loader = TextLoader(str(path), encoding='utf-8')
-            return loader.load()
+        if suffix in {".md", ".txt"}:
+            content = path.read_text(encoding="utf-8")
+            return [Document(page_content=content, metadata={"source": str(path)})]
+
+        if suffix == ".pdf":
+            return self._load_pdf(path)
+
+        # Fallback: treat as UTF-8 text
+        content = path.read_text(encoding="utf-8")
+        return [Document(page_content=content, metadata={"source": str(path)})]
 
     def load_directory(
         self,
         directory_path: str,
         glob_pattern: str = "**/*.md",
-        recursive: bool = True
+        recursive: bool = True,
     ) -> List[Document]:
-        """
-        加载目录中的所有文档
+        base = Path(directory_path)
+        if not base.exists():
+            raise FileNotFoundError(f"Directory not found: {directory_path}")
+        if not base.is_dir():
+            raise ValueError(f"Expected a directory: {directory_path}")
 
-        Args:
-            directory_path: 目录路径
-            glob_pattern: 文件匹配模式（默认Markdown）
-            recursive: 是否递归子目录
+        paths = base.rglob(glob_pattern) if recursive else base.glob(glob_pattern)
+        documents: List[Document] = []
 
-        Returns:
-            文档列表
-        """
-        path = Path(directory_path)
-
-        if not path.exists():
-            raise FileNotFoundError(f"目录不存在: {directory_path}")
-
-        if not path.is_dir():
-            raise ValueError(f"不是目录: {directory_path}")
-
-        # 使用DirectoryLoader加载
-        loader = DirectoryLoader(
-            str(path),
-            glob=glob_pattern,
-            recursive=recursive,
-            loader_cls=TextLoader,
-            loader_kwargs={'encoding': 'utf-8'}
-        )
-
-        documents = loader.load()
-
-        print(f"从 {directory_path} 加载了 {len(documents)} 个文档")
+        for path in paths:
+            if not path.is_file():
+                continue
+            if path.name.startswith("."):
+                continue
+            documents.extend(self.load_file(str(path)))
 
         return documents
 
-    def _load_pdf(self, file_path: str) -> List[Document]:
-        """
-        加载PDF文件
+    def create_document(self, content: str, metadata: Optional[dict] = None) -> Document:
+        return Document(page_content=content, metadata=metadata or {})
 
-        Args:
-            file_path: PDF文件路径
-
-        Returns:
-            文档列表
-        """
+    def _load_pdf(self, path: Path) -> List[Document]:
         try:
-            from langchain_community.document_loaders import PyPDFLoader
+            from pypdf import PdfReader
+        except Exception as e:  # pragma: no cover
+            raise ImportError("PDF support requires `pypdf` (pip install pypdf).") from e
 
-            loader = PyPDFLoader(file_path)
-            return loader.load()
+        reader = PdfReader(str(path))
+        texts: List[str] = []
+        for page in reader.pages:
+            texts.append(page.extract_text() or "")
 
-        except ImportError:
-            raise ImportError(
-                "需要安装pypdf以支持PDF: pip install pypdf"
-            )
+        content = "\n\n".join(texts).strip()
+        return [Document(page_content=content, metadata={"source": str(path)})]
 
-    def create_document(
-        self,
-        content: str,
-        metadata: dict = None
-    ) -> Document:
-        """
-        手动创建文档对象
-
-        Args:
-            content: 文档内容
-            metadata: 元数据（可选）
-
-        Returns:
-            Document对象
-        """
-        if metadata is None:
-            metadata = {}
-
-        return Document(
-            page_content=content,
-            metadata=metadata
-        )
