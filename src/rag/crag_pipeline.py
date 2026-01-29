@@ -3,7 +3,9 @@ CRAG Pipeline
 
 整合查询重写、检索评估、知识融合的完整流程
 """
-from typing import List, Tuple, Optional, Dict
+from __future__ import annotations
+
+from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 from langchain_core.documents import Document
 
 from ..core import ConfigManager
@@ -47,9 +49,15 @@ class CRAGPipeline:
 
         # 初始化组件
         self._knowledge_base = KnowledgeBase(kb_name, config_manager=config_manager)
-        self._knowledge_base.load()
+        if not self._knowledge_base.load():
+            raise RuntimeError(
+                f"Knowledge base '{kb_name}' is not available. "
+                f"Build it first: python scripts/build_knowledge_base.py --type conceptual "
+                f"--conceptual-kb-name {kb_name}"
+            )
 
-        self._query_rewriter = QueryRewriter() if enable_query_rewrite else None
+        max_rewrites = int(self._config_manager.get("crag.query_rewrite.max_rewrites", 2))
+        self._query_rewriter = QueryRewriter(max_rewrites=max_rewrites) if enable_query_rewrite else None
         self._retrieval_evaluator = RetrievalEvaluator()
         self._knowledge_fusion = KnowledgeFusion()
 
@@ -105,33 +113,54 @@ class CRAGPipeline:
             print(f"{'='*60}")
             print(f"原始查询: {query}")
 
-        metadata = {
+        metadata: Dict[str, Any] = {
             "original_query": query,
             "rewritten_queries": [],
             "retrieval_quality": None,
             "web_search_used": False,
             "num_internal_docs": 0,
-            "num_external_docs": 0
+            "num_external_docs": 0,
+            # Traceability helpers (JSON-friendly).
+            "bootstrap_document_infos": [],
+            "document_infos": [],
         }
 
-        # 步骤1: 查询重写（可选）
+        # 步骤1: bootstrap 检索（用于提取 KB 术语，确保改写“立足于数据库”）
+        bootstrap_docs = self._knowledge_base.search_with_score(
+            query,
+            top_k=top_k * 2,
+            score_threshold=0.0,
+        )
+        bootstrap_docs = self._knowledge_fusion.fuse(bootstrap_docs, [])
+        metadata["bootstrap_document_infos"] = [self._to_document_info(d, s) for d, s in bootstrap_docs]
+
+        allowed_terms = self._collect_allowed_terms(bootstrap_docs)
+        rewrite_context = self._build_rewrite_context(bootstrap_docs, allowed_terms)
+
+        # 步骤2: 查询重写（可选）
         queries_to_search = [query]
         if self._enable_query_rewrite and self._query_rewriter:
-            rewritten = self._query_rewriter.rewrite(query)
-            if rewritten and rewritten != [query]:
-                queries_to_search = rewritten
+            rewritten = self._query_rewriter.rewrite(
+                query,
+                context=rewrite_context,
+                allowed_terms=sorted(allowed_terms),
+            )
+            rewritten = [q for q in rewritten if q and q.strip()]
+            rewritten = [q.strip() for q in rewritten if q.strip() and q.strip() != query]
+            if rewritten:
+                queries_to_search = [query] + rewritten
                 metadata["rewritten_queries"] = rewritten
                 self._stats["query_rewrites"] += 1
 
                 if verbose:
-                    print(f"\n[查询重写]")
+                    print("\n[查询重写]")
                     for i, q in enumerate(rewritten, 1):
                         print(f"  {i}. {q}")
 
-        # 步骤2: 知识库检索
-        all_internal_docs = []
+        # 步骤3: 知识库检索
+        all_internal_docs: List[Tuple[Document, float]] = []
         for q in queries_to_search:
-            docs = self._knowledge_base.search_with_score(q, top_k=top_k * 2)
+            docs = self._knowledge_base.search_with_score(q, top_k=top_k * 2, score_threshold=0.0)
             all_internal_docs.extend(docs)
 
         # 去重并排序
@@ -140,7 +169,7 @@ class CRAGPipeline:
         if verbose:
             print(f"\n[内部检索] 找到 {len(all_internal_docs)} 个文档")
 
-        # 步骤3: 质量评估
+        # 步骤4: 质量评估
         retrieval_quality = self._retrieval_evaluator.evaluate_retrieval(
             query,
             all_internal_docs
@@ -158,7 +187,7 @@ class CRAGPipeline:
         else:
             self._stats["quality_bad"] += 1
 
-        # 步骤4: 纠正措施
+        # 步骤5: 纠正措施
         external_docs = []
 
         if retrieval_quality == RetrievalQuality.AMBIGUOUS:
@@ -191,7 +220,7 @@ class CRAGPipeline:
                 if verbose:
                     print("[纠正措施] Web搜索未启用，保留现有结果")
 
-        # 步骤5: 知识融合
+        # 步骤6: 知识融合
         final_docs = self._knowledge_fusion.fuse(
             all_internal_docs,
             external_docs
@@ -206,7 +235,12 @@ class CRAGPipeline:
             print(f"  外部文档: {metadata['num_external_docs']}")
             print(f"  总计: {len(final_docs)}")
 
-        # 步骤6: 格式化上下文
+        # 用于上游追溯：保留最终文档对象 + JSON 友好的简化信息
+        metadata["documents"] = [doc for doc, _ in final_docs]
+        metadata["scored_documents"] = final_docs
+        metadata["document_infos"] = [self._to_document_info(d, s) for d, s in final_docs]
+
+        # 步骤7: 格式化上下文
         context = self._format_context(final_docs, query)
 
         if verbose:
@@ -214,6 +248,68 @@ class CRAGPipeline:
             print(f"{'='*60}\n")
 
         return context, metadata
+
+    @staticmethod
+    def _to_document_info(doc: Document, score: float) -> Dict[str, Any]:
+        md = dict(doc.metadata or {})
+        return {
+            "source": md.get("source", ""),
+            "source_type": md.get("source_type", "internal"),
+            "thought": md.get("thought", ""),
+            "philosopher": md.get("philosopher", ""),
+            "section": md.get("section", ""),
+            "concept_name": md.get("concept_name", ""),
+            "use_case": md.get("use_case", ""),
+            "score": float(score),
+        }
+
+    @staticmethod
+    def _collect_allowed_terms(docs: Sequence[Tuple[Document, float]]) -> Set[str]:
+        terms: Set[str] = set()
+        for doc, _ in docs:
+            md = doc.metadata or {}
+            # Only keep human-meaningful KB terms; avoid internal keys like section/use_case
+            # and avoid file paths to prevent noisy rewrites.
+            for key in ("thought", "philosopher", "concept_name"):
+                value = md.get(key)
+                if isinstance(value, str) and value.strip():
+                    terms.add(value.strip())
+        cleaned: Set[str] = set()
+        for term in terms:
+            term = (term or "").strip()
+            if not term:
+                continue
+            if len(term) > 80:
+                continue
+            if any(x in term for x in ("/", "\\", ":", ".md")):
+                continue
+            cleaned.add(term)
+        return cleaned
+
+    @staticmethod
+    def _build_rewrite_context(
+        docs: Sequence[Tuple[Document, float]],
+        allowed_terms: Set[str],
+        *,
+        max_snippet_chars: int = 600,
+    ) -> str:
+        if not docs:
+            return ""
+
+        parts: List[str] = []
+        if allowed_terms:
+            parts.append("KB术语提示（来自本地conceptual知识库检索结果）：")
+            for term in sorted(list(allowed_terms))[:80]:
+                parts.append(f"- {term}")
+
+        parts.append("\n检索片段（用于改写时的语义锚点）：")
+        for idx, (doc, _) in enumerate(docs[:3], 1):
+            snippet = (doc.page_content or "").strip().replace("\n", " ")
+            if len(snippet) > max_snippet_chars:
+                snippet = snippet[:max_snippet_chars] + "..."
+            parts.append(f"[{idx}] {snippet}")
+
+        return "\n".join(parts).strip()
 
     def _format_context(
         self,

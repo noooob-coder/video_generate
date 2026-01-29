@@ -148,7 +148,9 @@ class KnowledgeBase:
         if score_threshold is None:
             score_threshold = float(self._config_manager.get("rag.similarity_threshold", 0.7))
 
-        results = self._vectorstore.similarity_search_with_score(query, k=top_k)
+        # Use relevance scores where higher is better (0..1), so thresholds and sorting across
+        # CRAG components are consistent.
+        results = self._vectorstore.similarity_search_with_relevance_scores(query, k=top_k)
         return [(doc, score) for doc, score in results if score >= score_threshold]
 
     def get_vectorstore(self) -> Optional[Chroma]:
@@ -161,4 +163,3 @@ class KnowledgeBase:
             return self._vectorstore._collection.count()
         except Exception:
             return 0
-

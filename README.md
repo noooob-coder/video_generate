@@ -38,7 +38,6 @@ python main.py
 提示词统一由 `src/core/prompt_manager.py` 管理，并会覆盖合并 `config/prompts.yaml`。
 
 当前关键 prompt（`config/prompts.yaml`）：
-- `inspiration_query_rewriter`：检索查询改写（必须基于当前知识库）
 - `inspiration_analyzer`：灵感来源分析（必须基于用户输入 + 检索结果）
 - `philosophical_proposition_card`：交付物1《哲学命题卡》
 - `conflict_reality_matrix`：交付物2《冲突与现实切片矩阵》
@@ -47,7 +46,7 @@ python main.py
 
 ## 知识库（Knowledge Base）
 
-本项目的“检索与分析”默认立足于知识库源文档（不要求先构建 vectorstore）：
+本项目的“检索与分析”默认使用 `src/rag` 的 CRAGPipeline（向量库检索 + 改写 + 评估 + 融合），首次运行需先构建 vectorstore：
 
 - `data/knowledge_base/conceptual/`：哲学/思想方式知识库（按流派目录组织）
 

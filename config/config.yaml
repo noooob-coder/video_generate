@@ -23,12 +23,6 @@ api_sources:
 # ===========================================
 modules:
   # Stage 1 step 1: 灵感来源分析
-  inspiration_query_rewriter:
-    source: "openai"
-    model: "gpt-5.2"
-    temperature: 0.2
-    max_tokens: 400
-
   inspiration_analyzer:
     source: "openai"
     model: "gpt-5.2"
@@ -106,7 +100,7 @@ review:
 # ===========================================
 rag:
   enabled: false               # 默认关闭，按需启用
-  embedding_model: "openai"   # openai / huggingface / local
+  embedding_model: "local"    # openai / huggingface / local
   vector_store: "chroma"      # chroma / faiss
   chunk_size: 1000
   chunk_overlap: 200
@@ -150,9 +144,11 @@ embeddings:
   openai:
     model: "text-embedding-3-small"
     api_key_env: "OPENAI_API_KEY"
+    source: "openai"
 
   huggingface:
     model: "sentence-transformers/all-MiniLM-L6-v2"
 
   local:
-    model_path: "models/embeddings"
+    dim: 1024
+    ngram: 2

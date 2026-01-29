@@ -18,14 +18,6 @@ class PromptManager:
     _prompts: Optional[Dict[str, str]] = None
 
     DEFAULT_PROMPTS: Dict[str, str] = {
-        "inspiration_query_rewriter": (
-            "你是一位检索专家。\n"
-            "请将用户的灵感/想法改写为更适合在本地知识库（哲学/创作素材）中检索的查询。\n\n"
-            "要求：\n"
-            "- 输出 3 条查询，每行 1 条\n"
-            "- 查询要包含核心概念、情绪/冲突、可展开的主题词\n"
-            "- 避免冗长叙述，保留可检索的关键词\n"
-        ),
         "inspiration_analyzer": (
             "你是一位编剧/导演的前期策划助手。\n"
             "你的任务是：基于用户灵感 + 知识库检索内容，识别灵感来源类型，并提炼“核心价值”。\n\n"

@@ -1,6 +1,6 @@
 # RAG / CRAG 使用手册（可选）
 
-当前项目的知识库检索以 `data/knowledge_base/conceptual/` 的哲学观点为唯一来源；默认实现不依赖向量库。
+当前项目的知识库检索以 `data/knowledge_base/conceptual/` 的哲学观点为唯一来源；Stage 1 Step 1 默认使用向量库（CRAGPipeline：检索 + 改写 + 评估 + 融合）。
 
 如需构建向量库（用于 RAG/CRAG），只支持 `conceptual_design`：
 
@@ -15,6 +15,15 @@ python scripts/build_knowledge_base.py --type conceptual
 ```
 
 向量库默认落在 `data/vectorstore/<kb_name>/`（该目录默认 gitignore）。
+
+## 嵌入模型（Embeddings）
+
+嵌入模型通过 `config/config.yaml` 控制：
+
+- `rag.embedding_model`: `local` / `openai` / `huggingface`
+  - `local`：默认启用，无外部依赖的哈希 n-gram 向量（适合离线/无 Embeddings API 场景）
+  - `openai`：使用 `api_sources` 中配置的 OpenAI 兼容 embeddings 接口
+  - `huggingface`：需要额外安装 `sentence-transformers`
 
 ## 使用基础 RAG（RAGRetriever）
 
@@ -51,4 +60,3 @@ retriever = ConceptualRetriever(kb_name="conceptual_design", use_crag=True)
 context, docs = retriever.retrieve("用虚无主义表达“无意义感”有哪些可视化策略？", top_k=5)
 print(context)
 ```
-

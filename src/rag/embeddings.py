@@ -4,8 +4,14 @@
 支持多种嵌入模型：
 - OpenAI Embeddings
 - HuggingFace Embeddings
-- 本地模型
+- 本地模型（无外部依赖的哈希 n-gram 向量）
 """
+
+from __future__ import annotations
+
+import hashlib
+import math
+import re
 from typing import Optional
 from langchain_openai import OpenAIEmbeddings
 from langchain.embeddings.base import Embeddings
@@ -67,9 +73,14 @@ class EmbeddingManager:
         Returns:
             OpenAIEmbeddings实例
         """
-        model = self._config_manager.get('embeddings.openai.model', 'text-embedding-3-small')
-        api_key = self._config_manager.get_env('OPENAI_API_KEY')
-        base_url = self._config_manager.get_env('OPENAI_API_BASE')
+        model = self._config_manager.get("embeddings.openai.model", "text-embedding-3-small")
+
+        # Keep embeddings consistent with the project's api_sources config (and `.env`),
+        # instead of relying on ad-hoc OPENAI_API_BASE/OPENAI_API_KEY environment variables.
+        source_name = self._config_manager.get("embeddings.openai.source", "openai")
+        source_config = self._config_manager.get_api_source(source_name)
+        api_key = source_config.get("api_key")
+        base_url = source_config.get("base_url")
 
         kwargs = {
             'model': model,
@@ -112,5 +123,64 @@ class EmbeddingManager:
         Returns:
             本地Embeddings实例
         """
-        # 实现本地模型加载逻辑
-        raise NotImplementedError("本地嵌入模型待实现")
+        dim = int(self._config_manager.get("embeddings.local.dim", 1024))
+        ngram = int(self._config_manager.get("embeddings.local.ngram", 2))
+        return _HashedNgramEmbeddings(dim=dim, ngram=ngram)
+
+
+class _HashedNgramEmbeddings(Embeddings):
+    """
+    A lightweight embedding implementation that does not require external services.
+
+    It uses a stable hashing trick over character n-grams (CJK) and word tokens (Latin)
+    to produce fixed-size vectors. This is not as semantically rich as modern embedding
+    models, but is sufficient for KB-grounded retrieval without network dependencies.
+    """
+
+    def __init__(self, *, dim: int = 1024, ngram: int = 2):
+        if dim <= 0:
+            raise ValueError(f"dim must be > 0, got {dim}")
+        if ngram <= 0:
+            raise ValueError(f"ngram must be > 0, got {ngram}")
+        self._dim = dim
+        self._ngram = ngram
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        return [self._embed(text) for text in texts]
+
+    def embed_query(self, text: str) -> list[float]:
+        return self._embed(text)
+
+    def _embed(self, text: str) -> list[float]:
+        vector = [0.0] * self._dim
+        for token in self._tokenize(text or ""):
+            index = self._stable_hash(token) % self._dim
+            vector[index] += 1.0
+        return self._l2_normalize(vector)
+
+    def _tokenize(self, text: str) -> list[str]:
+        tokens: list[str] = []
+
+        # Latin words
+        tokens.extend(re.findall(r"[A-Za-z][A-Za-z0-9_\\-]{1,}", text))
+
+        # CJK n-grams
+        for segment in re.findall(r"[\\u4e00-\\u9fff]{2,}", text):
+            segment = segment.strip()
+            if len(segment) <= self._ngram:
+                tokens.append(segment)
+                continue
+            for i in range(0, len(segment) - self._ngram + 1):
+                tokens.append(segment[i : i + self._ngram])
+
+        return tokens[:5000]
+
+    def _stable_hash(self, token: str) -> int:
+        digest = hashlib.md5(token.encode("utf-8")).digest()
+        return int.from_bytes(digest[:4], "little", signed=False)
+
+    def _l2_normalize(self, vector: list[float]) -> list[float]:
+        norm = math.sqrt(sum(x * x for x in vector))
+        if norm <= 0:
+            return vector
+        return [x / norm for x in vector]

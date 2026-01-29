@@ -1,9 +1,17 @@
 """
 查询重写器
 
-将用户查询重写为更适合检索的形式
+将用户查询重写为更适合检索的形式。
+
+当提供 allowed_terms 时：
+- 重写查询只能使用「用户原词」+「allowed_terms 中出现过的术语」+「通用检索词」
+- 不要凭空发明新的哲学流派/术语/专有名词
 """
-from typing import List, Optional
+
+from __future__ import annotations
+
+import re
+from typing import List, Optional, Sequence, Set
 from ..interfaces import ILLMProvider
 from ..core import LangChainLLMProvider
 
@@ -30,7 +38,43 @@ class QueryRewriter:
         self._llm_provider = llm_provider or LangChainLLMProvider("query_rewriter")
         self._max_rewrites = max_rewrites
 
-    def rewrite(self, query: str, context: Optional[str] = None) -> List[str]:
+    _GENERIC_ALLOWED_TOKENS: Set[str] = {
+        "哲学",
+        "思想",
+        "理论",
+        "结构",
+        "权力",
+        "规训",
+        "监控",
+        "压迫",
+        "阶级",
+        "劳动",
+        "资本",
+        "异化",
+        "意义",
+        "价值",
+        "困境",
+        "冲突",
+        "叙事",
+        "创伤",
+        "主题",
+        "关键词",
+        "场景",
+        "矛盾",
+        "张力",
+        "选择",
+        "代价",
+        "自由",
+        "命运",
+    }
+
+    def rewrite(
+        self,
+        query: str,
+        context: Optional[str] = None,
+        *,
+        allowed_terms: Optional[Sequence[str]] = None,
+    ) -> List[str]:
         """
         重写查询
 
@@ -42,16 +86,22 @@ class QueryRewriter:
             重写后的查询列表
         """
         context_str = f"\n上下文: {context}" if context else ""
+        allowed_terms_list = [t.strip() for t in (allowed_terms or []) if str(t).strip()]
+        allowed_terms_str = ""
+        if allowed_terms_list:
+            preview = "\n".join(f"- {t}" for t in allowed_terms_list[:80])
+            allowed_terms_str = f"\n\n可用术语（必须从中选用，不要发明新术语）:\n{preview}\n"
 
         prompt = f"""你是一个查询优化专家。请将用户查询重写为更适合检索的形式。
 
-原始查询: {query}{context_str}
+原始查询: {query}{context_str}{allowed_terms_str}
 
 要求:
 1. 提取核心关键词和概念
 2. 扩展同义词和相关词
 3. 去除冗余信息
 4. 生成{self._max_rewrites}个不同角度的查询变体
+5. 如果给出了“可用术语”列表：重写查询只能使用「用户原词」+「可用术语」+「通用检索词」，不要引入列表之外的专有名词/哲学流派/术语
 
 请按照以下格式输出（每行一个查询）:
 1. [第一个重写查询]
@@ -76,7 +126,49 @@ class QueryRewriter:
         if not rewrites:
             rewrites = [query]
 
+        if allowed_terms_list:
+            allowed_set = set(allowed_terms_list)
+            grounded = [
+                q for q in rewrites if self._is_grounded_query(q, original_query=query, allowed_terms=allowed_set)
+            ]
+            rewrites = grounded if grounded else [query]
+
         return rewrites[:self._max_rewrites]
+
+    def _is_grounded_query(self, query: str, *, original_query: str, allowed_terms: Set[str]) -> bool:
+        tokens = self._extract_tokens(query)
+        for token in tokens:
+            if token in self._GENERIC_ALLOWED_TOKENS:
+                continue
+            if token and token in original_query:
+                continue
+            if self._token_in_allowed(token, allowed_terms):
+                continue
+            return False
+        return True
+
+    def _extract_tokens(self, text: str) -> List[str]:
+        if not text:
+            return []
+        tokens: List[str] = []
+        for token in re.findall(r"[A-Za-z][A-Za-z0-9_\\-]{1,}|[\\u4e00-\\u9fff]{2,}", text):
+            token = token.strip()
+            if not token:
+                continue
+            tokens.append(token)
+        return tokens[:120]
+
+    def _token_in_allowed(self, token: str, allowed_terms: Set[str]) -> bool:
+        if not token:
+            return False
+        if token in allowed_terms:
+            return True
+        for term in allowed_terms:
+            if not term:
+                continue
+            if token in term or term in token:
+                return True
+        return False
 
     def expand_query(self, query: str) -> str:
         """
