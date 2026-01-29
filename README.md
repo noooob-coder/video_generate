@@ -38,6 +38,8 @@ python main.py
 当前关键 prompt（`config/prompts.yaml`）：
 - `inspiration_query_rewriter`：检索查询改写（必须基于当前知识库）
 - `inspiration_analyzer`：灵感来源分析（必须基于用户输入 + 检索结果）
+- `philosophical_proposition_card`：交付物1《哲学命题卡》
+- `conflict_reality_matrix`：交付物2《冲突与现实切片矩阵》
 - `conceptual_designer` / `conceptual_reviewer`
 - `script_generator` / `script_reviewer`
 
@@ -45,8 +47,10 @@ python main.py
 
 本项目的“检索与分析”默认立足于知识库源文档（不要求先构建 vectorstore）：
 
-- `data/knowledge_base/concepts/`：通用创作素材
+- `data/knowledge_base/concepts/`：桥梁概念页（现实语汇 → 多理论组合）
 - `data/knowledge_base/conceptual/`：哲学/思想方式知识库（按流派目录组织）
+
+结构说明：`docs/knowledge_base.md`
 
 如需构建向量库：
 
@@ -72,3 +76,4 @@ print(analysis.retrieved_sources)
 ```
 
 更多流程说明见：`docs/script_workflow.md`。
+中间产出说明见：`docs/intermediate_deliverables.md`。

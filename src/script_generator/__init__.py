@@ -6,15 +6,22 @@ Stages:
 - Stage 3: script generation + review
 """
 
-from .stage1_conceptual import InspirationAnalyzer, ConceptualDesigner, ConceptualReviewer
+from .stage1_conceptual import (
+    InspirationAnalyzer,
+    PhilosophicalPropositionCardBuilder,
+    ConflictRealitySliceMatrixBuilder,
+    ConceptualDesigner,
+    ConceptualReviewer,
+)
 from .stage3_script import ScriptGenerator, ScriptReviewer, ChineseScriptParser
 
 __all__ = [
     "InspirationAnalyzer",
+    "PhilosophicalPropositionCardBuilder",
+    "ConflictRealitySliceMatrixBuilder",
     "ConceptualDesigner",
     "ConceptualReviewer",
     "ScriptGenerator",
     "ScriptReviewer",
     "ChineseScriptParser",
 ]
-

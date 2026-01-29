@@ -35,6 +35,20 @@ modules:
     temperature: 0.2
     max_tokens: 800
 
+  # Deliverable 1: 哲学命题卡
+  philosophical_proposition_card:
+    source: "openai"
+    model: "gpt-5.2"
+    temperature: 0.5
+    max_tokens: 600
+
+  # Deliverable 2: 冲突与现实切片矩阵
+  conflict_reality_matrix:
+    source: "openai"
+    model: "gpt-5.2"
+    temperature: 0.7
+    max_tokens: 1500
+
   # Stage 1: 概念设计
   conceptual_designer:
     source: "openai"

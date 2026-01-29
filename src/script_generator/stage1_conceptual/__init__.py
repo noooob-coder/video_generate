@@ -8,8 +8,15 @@ Includes:
 """
 
 from .inspiration_analyzer import InspirationAnalyzer
+from .philosophical_proposition_card import PhilosophicalPropositionCardBuilder
+from .conflict_reality_matrix import ConflictRealitySliceMatrixBuilder
 from .designer import ConceptualDesigner
 from .reviewer import ConceptualReviewer
 
-__all__ = ["InspirationAnalyzer", "ConceptualDesigner", "ConceptualReviewer"]
-
+__all__ = [
+    "InspirationAnalyzer",
+    "PhilosophicalPropositionCardBuilder",
+    "ConflictRealitySliceMatrixBuilder",
+    "ConceptualDesigner",
+    "ConceptualReviewer",
+]

@@ -5,7 +5,7 @@ Shared data models for the script-building pipeline.
 from __future__ import annotations
 
 from enum import Enum
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 from pydantic import BaseModel, Field
 
@@ -74,3 +74,30 @@ class InspirationAnalysis(BaseModel):
     key_themes: List[str] = Field(default_factory=list, description="可检索/可创作的关键词")
     rewritten_queries: List[str] = Field(default_factory=list, description="用于知识库检索的改写查询")
     retrieved_context: str = Field(default="", description="检索到的参考上下文（已截断/合并）")
+
+
+class PhilosophicalPropositionCard(BaseModel):
+    """Deliverable 1: 1-page philosophical proposition card."""
+
+    assertion: str = Field(..., description="主张（1句）")
+    counter_assertion: str = Field(..., description="反主张（1句）")
+    dilemma: str = Field(..., description="困境（1句）")
+    dramatic_question: str = Field(..., description="戏剧问题（1句）")
+    theme_keywords: List[str] = Field(..., description="主题关键词（5–10个）")
+
+
+class ConflictRealitySliceRow(BaseModel):
+    """One row in Deliverable 2 matrix."""
+
+    value_conflict: str = Field(..., description="由命题拆分出的价值冲突（1句）")
+    scenes_by_container: Dict[str, str] = Field(
+        default_factory=dict,
+        description="按现实容器分类的“可拍场景原型”（每格1句）",
+    )
+
+
+class ConflictRealitySliceMatrix(BaseModel):
+    """Deliverable 2: 1-page conflict & reality slice matrix."""
+
+    containers: List[str] = Field(..., description="现实容器列（如 家庭/医院/公司/司法/战争/学校/移民）")
+    rows: List[ConflictRealitySliceRow] = Field(..., description="矩阵行（3–6条价值冲突）")
