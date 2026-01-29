@@ -24,6 +24,17 @@ print(analysis.seed_sources)
 print(analysis.retrieved_sources)
 ```
 
+## Step 1 的规范化中间文档（哲学层面）
+
+Step 1 的目标是把用户提示词“上升到哲学层面”，并在哲学层面提出戏剧性，产出两份规范化中间文档：
+
+- 交付物1：《哲学命题卡》（主张/反主张/困境 + 戏剧问题 + 关键词）
+- 交付物2：《冲突与现实切片矩阵》（价值冲突 × 现实容器，每格 1 句可拍场景原型）
+
+对应说明：`docs/intermediate_deliverables.md`
+
+注意：故事构建与角色设定属于后续步骤，不属于 Step 1。
+
 ## Stage 1：概念设计（已实现 ✅）
 
 - `ConceptualDesigner`：输出 `ConceptualDesign`

@@ -8,7 +8,6 @@ Goal:
 Important constraint:
 All retrieval queries and query rewrites must be grounded in the existing KB:
 - `data/knowledge_base/conceptual/`
-- `data/knowledge_base/concepts/`
 """
 
 from __future__ import annotations
@@ -89,7 +88,6 @@ class InspirationAnalyzer:
         self._kb_root = kb_root or (project_root / "data" / "knowledge_base")
 
         self._kb_conceptual = self._kb_root / "conceptual"
-        self._kb_concepts = self._kb_root / "concepts"
 
     def analyze(
         self,
@@ -284,17 +282,17 @@ class InspirationAnalyzer:
         return scored[: max(1, int(top_n))]
 
     def _iter_kb_markdown_files(self) -> Iterable[Path]:
-        for base in (self._kb_conceptual, self._kb_concepts):
-            if not base.exists():
+        base = self._kb_conceptual
+        if not base.exists():
+            return
+        for path in base.rglob("*.md"):
+            try:
+                rel_parts = path.relative_to(base).parts
+            except Exception:
+                rel_parts = path.parts
+            if any(part.startswith("_") for part in rel_parts):
                 continue
-            for path in base.rglob("*.md"):
-                try:
-                    rel_parts = path.relative_to(base).parts
-                except Exception:
-                    rel_parts = path.parts
-                if any(part.startswith("_") for part in rel_parts):
-                    continue
-                yield path
+            yield path
 
     def _build_allowed_terms(self, user_input: str, seed_matches: Sequence[_MatchedFile]) -> Tuple[Set[str], Set[str]]:
         allowed: Set[str] = set(self._extract_terms(user_input, max_terms=220, min_token_len=2, prefer_short=True))

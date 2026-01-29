@@ -8,6 +8,8 @@
 
 - Stage 1 Step 1：灵感来源分析（已实现）
   - `InspirationAnalyzer`：结合本地知识库，识别灵感来源类型，并提炼“灵感核心价值”
+  - 交付物1：《哲学命题卡》（哲学层面命题与戏剧问题）
+  - 交付物2：《冲突与现实切片矩阵》（价值冲突 × 现实容器）
 - Stage 1：概念设计（已实现）
   - `ConceptualDesigner` / `ConceptualReviewer`
 - Stage 3：剧本生成与审核（已实现，默认入口 `main.py`）
@@ -47,7 +49,6 @@ python main.py
 
 本项目的“检索与分析”默认立足于知识库源文档（不要求先构建 vectorstore）：
 
-- `data/knowledge_base/concepts/`：桥梁概念页（现实语汇 → 多理论组合）
 - `data/knowledge_base/conceptual/`：哲学/思想方式知识库（按流派目录组织）
 
 结构说明：`docs/knowledge_base.md`
@@ -55,9 +56,7 @@ python main.py
 如需构建向量库：
 
 ```bash
-python scripts/build_knowledge_base.py --type concept
 python scripts/build_knowledge_base.py --type conceptual
-python scripts/build_knowledge_base.py --type all
 ```
 
 ## 示例：仅做“灵感来源分析”（第一步）

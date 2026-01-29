@@ -1,8 +1,8 @@
 # CRAG（Corrective RAG）架构说明
 
-CRAG 在“常规 RAG”之上增加了检索质量评估与纠错步骤，目标是：减少不相关结果、自动重写查询、必要时启用外部检索（可选）。
+CRAG 在传统 RAG 之上增加“检索质量评估 + 纠错步骤”，目标是减少不相关结果、在必要时重写查询，并将检索上下文融合为更可用的输入。
 
-本仓库的 CRAG 代码在 `src/rag/crag_pipeline.py`。
+本仓库的 CRAG 代码位于：`src/rag/crag_pipeline.py`。
 
 ## 组件
 
@@ -12,14 +12,14 @@ CRAG 在“常规 RAG”之上增加了检索质量评估与纠错步骤，目�
 - `KnowledgeFusion`：融合/去重/截断上下文
 - `WebSearcher`：外部检索 fallback（默认关闭）
 
-## 典型用法（剧本构建）
+## 与当前知识库的关系
 
-- 概念设计：检索哲学/思想方式的“概念解释 / 视觉化表达 / 创作应用”
-- 剧本生成：检索 `concepts` 中的主题表达、叙事结构、写法案例
+- 本项目的知识库检索只基于 `data/knowledge_base/conceptual/`（哲学观点/思想框架）。
+- 如需向量库，构建与使用方式见：`docs/rag_user_guide.md`。
 
 ## 配置
 
-见 `config/config.yaml`：
+参考 `config/config.yaml`：
 
 - `rag.*`：chunk、top_k、相似度阈值
 - `crag.*`：query_rewrite / evaluation / web_search / fusion

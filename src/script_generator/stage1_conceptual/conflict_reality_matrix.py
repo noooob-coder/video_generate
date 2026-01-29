@@ -165,20 +165,23 @@ class ConflictRealitySliceMatrixBuilder:
         analysis: InspirationAnalysis,
         card: PhilosophicalPropositionCard,
     ) -> str:
+        keywords = [k for k in (card.theme_keywords or []) if str(k).strip()]
+        anchor = keywords[0] if len(keywords) >= 1 else "抉择"
+        anchor2 = keywords[1] if len(keywords) >= 2 else "代价"
+
         # Keep it “shootable”: time + place + action + stakes.
         if container == "家庭":
-            return f"饭桌上他接到平台催单电话，父母追问房租与存款，他盯着评分截图说不出话（{conflict}）。"
+            return f"晚饭时家人要求他/她立刻做决定，他/她看着与“{anchor}”相关的消息提示，咬牙把真实感受吞回去（{conflict}）。"
         if container == "医院":
-            return f"急诊走廊里他一手拎外卖一手攥挂号单，手机弹出差评警告，他必须在排队和赶单之间二选一（{conflict}）。"
+            return f"医院走廊里他/她攥着检查单却被一通电话叫走，下一秒就要为“{anchor2}”付出代价（{conflict}）。"
         if container == "公司":
-            return f"绩效回顾会上主管展示KPI曲线，要求他签“自愿加班”承诺，他看着自己夜间跑单的里程记录沉默（{conflict}）。"
+            return f"会议室里主管把“{anchor}”写进考核条款，要求当场签字，他/她盯着那一行字迟迟不落笔（{conflict}）。"
         if container == "司法":
-            return f"调解室里他申诉封号失败，平台代表只给出“系统判定”，他被迫在道歉撤诉和失去收入之间选择（{conflict}）。"
+            return f"办事窗口里对方只重复“按规定”，他/她被迫在一句话的认错和更大的损失之间选一个（{conflict}）。"
         if container == "战争":
-            return f"临时收容点里他用仅剩电量抢单换水，广播用冷冰冰的数字通报伤亡，他第一次怀疑“效率”还有意义（{conflict}）。"
+            return f"避难所里广播用冷冰冰的数字播报消息，他/她在“{anchor}”与“{anchor2}”之间做出一个会被记一辈子的选择（{conflict}）。"
         if container == "学校":
-            return f"夜校教室里他困到打瞌睡，老师点名要交作业，手机又响起派单提示，他把课本夹进外卖箱里（{conflict}）。"
+            return f"教室里老师要求当众表态，他/她的手机震动不停，最终把想说的话改成一句最安全的回答（{conflict}）。"
         if container == "移民":
-            return f"签证面谈前夜他在异国街头跑单，翻译发来补材料清单，平台算法突然降权，他发现两边都在“评估”他（{conflict}）。"
+            return f"窗口前他/她被要求补交材料，否则就失去资格；回头一看，自己唯一的“{anchor}”也会被一并带走（{conflict}）。"
         return f"{container}里，他在一次具体决定上被迫押注自己的人生方向（{conflict}）。"
-

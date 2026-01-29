@@ -100,7 +100,7 @@ class PhilosophicalPropositionCardBuilder:
         return True
 
     def _fallback(self, analysis: InspirationAnalysis) -> PhilosophicalPropositionCard:
-        keywords = []
+        keywords: List[str] = []
         for k in (analysis.key_themes or []):
             k = (k or "").strip()
             if not k or k in keywords:
@@ -110,14 +110,13 @@ class PhilosophicalPropositionCardBuilder:
                 break
 
         if len(keywords) < 5:
-            keywords = (keywords + ["主体性", "规训", "结构", "算法", "绩效"])[:10]
+            keywords = (keywords + ["选择", "代价", "自由", "意义", "冲突"])[:10]
 
-        # Keep it compact and non-preachy; let the dilemma do the work.
+        anchor = keywords[0] if keywords else "处境"
         return PhilosophicalPropositionCard(
-            assertion="人在被量化与排名的结构里，仍能夺回对自己生活的解释权。",
-            counter_assertion="当生存被分数与绩效绑死，所谓选择只是一种自我安慰。",
-            dilemma="要活下去就得服从指标，要做自己就得承担失去收入与认同的代价。",
-            dramatic_question="他能否在不退出系统的前提下，夺回主体性而不被再次吞噬？",
+            assertion=f"即便在“{anchor}”带来的压力下，人仍能为自己的选择承担后果。",
+            counter_assertion=f"当“{anchor}”不断收紧，个体只是在被推着走，选择不过是幻觉。",
+            dilemma="想保全现实利益就要妥协，想守住自我就要承担代价。",
+            dramatic_question="他/她能否在不逃避现实的前提下，找到一条不自我背叛的路？",
             theme_keywords=keywords[:10],
         )
-
