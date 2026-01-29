@@ -102,6 +102,7 @@ class QueryRewriter:
 3. 去除冗余信息
 4. 生成{self._max_rewrites}个不同角度的查询变体
 5. 如果给出了“可用术语”列表：重写查询只能使用「用户原词」+「可用术语」+「通用检索词」，不要引入列表之外的专有名词/哲学流派/术语
+6. 每条重写查询必须保留原始查询中的至少 2 个“原词关键词”（不要只输出流派名/人名）
 
 请按照以下格式输出（每行一个查询）:
 1. [第一个重写查询]
@@ -136,6 +137,9 @@ class QueryRewriter:
         return rewrites[:self._max_rewrites]
 
     def _is_grounded_query(self, query: str, *, original_query: str, allowed_terms: Set[str]) -> bool:
+        if not self._has_minimum_overlap(query, original_query):
+            return False
+
         tokens = self._extract_tokens(query)
         for token in tokens:
             if token in self._GENERIC_ALLOWED_TOKENS:
@@ -147,11 +151,26 @@ class QueryRewriter:
             return False
         return True
 
+    def _has_minimum_overlap(self, rewritten_query: str, original_query: str) -> bool:
+        original_tokens = set(self._extract_tokens(original_query))
+        rewritten_tokens = self._extract_tokens(rewritten_query)
+
+        overlap = 0
+        for token in rewritten_tokens:
+            if token in self._GENERIC_ALLOWED_TOKENS:
+                continue
+            if token in original_tokens or (token and token in original_query):
+                overlap += 1
+            if overlap >= 2:
+                return True
+
+        return False
+
     def _extract_tokens(self, text: str) -> List[str]:
         if not text:
             return []
         tokens: List[str] = []
-        for token in re.findall(r"[A-Za-z][A-Za-z0-9_\\-]{1,}|[\\u4e00-\\u9fff]{2,}", text):
+        for token in re.findall(r"[A-Za-z][A-Za-z0-9_-]{1,}|[\u4e00-\u9fff]{2,}", text):
             token = token.strip()
             if not token:
                 continue

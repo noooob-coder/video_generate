@@ -274,6 +274,11 @@ class CRAGPipeline:
                 value = md.get(key)
                 if isinstance(value, str) and value.strip():
                     terms.add(value.strip())
+
+            # Also allow terms that actually appear in KB text, so query rewrite can stay grounded
+            # without being limited to metadata labels only.
+            for token in CRAGPipeline._extract_kb_tokens(doc.page_content or ""):
+                terms.add(token)
         cleaned: Set[str] = set()
         for term in terms:
             term = (term or "").strip()
@@ -285,6 +290,26 @@ class CRAGPipeline:
                 continue
             cleaned.add(term)
         return cleaned
+
+    @staticmethod
+    def _extract_kb_tokens(text: str, *, max_tokens: int = 300) -> Set[str]:
+        import re
+
+        tokens: Set[str] = set()
+        if not text:
+            return tokens
+
+        sample = text[:1200]
+        for token in re.findall(r"[A-Za-z][A-Za-z0-9_-]{1,}|[\u4e00-\u9fff]{2,}", sample):
+            token = token.strip()
+            if not token:
+                continue
+            if len(token) > 20:
+                continue
+            tokens.add(token)
+            if len(tokens) >= max_tokens:
+                break
+        return tokens
 
     @staticmethod
     def _build_rewrite_context(

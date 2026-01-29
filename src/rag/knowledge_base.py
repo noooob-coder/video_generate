@@ -148,10 +148,29 @@ class KnowledgeBase:
         if score_threshold is None:
             score_threshold = float(self._config_manager.get("rag.similarity_threshold", 0.7))
 
-        # Use relevance scores where higher is better (0..1), so thresholds and sorting across
-        # CRAG components are consistent.
-        results = self._vectorstore.similarity_search_with_relevance_scores(query, k=top_k)
-        return [(doc, score) for doc, score in results if score >= score_threshold]
+        # Chroma's `similarity_search_with_score` returns a distance (lower is better). Convert it
+        # to a monotonic relevance score where higher is better, so downstream thresholds/sorting
+        # remain consistent across CRAG components.
+        #
+        # We intentionally avoid relying on vectorstore-provided relevance helpers because the
+        # distance->relevance mapping can vary across backends/metrics.
+        results = self._vectorstore.similarity_search_with_score(query, k=top_k)
+
+        scored: List[tuple[Document, float]] = []
+        for doc, distance in results:
+            try:
+                d = float(distance)
+            except Exception:
+                continue
+            if d <= 0:
+                score = 1.0
+            else:
+                score = 1.0 / (1.0 + d)
+            if score >= score_threshold:
+                scored.append((doc, score))
+
+        scored.sort(key=lambda x: x[1], reverse=True)
+        return scored
 
     def get_vectorstore(self) -> Optional[Chroma]:
         return self._vectorstore

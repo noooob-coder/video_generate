@@ -162,11 +162,12 @@ class _HashedNgramEmbeddings(Embeddings):
         tokens: list[str] = []
 
         # Latin words
-        tokens.extend(re.findall(r"[A-Za-z][A-Za-z0-9_\\-]{1,}", text))
+        tokens.extend(re.findall(r"[A-Za-z][A-Za-z0-9_-]{1,}", text))
 
-        # CJK n-grams
-        for segment in re.findall(r"[\\u4e00-\\u9fff]{2,}", text):
+        # CJK unigrams + n-grams (helps retrieval for short queries)
+        for segment in re.findall(r"[\u4e00-\u9fff]{2,}", text):
             segment = segment.strip()
+            tokens.extend(list(segment))
             if len(segment) <= self._ngram:
                 tokens.append(segment)
                 continue
