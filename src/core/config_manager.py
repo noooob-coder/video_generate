@@ -5,6 +5,7 @@
 支持多API源和模块级配置
 """
 import os
+import re
 from typing import Dict, Any, Optional
 from pathlib import Path
 import yaml
@@ -96,6 +97,12 @@ class ConfigManager:
 
         # 从环境变量获取API密钥
         api_key_env = source_config.get('api_key_env', '')
+        if api_key_env and self._looks_like_api_key(api_key_env):
+            raise ValueError(
+                f"api_sources.{source_name}.api_key_env looks like an API key value. "
+                f"Put the key in `.env` and set api_key_env to an environment variable name "
+                f"(e.g., OPENAI_API_KEY)."
+            )
         api_key = self.get_env(api_key_env) if api_key_env else None
 
         return {
@@ -134,6 +141,18 @@ class ConfigManager:
     def get_env(self, key: str, default: str = None) -> Optional[str]:
         """获取环境变量"""
         return os.getenv(key, default)
+
+    def _looks_like_api_key(self, value: str) -> bool:
+        value = (value or "").strip()
+        if not value:
+            return False
+        # Common OpenAI-style API key prefix.
+        if value.startswith("sk-") and len(value) >= 20:
+            return True
+        # Generic guard: long high-entropy tokens should not be stored in config as env-var names.
+        if len(value) >= 40 and re.fullmatch(r"[A-Za-z0-9_\-\.]+", value or ""):
+            return True
+        return False
 
     def reload(self) -> None:
         """重新加载配置"""
