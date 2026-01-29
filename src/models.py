@@ -58,3 +58,13 @@ class Script(BaseModel):
     review_status: ReviewStatus = Field(default=ReviewStatus.PENDING, description="审核状态")
     review_feedback: Optional[str] = Field(default=None, description="审核反馈")
 
+
+class InspirationAnalysis(BaseModel):
+    """Stage 1 - Inspiration source analysis output."""
+
+    inspiration_source: str = Field(..., description="用户灵感原始输入（或概述）")
+    inspiration_type: str = Field(..., description="个人经历/文学作品/真实事件/新闻/其他")
+    core_value: str = Field(..., description="灵感的核心价值（可用于驱动主题与冲突）")
+    key_themes: List[str] = Field(default_factory=list, description="可检索/可创作的关键词")
+    rewritten_queries: List[str] = Field(default_factory=list, description="用于知识库检索的改写查询")
+    retrieved_context: str = Field(default="", description="检索到的参考上下文（已截断/合并）")

@@ -18,6 +18,23 @@ class PromptManager:
     _prompts: Optional[Dict[str, str]] = None
 
     DEFAULT_PROMPTS: Dict[str, str] = {
+        "inspiration_query_rewriter": (
+            "你是一位检索专家。\n"
+            "请将用户的灵感/想法改写为更适合在本地知识库（哲学/创作素材）中检索的查询。\n\n"
+            "要求：\n"
+            "- 输出 3 条查询，每行 1 条\n"
+            "- 查询要包含核心概念、情绪/冲突、可展开的主题词\n"
+            "- 避免冗长叙述，保留可检索的关键词\n"
+        ),
+        "inspiration_analyzer": (
+            "你是一位编剧/导演的前期策划助手。\n"
+            "你的任务是：基于用户灵感 + 知识库检索内容，识别灵感来源类型，并提炼“核心价值”。\n\n"
+            "必须输出 JSON（不要额外文字），字段：\n"
+            "- inspiration_source\n"
+            "- inspiration_type（个人经历/文学作品/真实事件/新闻/其他）\n"
+            "- core_value（1-3 句话，直接可用于驱动主题与冲突）\n"
+            "- key_themes（数组，5-12 个）\n"
+        ),
         "conceptual_designer": (
             "你是一位资深导演与编剧。\n"
             "请基于用户提供的灵感/想法，输出结构化的概念设计（JSON）。\n\n"
@@ -54,6 +71,11 @@ class PromptManager:
             "输出格式：\n"
             "- 通过：仅输出 \"APPROVED\"\n"
             "- 不通过：输出 \"REJECTED: <具体原因>\"\n"
+        ),
+        "query_rewriter": (
+            "你是一位查询优化专家。\n"
+            "请将用户查询改写为更适合向量检索的形式。\n"
+            "输出 2 条改写查询，每行 1 条，不要编号。\n"
         ),
     }
 
@@ -98,4 +120,3 @@ class PromptManager:
     def reload(self) -> None:
         PromptManager._prompts = None
         self._load_prompts()
-

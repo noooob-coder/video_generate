@@ -1,11 +1,15 @@
 """
-Stage 1: 概念设计阶段
+Stage 1: Concept design.
 
-包含：
-- ConceptualDesigner: 概念设计器
-- ConceptualReviewer: 概念审核器
+Includes:
+- InspirationAnalyzer: inspiration source analysis (step 1)
+- ConceptualDesigner: structured concept design generator
+- ConceptualReviewer: concept design reviewer
 """
+
+from .inspiration_analyzer import InspirationAnalyzer
 from .designer import ConceptualDesigner
 from .reviewer import ConceptualReviewer
 
-__all__ = ["ConceptualDesigner", "ConceptualReviewer"]
+__all__ = ["InspirationAnalyzer", "ConceptualDesigner", "ConceptualReviewer"]
+

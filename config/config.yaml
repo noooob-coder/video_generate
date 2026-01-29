@@ -22,6 +22,19 @@ api_sources:
 # 每个模块可指定: source, model, temperature, max_tokens
 # ===========================================
 modules:
+  # Stage 1 step 1: 灵感来源分析
+  inspiration_query_rewriter:
+    source: "openai"
+    model: "gpt-5.2"
+    temperature: 0.2
+    max_tokens: 400
+
+  inspiration_analyzer:
+    source: "openai"
+    model: "gpt-5.2"
+    temperature: 0.2
+    max_tokens: 800
+
   # Stage 1: 概念设计
   conceptual_designer:
     source: "openai"
@@ -47,6 +60,19 @@ modules:
     model: "gpt-5.2"
     temperature: 0.3
     max_tokens: 500
+
+  # CRAG helpers (used by src/rag/*)
+  query_rewriter:
+    source: "openai"
+    model: "gpt-5.2"
+    temperature: 0.2
+    max_tokens: 400
+
+  retrieval_evaluator:
+    source: "openai"
+    model: "gpt-5.2"
+    temperature: 0.0
+    max_tokens: 80
 
 # ===========================================
 # 路径配置
