@@ -111,6 +111,7 @@ class InspirationAnalyzer:
             query=user_input,
             top_n=seed_top_files,
         )
+        seed_sources = [self._safe_relpath(m.path) for m in seed_matches]
         seed_context = self._build_context(seed_matches, query=user_input, max_chars=2000)
 
         allowed_terms, kb_terms = self._build_allowed_terms(user_input, seed_matches)
@@ -125,6 +126,7 @@ class InspirationAnalyzer:
 
         # Retrieval grounded on KB (source markdown), driven by rewritten queries.
         retrieved_matches = self._retrieve_with_queries(rewritten_queries, top_n=retrieve_top_files)
+        retrieved_sources = [self._safe_relpath(m.path) for m in retrieved_matches]
         retrieved_context = self._build_context(retrieved_matches, query=user_input, max_chars=max_context_chars)
 
         analysis = self._llm_analyze(user_input, retrieved_context)
@@ -135,6 +137,8 @@ class InspirationAnalyzer:
             core_value=analysis.get("core_value", "").strip() or "待补充：请提供更具体的灵感背景与冲突。",
             key_themes=analysis.get("key_themes", []),
             rewritten_queries=rewritten_queries,
+            seed_sources=seed_sources,
+            retrieved_sources=retrieved_sources,
             retrieved_context=retrieved_context,
         )
 
@@ -164,9 +168,15 @@ class InspirationAnalyzer:
             f"请输出 {rewrite_count} 条检索查询，每行 1 条，不要编号。"
         )
 
-        response = self._query_rewrite_llm.invoke(
-            [SystemMessage(content=system_prompt), HumanMessage(content=user_prompt)]
-        )
+        try:
+            response = self._query_rewrite_llm.invoke(
+                [SystemMessage(content=system_prompt), HumanMessage(content=user_prompt)]
+            )
+        except Exception:
+            return self._deterministic_rewrites(user_input, allowed_terms, kb_terms, rewrite_count)
+
+        if not isinstance(response, str):
+            response = str(response)
 
         candidates = [line.strip() for line in response.splitlines() if line.strip()]
         candidates = candidates[:rewrite_count]
@@ -176,11 +186,10 @@ class InspirationAnalyzer:
             return validated[:rewrite_count]
 
         # Fallback: deterministic rewrites built only from existing KB + user input.
-        fallback = self._deterministic_rewrites(user_input, allowed_terms, kb_terms, rewrite_count)
-        return fallback
+        return self._deterministic_rewrites(user_input, allowed_terms, kb_terms, rewrite_count)
 
     def _is_query_grounded(self, query: str, allowed_terms: Set[str]) -> bool:
-        tokens = self._extract_terms(query, max_terms=40, min_token_len=2)
+        tokens = self._extract_terms(query, max_terms=120, min_token_len=2, prefer_short=True)
         for token in tokens:
             if token in allowed_terms:
                 continue
@@ -197,12 +206,24 @@ class InspirationAnalyzer:
         kb_terms: Set[str],
         rewrite_count: int,
     ) -> List[str]:
-        user_terms = self._extract_terms(user_input, max_terms=12, min_token_len=2)
+        def contains_cjk(token: str) -> bool:
+            return any("\u4e00" <= ch <= "\u9fff" for ch in token)
+
+        user_terms = self._extract_terms(user_input, max_terms=40, min_token_len=2, prefer_short=True)
         kb_terms_ordered = [t for t in sorted(kb_terms, key=lambda x: (-len(x), x)) if len(t) >= 2]
+        kb_terms_cjk = [t for t in kb_terms_ordered if contains_cjk(t)]
+        kb_terms_latin = [t for t in kb_terms_ordered if not contains_cjk(t)]
+        kb_terms_compact_cjk = [t for t in kb_terms_cjk if 2 <= len(t) <= 6]
+
+        overlap_terms = [t for t in kb_terms_compact_cjk if t in user_input]
+        overlap_terms = sorted(list(dict.fromkeys(overlap_terms)), key=lambda x: (-len(x), x))
+
+        user_terms_kb_hit = [t for t in user_terms if t in kb_terms]
+        user_terms_rest = [t for t in user_terms if t not in user_terms_kb_hit]
 
         # Prefer user's own terms, then add KB terms that were actually matched.
         merged: List[str] = []
-        for term in kb_terms_ordered + user_terms:
+        for term in overlap_terms + user_terms_kb_hit + kb_terms_compact_cjk + user_terms_rest + kb_terms_latin:
             if term not in merged and term not in self._GENERIC_ALLOWED_TOKENS:
                 merged.append(term)
             if len(merged) >= 10:
@@ -239,7 +260,7 @@ class InspirationAnalyzer:
         return all_matches[:top_n]
 
     def _search_kb_files(self, *, query: str, top_n: int) -> List[_MatchedFile]:
-        terms = self._extract_terms(query, max_terms=30, min_token_len=2)
+        terms = self._extract_terms(query, max_terms=220, min_token_len=2, prefer_short=True)
         if not terms:
             terms = [query]
 
@@ -267,12 +288,16 @@ class InspirationAnalyzer:
             if not base.exists():
                 continue
             for path in base.rglob("*.md"):
-                if path.name.startswith("_"):
+                try:
+                    rel_parts = path.relative_to(base).parts
+                except Exception:
+                    rel_parts = path.parts
+                if any(part.startswith("_") for part in rel_parts):
                     continue
                 yield path
 
     def _build_allowed_terms(self, user_input: str, seed_matches: Sequence[_MatchedFile]) -> Tuple[Set[str], Set[str]]:
-        allowed: Set[str] = set(self._extract_terms(user_input, max_terms=80, min_token_len=2))
+        allowed: Set[str] = set(self._extract_terms(user_input, max_terms=220, min_token_len=2, prefer_short=True))
         kb_terms: Set[str] = set()
 
         for match in seed_matches:
@@ -284,7 +309,7 @@ class InspirationAnalyzer:
             # Extract headings and tags for grounding.
             headings = [line.strip("# ").strip() for line in content.splitlines() if line.startswith("#")]
             for h in headings[:25]:
-                for term in self._extract_terms(h, max_terms=30, min_token_len=2):
+                for term in self._extract_terms(h, max_terms=80, min_token_len=2, prefer_short=True):
                     kb_terms.add(term)
 
             # Also include the matched terms themselves.
@@ -355,9 +380,19 @@ class InspirationAnalyzer:
             "请输出 JSON："
         )
 
-        response = self._analyzer_llm.invoke(
-            [SystemMessage(content=system_prompt), HumanMessage(content=user_prompt)]
-        )
+        try:
+            response = self._analyzer_llm.invoke(
+                [SystemMessage(content=system_prompt), HumanMessage(content=user_prompt)]
+            )
+        except Exception:
+            return {
+                "inspiration_type": "其他",
+                "core_value": "",
+                "key_themes": [],
+            }
+
+        if not isinstance(response, str):
+            response = str(response)
 
         try:
             data = json.loads(response)
@@ -389,7 +424,14 @@ class InspirationAnalyzer:
     # Tokenization helpers
     # ----------------------------
 
-    def _extract_terms(self, text: str, *, max_terms: int, min_token_len: int) -> List[str]:
+    def _extract_terms(
+        self,
+        text: str,
+        *,
+        max_terms: int,
+        min_token_len: int,
+        prefer_short: bool = False,
+    ) -> List[str]:
         text = (text or "").strip()
         if not text:
             return []
@@ -415,7 +457,20 @@ class InspirationAnalyzer:
         for seq in latin_seqs:
             terms.add(seq.lower())
 
-        ordered = sorted(list(terms), key=lambda x: (-len(x), x))
+        if prefer_short:
+            def sort_key(token: str) -> tuple:
+                length = len(token)
+                if 2 <= length <= 4:
+                    bucket = 0
+                elif 5 <= length <= 8:
+                    bucket = 1
+                else:
+                    bucket = 2
+                return (bucket, -length, token)
+
+            ordered = sorted(list(terms), key=sort_key)
+        else:
+            ordered = sorted(list(terms), key=lambda x: (-len(x), x))
         filtered = [t for t in ordered if not self._is_banned_term(t)]
         return filtered[:max_terms]
 

@@ -67,7 +67,8 @@ analysis = analyzer.analyze("我想写一个关于孤独的老人，他在深夜
 print(analysis.inspiration_type)
 print(analysis.core_value)
 print(analysis.rewritten_queries)
+print(analysis.seed_sources)
+print(analysis.retrieved_sources)
 ```
 
 更多流程说明见：`docs/script_workflow.md`。
-

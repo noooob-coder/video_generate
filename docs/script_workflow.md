@@ -20,6 +20,8 @@ from src.script_generator import InspirationAnalyzer
 analysis = InspirationAnalyzer().analyze("我想写一个关于孤独的老人，他在深夜翻到一张旧照片。")
 print(analysis.inspiration_type)
 print(analysis.core_value)
+print(analysis.seed_sources)
+print(analysis.retrieved_sources)
 ```
 
 ## Stage 1：概念设计（已实现 ✅）
@@ -42,4 +44,3 @@ print(analysis.core_value)
 
 - `config/prompts.yaml`
 - `src/core/prompt_manager.py`（默认值 + 合并覆盖）
-

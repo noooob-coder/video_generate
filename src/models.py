@@ -62,6 +62,12 @@ class Script(BaseModel):
 class InspirationAnalysis(BaseModel):
     """Stage 1 - Inspiration source analysis output."""
 
+    seed_sources: List[str] = Field(default_factory=list, description="seed 检索命中的 KB 文档相对路径")
+    retrieved_sources: List[str] = Field(
+        default_factory=list,
+        description="改写查询检索命中的 KB 文档相对路径（可能跨多个思想框架）",
+    )
+
     inspiration_source: str = Field(..., description="用户灵感原始输入（或概述）")
     inspiration_type: str = Field(..., description="个人经历/文学作品/真实事件/新闻/其他")
     core_value: str = Field(..., description="灵感的核心价值（可用于驱动主题与冲突）")
