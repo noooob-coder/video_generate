@@ -40,6 +40,7 @@ python main.py
 当前关键 prompt（`config/prompts.yaml`）：
 - `inspiration_analyzer`：灵感来源分析（必须基于用户输入 + 检索结果）
 - `philosophical_proposition_card`：交付物1《哲学命题卡》
+- `reality_container_selector`：现实容器自动选列（只能从知识库候选中选择）
 - `conflict_reality_matrix`：交付物2《冲突与现实切片矩阵》（概念层，不写具体场景）
 - `conceptual_designer` / `conceptual_reviewer`
 - `script_generator` / `script_reviewer`

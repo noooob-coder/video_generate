@@ -15,7 +15,7 @@
 ## 交付物2：《冲突与现实切片矩阵》（1页表格）
 
 - 行：命题拆分出的价值冲突（3–6条）
-- 列：现实容器（制度场域/关系结构）。默认会从知识库 `data/knowledge_base/conceptual/reality_containers/` 自动选择；也可手动传入。
+- 列：现实容器（制度场域/关系结构）。默认会从知识库 `data/knowledge_base/conceptual/reality_containers/` 检索候选，并用 `reality_container_selector` prompt 选列；也可手动传入。
 - 每格：一个“现实切片（概念层）”一句话——描述机制/关系/规则如何迫使冲突显形；不写具体角色、时间地点、动作镜头与具体事件细节
 
 对应代码：

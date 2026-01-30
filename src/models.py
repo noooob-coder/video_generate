@@ -92,7 +92,7 @@ class ConflictRealitySliceRow(BaseModel):
     value_conflict: str = Field(..., description="由命题拆分出的价值冲突（1句）")
     scenes_by_container: Dict[str, str] = Field(
         default_factory=dict,
-        description="按现实容器分类的“可拍场景原型”（每格1句）",
+        description="按现实容器分类的“现实切片（概念层）”（每格1句）",
     )
 
 
