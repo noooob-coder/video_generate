@@ -111,21 +111,35 @@ class ConflictRealitySliceMatrixBuilder:
             rows.append(ConflictRealitySliceRow(value_conflict=value_conflict, scenes_by_container=normalized))
 
         matrix = ConflictRealitySliceMatrix(containers=container_list, rows=rows)
-        if not self._is_valid(matrix, min_rows=min_rows, max_rows=max_rows):
+        required_keywords = self._required_keywords(analysis, card)
+        if not self._is_valid(matrix, min_rows=min_rows, max_rows=max_rows, required_keywords=required_keywords):
             return self._fallback(container_list, analysis, card, min_rows=min_rows, max_rows=max_rows)
         return matrix
 
-    def _is_valid(self, matrix: ConflictRealitySliceMatrix, *, min_rows: int, max_rows: int) -> bool:
+    def _is_valid(
+        self,
+        matrix: ConflictRealitySliceMatrix,
+        *,
+        min_rows: int,
+        max_rows: int,
+        required_keywords: Sequence[str],
+    ) -> bool:
         if not (min_rows <= len(matrix.rows) <= max_rows):
             return False
         if not matrix.containers:
             return False
+
+        required_keywords = [k for k in (required_keywords or []) if str(k).strip()]
+        required_keywords = [str(k).strip() for k in required_keywords if len(str(k).strip()) >= 2]
+
         for row in matrix.rows:
             if not row.value_conflict or "\n" in row.value_conflict:
                 return False
             for bad in self._BANNED_SUBSTRINGS:
                 if bad and bad in row.value_conflict:
                     return False
+            if required_keywords and not self._contains_any(row.value_conflict, required_keywords):
+                return False
             for c in matrix.containers:
                 cell = (row.scenes_by_container or {}).get(c, "")
                 if not cell or "\n" in cell:
@@ -133,6 +147,8 @@ class ConflictRealitySliceMatrixBuilder:
                 for bad in self._BANNED_SUBSTRINGS:
                     if bad and bad in cell:
                         return False
+                if required_keywords and not self._contains_any(cell, required_keywords):
+                    return False
         return True
 
     def _fallback(
@@ -189,3 +205,22 @@ class ConflictRealitySliceMatrixBuilder:
         if container == "移民":
             return f"身份门槛与文书体系把“{anchor}”变成可撤销的资格，{conflict}以“被承认/被驱逐”的制度性不确定呈现。"
         return f"在{container}这个容器里，规则与关系会把{conflict}转译成一种可被评估的压力结构（{anchor}/{anchor2}）。"
+
+    @staticmethod
+    def _required_keywords(analysis: InspirationAnalysis, card: PhilosophicalPropositionCard) -> List[str]:
+        keywords: List[str] = []
+        for item in list(card.theme_keywords or []):
+            item = str(item or "").strip()
+            if not item or item in keywords:
+                continue
+            keywords.append(item)
+        return keywords[:20]
+
+    @staticmethod
+    def _contains_any(text: str, needles: Sequence[str]) -> bool:
+        text = text or ""
+        for n in needles:
+            n = str(n or "").strip()
+            if n and n in text:
+                return True
+        return False
