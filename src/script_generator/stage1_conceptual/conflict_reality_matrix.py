@@ -25,6 +25,7 @@ from ...models import (
     InspirationAnalysis,
     PhilosophicalPropositionCard,
 )
+from .reality_container_selector import RealityContainerSelector
 
 
 class ConflictRealitySliceMatrixBuilder:
@@ -46,6 +47,7 @@ class ConflictRealitySliceMatrixBuilder:
     def __init__(self, llm: Optional[ILLMProvider] = None):
         self._prompt_manager = PromptManager()
         self._llm = llm or LangChainLLMProvider("conflict_reality_matrix")
+        self._container_selector = RealityContainerSelector()
 
     def build(
         self,
@@ -57,10 +59,14 @@ class ConflictRealitySliceMatrixBuilder:
         max_rows: int = 6,
         max_context_chars: int = 2500,
     ) -> ConflictRealitySliceMatrix:
-        container_list = [c.strip() for c in (containers or self._DEFAULT_CONTAINERS) if str(c).strip()]
-        container_list = list(dict.fromkeys(container_list))
-        if not container_list:
-            container_list = list(self._DEFAULT_CONTAINERS)
+        if containers is None:
+            selection = self._container_selector.select(analysis, card, top_n=7, min_n=5, fallback=self._DEFAULT_CONTAINERS)
+            container_list = selection.containers
+        else:
+            container_list = [c.strip() for c in containers if str(c).strip()]
+            container_list = list(dict.fromkeys(container_list))
+            if not container_list:
+                container_list = list(self._DEFAULT_CONTAINERS)
 
         retrieved_context = (analysis.retrieved_context or "").strip()
         if len(retrieved_context) > max_context_chars:
@@ -101,13 +107,13 @@ class ConflictRealitySliceMatrixBuilder:
         for r in rows_payload:
             if not isinstance(r, dict):
                 continue
-            value_conflict = str(r.get("value_conflict", "")).strip()
+            value_conflict = self._clean_text(str(r.get("value_conflict", "")))
             scenes = r.get("scenes_by_container") or {}
             if not isinstance(scenes, dict):
                 scenes = {}
             normalized: Dict[str, str] = {}
             for c in container_list:
-                normalized[c] = str(scenes.get(c, "")).strip()
+                normalized[c] = self._clean_text(str(scenes.get(c, "")))
             rows.append(ConflictRealitySliceRow(value_conflict=value_conflict, scenes_by_container=normalized))
 
         matrix = ConflictRealitySliceMatrix(containers=container_list, rows=rows)
@@ -133,15 +139,16 @@ class ConflictRealitySliceMatrixBuilder:
         required_keywords = [str(k).strip() for k in required_keywords if len(str(k).strip()) >= 2]
 
         for row in matrix.rows:
-            if not row.value_conflict or "\n" in row.value_conflict:
+            value_conflict = self._clean_text(row.value_conflict)
+            if not value_conflict or "\n" in value_conflict:
                 return False
             for bad in self._BANNED_SUBSTRINGS:
-                if bad and bad in row.value_conflict:
+                if bad and bad in value_conflict:
                     return False
-            if required_keywords and not self._contains_any(row.value_conflict, required_keywords):
+            if required_keywords and not self._contains_any(value_conflict, required_keywords):
                 return False
             for c in matrix.containers:
-                cell = (row.scenes_by_container or {}).get(c, "")
+                cell = self._clean_text((row.scenes_by_container or {}).get(c, ""))
                 if not cell or "\n" in cell:
                     return False
                 for bad in self._BANNED_SUBSTRINGS:
@@ -224,3 +231,9 @@ class ConflictRealitySliceMatrixBuilder:
             if n and n in text:
                 return True
         return False
+
+    @staticmethod
+    def _clean_text(text: str) -> str:
+        text = (text or "").replace("\ufeff", "").replace("\u200b", "").replace("\u200c", "").replace("\u200d", "")
+        text = text.replace("\u2060", "").strip()
+        return text

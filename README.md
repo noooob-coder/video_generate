@@ -49,6 +49,7 @@ python main.py
 本项目的“检索与分析”默认使用 `src/rag` 的 CRAGPipeline（向量库检索 + 改写 + 评估 + 融合），首次运行需先构建 vectorstore：
 
 - `data/knowledge_base/conceptual/`：哲学/思想方式知识库（按流派目录组织）
+  - `data/knowledge_base/conceptual/reality_containers/`：现实容器词表（制度场域/关系结构；用于冲突矩阵自动选列）
 
 结构说明：`docs/knowledge_base.md`
 
