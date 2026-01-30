@@ -5,7 +5,6 @@
 ## 目录
 
 - `data/knowledge_base/conceptual/`：思想方式/理论框架（按流派目录组织，面向“视角与机制”）
-  - `data/knowledge_base/conceptual/reality_containers/`：现实容器词表（制度场域/关系结构；由检索候选 + `reality_container_selector` 选列）
 
 ## `conceptual/` 放什么
 

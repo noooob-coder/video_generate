@@ -40,7 +40,7 @@ python main.py
 当前关键 prompt（`config/prompts.yaml`）：
 - `inspiration_analyzer`：灵感来源分析（必须基于用户输入 + 检索结果）
 - `philosophical_proposition_card`：交付物1《哲学命题卡》
-- `reality_container_selector`：现实容器自动选列（只能从知识库候选中选择）
+- `reality_container_generator`：现实容器生成（基于用户输入 + 命题卡，输出临时列）
 - `conflict_reality_matrix`：交付物2《冲突与现实切片矩阵》（概念层，不写具体场景）
 - `conceptual_designer` / `conceptual_reviewer`
 - `script_generator` / `script_reviewer`
@@ -50,7 +50,6 @@ python main.py
 本项目的“检索与分析”默认使用 `src/rag` 的 CRAGPipeline（向量库检索 + 改写 + 评估 + 融合），首次运行需先构建 vectorstore：
 
 - `data/knowledge_base/conceptual/`：哲学/思想方式知识库（按流派目录组织）
-  - `data/knowledge_base/conceptual/reality_containers/`：现实容器词表（制度场域/关系结构；用于冲突矩阵自动选列）
 
 结构说明：`docs/knowledge_base.md`
 
@@ -77,3 +76,4 @@ print(analysis.retrieved_sources)
 
 更多流程说明见：`docs/script_workflow.md`。
 中间产出说明见：`docs/intermediate_deliverables.md`。
+现实容器列数默认 7，可在 `config/config.yaml` 的 `stage1.step1.reality_containers.n` 调整。

@@ -25,19 +25,10 @@ from ...models import (
     InspirationAnalysis,
     PhilosophicalPropositionCard,
 )
-from .reality_container_selector import RealityContainerSelector
+from .reality_container_generator import RealityContainerGenerator
 
 
 class ConflictRealitySliceMatrixBuilder:
-    _DEFAULT_CONTAINERS: Sequence[str] = (
-        "家庭",
-        "医院",
-        "公司",
-        "司法",
-        "战争",
-        "学校",
-        "移民",
-    )
     _BANNED_SUBSTRINGS: Sequence[str] = (
         "我想表达",
         "所以观众应该",
@@ -47,7 +38,7 @@ class ConflictRealitySliceMatrixBuilder:
     def __init__(self, llm: Optional[ILLMProvider] = None):
         self._prompt_manager = PromptManager()
         self._llm = llm or LangChainLLMProvider("conflict_reality_matrix")
-        self._container_selector = RealityContainerSelector()
+        self._container_generator = RealityContainerGenerator()
 
     def build(
         self,
@@ -60,13 +51,13 @@ class ConflictRealitySliceMatrixBuilder:
         max_context_chars: int = 2500,
     ) -> ConflictRealitySliceMatrix:
         if containers is None:
-            selection = self._container_selector.select(analysis, card, top_n=7, min_n=5, fallback=self._DEFAULT_CONTAINERS)
-            container_list = selection.containers
+            generation = self._container_generator.generate(analysis, card)
+            container_list = generation.containers
         else:
             container_list = [c.strip() for c in containers if str(c).strip()]
             container_list = list(dict.fromkeys(container_list))
             if not container_list:
-                container_list = list(self._DEFAULT_CONTAINERS)
+                container_list = self._container_generator.generate(analysis, card).containers
 
         retrieved_context = (analysis.retrieved_context or "").strip()
         if len(retrieved_context) > max_context_chars:

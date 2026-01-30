@@ -43,8 +43,8 @@ modules:
     temperature: 0.7
     max_tokens: 1500
 
-  # Deliverable 2 helper: 现实容器自动选列（必须grounded于知识库候选）
-  reality_container_selector:
+  # Deliverable 2 helper: 现实容器生成（基于用户输入 + 命题卡，输出临时候选列）
+  reality_container_generator:
     source: "openai"
     model: "gpt-5.2"
     temperature: 0.0
@@ -113,6 +113,14 @@ rag:
   chunk_overlap: 200
   top_k: 5
   similarity_threshold: 0.7
+
+# ===========================================
+# Stage 1 Step 1（概念层）配置
+# ===========================================
+stage1:
+  step1:
+    reality_containers:
+      n: 7   # 默认现实容器列数（可自行调整）
 
 # ===========================================
 # CRAG（纠正式RAG）配置
