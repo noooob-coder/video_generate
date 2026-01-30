@@ -3,7 +3,11 @@ Deliverable 2: Conflict & Reality Slice Matrix (1 page table).
 
 Rows: value conflicts (3-6)
 Cols: reality containers (family/hospital/company/justice/war/school/immigration...)
-Cell: one-sentence shootable scene prototype (specific, concrete).
+Cell: one-sentence reality slice (conceptual mechanism, no concrete scene design).
+
+Constraint:
+- Do NOT write specific characters / time / location / actions.
+- Keep it conceptual: describe the mechanism/tension that makes the value-conflict visible in that container.
 """
 
 from __future__ import annotations
@@ -169,19 +173,19 @@ class ConflictRealitySliceMatrixBuilder:
         anchor = keywords[0] if len(keywords) >= 1 else "抉择"
         anchor2 = keywords[1] if len(keywords) >= 2 else "代价"
 
-        # Keep it “shootable”: time + place + action + stakes.
+        # Keep it conceptual: no concrete character/time/place/action.
         if container == "家庭":
-            return f"晚饭时家人要求他/她立刻做决定，他/她看着与“{anchor}”相关的消息提示，咬牙把真实感受吞回去（{conflict}）。"
+            return f"家庭责任与情感债务把“{anchor}”包装成义务，使{conflict}变成无法逃避的道德选择。"
         if container == "医院":
-            return f"医院走廊里他/她攥着检查单却被一通电话叫走，下一秒就要为“{anchor2}”付出代价（{conflict}）。"
+            return f"医疗制度的流程化与风险规避，把照护压缩成指标与记录，使{conflict}以“合规/关怀”的张力显形。"
         if container == "公司":
-            return f"会议室里主管把“{anchor}”写进考核条款，要求当场签字，他/她盯着那一行字迟迟不落笔（{conflict}）。"
+            return f"绩效与排名把“{anchor}”转译为可量化的目标，迫使主体自我监控并内化标准，从而放大{conflict}。"
         if container == "司法":
-            return f"办事窗口里对方只重复“按规定”，他/她被迫在一句话的认错和更大的损失之间选一个（{conflict}）。"
+            return f"法律的形式理性把复杂处境压成证据与条款，{conflict}被迫以“可证明/不可证明”的方式被裁决。"
         if container == "战争":
-            return f"避难所里广播用冷冰冰的数字播报消息，他/她在“{anchor}”与“{anchor2}”之间做出一个会被记一辈子的选择（{conflict}）。"
+            return f"极端匮乏与暴力风险把{conflict}推到最尖锐处：生存逻辑与伦理底线互相撕扯，任何选择都带来{anchor2}。"
         if container == "学校":
-            return f"教室里老师要求当众表态，他/她的手机震动不停，最终把想说的话改成一句最安全的回答（{conflict}）。"
+            return f"标准化评价与同辈凝视制造羞耻与竞争，使{conflict}以“合格/真实”的对立持续再生产。"
         if container == "移民":
-            return f"窗口前他/她被要求补交材料，否则就失去资格；回头一看，自己唯一的“{anchor}”也会被一并带走（{conflict}）。"
-        return f"{container}里，他在一次具体决定上被迫押注自己的人生方向（{conflict}）。"
+            return f"身份门槛与文书体系把“{anchor}”变成可撤销的资格，{conflict}以“被承认/被驱逐”的制度性不确定呈现。"
+        return f"在{container}这个容器里，规则与关系会把{conflict}转译成一种可被评估的压力结构（{anchor}/{anchor2}）。"

@@ -16,7 +16,7 @@
 
 - 行：命题拆分出的价值冲突（3–6条）
 - 列：可能的现实容器（家庭/医院/公司/司法/战争/学校/移民…）
-- 每格：一个“可拍的场景原型”一句话（越具体越好）
+- 每格：一个“现实切片（概念层）”一句话——描述机制/关系/规则如何迫使冲突显形；不写具体角色、时间地点、动作镜头与具体事件细节
 
 对应代码：
 - `src/script_generator/stage1_conceptual/conflict_reality_matrix.py`
@@ -34,4 +34,3 @@ analysis = InspirationAnalyzer().analyze("一个程序员白天写代码，晚�
 card = PhilosophicalPropositionCardBuilder().build(analysis)
 matrix = ConflictRealitySliceMatrixBuilder().build(analysis, card)
 ```
-
