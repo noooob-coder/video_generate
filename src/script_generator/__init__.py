@@ -10,6 +10,8 @@ from .stage1_conceptual import (
     InspirationAnalyzer,
     PhilosophicalPropositionCardBuilder,
     ConflictRealitySliceMatrixBuilder,
+    Stage1Step1Pipeline,
+    Step1Artifacts,
     ConceptualDesigner,
     ConceptualReviewer,
 )
@@ -19,6 +21,8 @@ __all__ = [
     "InspirationAnalyzer",
     "PhilosophicalPropositionCardBuilder",
     "ConflictRealitySliceMatrixBuilder",
+    "Stage1Step1Pipeline",
+    "Step1Artifacts",
     "ConceptualDesigner",
     "ConceptualReviewer",
     "ScriptGenerator",

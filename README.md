@@ -33,6 +33,16 @@ pip install -r requirements.txt
 python main.py
 ```
 
+## 运行 Step 1（固化入口）
+
+Step 1 会生成两份规范化中间文档（命题卡/冲突矩阵），并写入 `tmp/`（默认不提交）。
+
+```bash
+python scripts/run_step1.py "一个程序员为了生活去跑外卖，逐渐失去自我价值感。"
+```
+
+输出目录示例：`tmp/step1/20260206_000658/`
+
 ## 提示词入口（Prompt Entry）
 
 提示词统一由 `src/core/prompt_manager.py` 管理，并会覆盖合并 `config/prompts.yaml`。
