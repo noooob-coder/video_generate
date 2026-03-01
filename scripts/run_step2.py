@@ -13,6 +13,7 @@ Outputs (per run):
 - 04_must_choice_scenes.md
 - 05_self_check.json
 - 06_trace.json
+- 07_retry_report.json
 """
 
 from __future__ import annotations
@@ -22,7 +23,7 @@ import json
 from datetime import datetime
 from pathlib import Path
 import sys
-from typing import Iterable, Tuple
+from typing import Iterable, List, Tuple
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -159,6 +160,16 @@ def _trace_payload(artifacts) -> dict:
     }
 
 
+def _retry_report_payload(attempt_records: List[dict], max_retries: int) -> dict:
+    final = attempt_records[-1] if attempt_records else {}
+    return {
+        "max_retries": max_retries,
+        "attempt_count": len(attempt_records),
+        "final_passed": bool(final.get("passed", False)),
+        "attempts": attempt_records,
+    }
+
+
 def _print_outputs(paths: Iterable[Path]) -> None:
     print("Wrote outputs:")
     for path in paths:
@@ -175,6 +186,7 @@ def main() -> None:
     parser.add_argument("--seed-top-files", type=int, default=8, help="Used only when Step1 is run from input.")
     parser.add_argument("--retrieve-top-files", type=int, default=12, help="Used only when Step1 is run from input.")
     parser.add_argument("--containers-n", type=int, default=None, help="Used only when Step1 is run from input.")
+    parser.add_argument("--max-retries", type=int, default=2, help="Retries after first Step2 attempt when self-check fails.")
     args = parser.parse_args()
 
     user_input = (args.user_input or "").strip()
@@ -204,14 +216,34 @@ def main() -> None:
     run_dir.mkdir(parents=True, exist_ok=True)
 
     pipeline = Stage2CharacterPipeline()
-    artifacts = pipeline.run(
-        user_input,
-        analysis=analysis,
-        card=card,
-        matrix=matrix,
-        slot_min=args.slot_min,
-        slot_max=args.slot_max,
-    )
+    max_retries = max(0, int(args.max_retries))
+    revision_notes: List[str] = []
+    attempt_records: List[dict] = []
+    artifacts = None
+
+    for attempt in range(max_retries + 1):
+        artifacts = pipeline.run(
+            user_input,
+            analysis=analysis,
+            card=card,
+            matrix=matrix,
+            slot_min=args.slot_min,
+            slot_max=args.slot_max,
+            revision_notes=revision_notes,
+        )
+        check = artifacts.self_check
+        attempt_records.append(
+            {
+                "attempt": attempt + 1,
+                "passed": check.passed,
+                "notes": list(check.notes),
+                "retry_suggestions": list(check.retry_suggestions),
+            }
+        )
+        if check.passed:
+            break
+        revision_notes = list(check.retry_suggestions)
+        print(f"[Step2] attempt {attempt + 1} failed; retry suggestions: {revision_notes}")
 
     slot_md = _render_slot_list_md(artifacts)
     matrix_md = _render_character_matrix_md(artifacts)
@@ -219,6 +251,7 @@ def main() -> None:
     scenes_md = _render_scenes_md(artifacts)
     self_check_json = json.dumps(artifacts.self_check.model_dump(), ensure_ascii=False, indent=2)
     trace_json = json.dumps(_trace_payload(artifacts), ensure_ascii=False, indent=2)
+    retry_report_json = json.dumps(_retry_report_payload(attempt_records, max_retries), ensure_ascii=False, indent=2)
 
     out_slot = run_dir / "01_slot_list.md"
     out_matrix = run_dir / "02_character_matrix.md"
@@ -226,6 +259,7 @@ def main() -> None:
     out_scenes = run_dir / "04_must_choice_scenes.md"
     out_check = run_dir / "05_self_check.json"
     out_trace = run_dir / "06_trace.json"
+    out_retry = run_dir / "07_retry_report.json"
 
     _write_text(out_slot, slot_md)
     _write_text(out_matrix, matrix_md)
@@ -233,10 +267,10 @@ def main() -> None:
     _write_text(out_scenes, scenes_md)
     _write_text(out_check, self_check_json)
     _write_text(out_trace, trace_json)
+    _write_text(out_retry, retry_report_json)
 
-    _print_outputs([out_slot, out_matrix, out_dependency, out_scenes, out_check, out_trace])
+    _print_outputs([out_slot, out_matrix, out_dependency, out_scenes, out_check, out_trace, out_retry])
 
 
 if __name__ == "__main__":
     main()
-

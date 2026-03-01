@@ -38,6 +38,7 @@ class RoleSlotTranslator:
         *,
         min_slots: int = 6,
         max_slots: int = 10,
+        revision_notes: Optional[Sequence[str]] = None,
     ) -> List[CharacterSlot]:
         min_slots = max(4, int(min_slots))
         max_slots = max(min_slots, int(max_slots))
@@ -57,6 +58,11 @@ class RoleSlotTranslator:
             f"冲突矩阵行：\n{self._render_rows(matrix)}\n\n"
             f"槽位数量要求：{min_slots}-{max_slots}（建议 {target_slots}）\n"
         )
+        if revision_notes:
+            user_prompt += (
+                "\n上一轮自检未通过，请优先按以下修改建议重建槽位（逐条落实）：\n"
+                f"{json.dumps([str(x) for x in revision_notes], ensure_ascii=False)}\n"
+            )
 
         try:
             response = self._llm.invoke([SystemMessage(content=system_prompt), HumanMessage(content=user_prompt)])
@@ -196,4 +202,3 @@ class RoleSlotTranslator:
         text = (text or "").replace("\ufeff", "").replace("\u200b", "").replace("\u200c", "").replace("\u200d", "")
         text = text.replace("\u2060", "").replace("\r", " ").replace("\n", " ").strip()
         return text
-

@@ -77,4 +77,17 @@ python scripts/run_step2.py "你的灵感输入"
 - `04_must_choice_scenes.md`
 - `05_self_check.json`
 - `06_trace.json`
+- `07_retry_report.json`
 
+## 自检失败后的处理
+
+`scripts/run_step2.py` 支持自动重试：
+
+```bash
+python scripts/run_step2.py --max-retries 2
+```
+
+行为：
+- 若 `05_self_check.json` 的 `passed=false`，系统会先给出 `retry_suggestions`
+- 下一轮会把这些修改建议注入 Step2 生成提示词中重建人物矩阵
+- 最终重试过程会写入 `07_retry_report.json`（每轮是否通过、建议内容）

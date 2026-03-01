@@ -59,6 +59,12 @@ python scripts/run_step2.py
 python scripts/run_step2.py --step1-trace tmp/step1/20260301_143106/04_trace.json
 ```
 
+如需启用“未通过自检自动重试”（根据修改建议重试），可设置重试次数：
+
+```bash
+python scripts/run_step2.py --max-retries 2
+```
+
 输出目录示例：`tmp/step2/20260301_160000/`
 
 ## 提示词入口（Prompt Entry）

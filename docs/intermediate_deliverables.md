@@ -46,6 +46,7 @@ Step2 将 Step1 的冲突矩阵落地为可运转的人物系统，默认产出�
 - `04_must_choice_scenes.md`：每个角色 1 个“必选场景”
 - `05_self_check.json`：4 项可运行性自检结果
 - `06_trace.json`：完整结构化追踪数据
+- `07_retry_report.json`：自检失败后的重试过程记录（包含修改建议与每轮结果）
 
 人物矩阵核心列：
 

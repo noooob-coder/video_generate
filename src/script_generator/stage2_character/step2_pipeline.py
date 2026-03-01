@@ -5,7 +5,7 @@ Stage 2 pipeline: conflict matrix -> character matrix.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Optional
+from typing import Optional, Sequence
 
 from ...models import (
     CharacterChoiceScene,
@@ -59,6 +59,7 @@ class Stage2CharacterPipeline:
         matrix: ConflictRealitySliceMatrix,
         slot_min: int = 6,
         slot_max: int = 10,
+        revision_notes: Optional[Sequence[str]] = None,
     ) -> Step2Artifacts:
         user_input = (user_input or "").strip()
         if not user_input:
@@ -70,6 +71,7 @@ class Stage2CharacterPipeline:
             matrix=matrix,
             min_slots=slot_min,
             max_slots=slot_max,
+            revision_notes=revision_notes,
         )
 
         character_matrix, dependency_arrows = self._matrix_builder.build(
@@ -77,6 +79,7 @@ class Stage2CharacterPipeline:
             card=card,
             matrix=matrix,
             slots=slots,
+            revision_notes=revision_notes,
         )
         must_scenes = self._scene_generator.generate(character_matrix)
         self_check = self._self_checker.evaluate(character_matrix, dependency_arrows)
@@ -92,4 +95,3 @@ class Stage2CharacterPipeline:
             must_scenes=must_scenes,
             self_check=self_check,
         )
-

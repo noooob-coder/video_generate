@@ -165,3 +165,4 @@ class Step2SelfCheck(BaseModel):
     has_change_roles: bool = Field(..., description="是否至少有1个摇摆/颠覆角色")
     passed: bool = Field(..., description="是否通过四项自检")
     notes: List[str] = Field(default_factory=list, description="自检说明")
+    retry_suggestions: List[str] = Field(default_factory=list, description="未通过时的修改建议")

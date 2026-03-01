@@ -34,6 +34,12 @@ class CharacterMatrixSelfChecker:
             notes.append("缺少摇摆型/颠覆型角色，系统难以自我推进。")
 
         passed = has_blocking_relations and has_dependencies and has_power_resources and has_change_roles
+        retry_suggestions = self._build_retry_suggestions(
+            has_blocking_relations=has_blocking_relations,
+            has_dependencies=has_dependencies,
+            has_power_resources=has_power_resources,
+            has_change_roles=has_change_roles,
+        )
         if passed:
             notes.append("人物矩阵满足可持续运转的最小条件。")
 
@@ -44,7 +50,37 @@ class CharacterMatrixSelfChecker:
             has_change_roles=has_change_roles,
             passed=passed,
             notes=notes,
+            retry_suggestions=retry_suggestions,
         )
+
+    @staticmethod
+    def _build_retry_suggestions(
+        *,
+        has_blocking_relations: bool,
+        has_dependencies: bool,
+        has_power_resources: bool,
+        has_change_roles: bool,
+    ) -> list[str]:
+        suggestions: list[str] = []
+        if not has_blocking_relations:
+            suggestions.append(
+                "为至少一半角色重写对抗对象，确保其目标与对抗对象目标直接冲突（不是抽象价值冲突）。"
+            )
+        if not has_dependencies:
+            suggestions.append(
+                "为每个角色补充至少1个依赖对象，并明确依赖类型（经济/情感/身份/道德）与具体原因。"
+            )
+        if not has_power_resources:
+            suggestions.append(
+                "检查所有角色的权力资源，确保每人至少1张可执行的牌（权限/证据/资金/组织/舆论等）。"
+            )
+        if not has_change_roles:
+            suggestions.append(
+                "至少指定1-2个摇摆型或颠覆型角色，并让其触发器可导致阵营转换或结构破局。"
+            )
+        if not suggestions:
+            suggestions.append("无需重试，人物矩阵已通过自检。")
+        return suggestions
 
     @staticmethod
     def _has_blocking_relations(roles: Sequence[CharacterMatrixRole]) -> bool:
@@ -87,4 +123,3 @@ class CharacterMatrixSelfChecker:
             if role.variability in (VariabilityType.SWING, VariabilityType.SUBVERSIVE):
                 change_count += 1
         return change_count >= 1
-

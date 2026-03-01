@@ -55,6 +55,12 @@ Step 1 的目标是把用户提示词“上升到哲学层面”，并在哲学�
 python scripts/run_step2.py
 ```
 
+可选：若 Step12 自检不通过，按修改建议自动重试：
+
+```bash
+python scripts/run_step2.py --max-retries 2
+```
+
 如果希望指定 Step1 产物：
 
 ```bash

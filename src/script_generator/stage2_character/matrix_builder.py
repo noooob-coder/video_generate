@@ -50,6 +50,8 @@ class CharacterMatrixBuilder:
         card: PhilosophicalPropositionCard,
         matrix: ConflictRealitySliceMatrix,
         slots: Sequence[CharacterSlot],
+        *,
+        revision_notes: Optional[Sequence[str]] = None,
     ) -> Tuple[List[CharacterMatrixRole], List[DependencyArrow]]:
         normalized_slots = [s for s in slots if s.slot.strip()]
         if not normalized_slots:
@@ -64,6 +66,11 @@ class CharacterMatrixBuilder:
             f"槽位清单（必须逐一完备）：\n"
             f"{json.dumps([s.model_dump() for s in normalized_slots], ensure_ascii=False)}\n"
         )
+        if revision_notes:
+            user_prompt += (
+                "\n上一轮自检未通过，请按以下修改建议修复人物矩阵（逐条落实）：\n"
+                f"{json.dumps([str(x) for x in revision_notes], ensure_ascii=False)}\n"
+            )
 
         try:
             response = self._llm.invoke([SystemMessage(content=system_prompt), HumanMessage(content=user_prompt)])
@@ -392,4 +399,3 @@ class CharacterMatrixBuilder:
         text = (text or "").replace("\ufeff", "").replace("\u200b", "").replace("\u200c", "").replace("\u200d", "")
         text = text.replace("\u2060", "").replace("\r", " ").replace("\n", " ").strip()
         return text
-
