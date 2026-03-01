@@ -126,6 +126,30 @@ class PromptManager:
             "\"deep_choice\":\"...\",\"cost_a\":\"...\",\"cost_b\":\"...\",\"reversal_point\":\"...\","
             "\"info_rearrangement\":\"...\",\"power_shift\":\"...\",\"escalation_level\":1}] }\n"
         ),
+        "causal_hook_generator": (
+            "你是一位因果工程师。\n"
+            "请基于场景因果卡，为每场输出 world_state_hook、debt_hook、trigger_hook、unresolved_need。\n"
+            "world_state_hook 要写“世界状态从X变为Y”；debt_hook 要写“欠下什么债”；"
+            "trigger_hook 要写“触发了谁的恐惧/哪条规则/哪个期限”；"
+            "unresolved_need 要写“下一场必须处理的问题”。\n\n"
+            "输出 JSON：\n"
+            "{ \"hooks\": [{\"scene_id\":\"S1\",\"world_state_hook\":\"...\",\"debt_hook\":\"...\","
+            "\"trigger_hook\":\"...\",\"unresolved_need\":\"...\"}] }\n"
+        ),
+        "causal_edge_builder": (
+            "你是一位因果链架构师。\n"
+            "请把上游场景钩子与下游需求配对为候选因果边，并给出三重所以与连接检验。\n"
+            "每条边输出：from_scene,to_scene,causal_types,hook_used,target_need,"
+            "external_so_what,character_so_what,temporal_so_what,strength_score,"
+            "delete_test_pass,replace_test_pass,delay_test_pass,no_action_test_pass,matrix_test_pass,repair_action。\n"
+            "causal_types 仅可使用：决策因果/资源因果/信息因果/关系因果/制度因果/生理现实因果。\n\n"
+            "输出 JSON：\n"
+            "{ \"edges\": [{\"from_scene\":\"S1\",\"to_scene\":\"S2\",\"causal_types\":[\"决策因果\"],"
+            "\"hook_used\":\"...\",\"target_need\":\"...\",\"external_so_what\":\"...\","
+            "\"character_so_what\":\"...\",\"temporal_so_what\":\"...\",\"strength_score\":2,"
+            "\"delete_test_pass\":true,\"replace_test_pass\":true,\"delay_test_pass\":true,"
+            "\"no_action_test_pass\":true,\"matrix_test_pass\":true,\"repair_action\":\"...\"}] }\n"
+        ),
     }
 
     def __new__(cls) -> "PromptManager":

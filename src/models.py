@@ -220,3 +220,101 @@ class Step3SelfCheck(BaseModel):
     passed: bool = Field(..., description="是否通过场景矩阵自检")
     notes: List[str] = Field(default_factory=list, description="自检说明")
     retry_suggestions: List[str] = Field(default_factory=list, description="未通过时的修改建议")
+
+
+class CausalType(str, Enum):
+    """Causal connection type used in Step 4."""
+
+    DECISION = "决策因果"
+    RESOURCE = "资源因果"
+    INFORMATION = "信息因果"
+    RELATION = "关系因果"
+    INSTITUTIONAL = "制度因果"
+    PHYSIOLOGICAL = "生理现实因果"
+
+
+class CausalTypeDefinition(BaseModel):
+    """One causal type definition row."""
+
+    causal_type: CausalType = Field(..., description="因果类型")
+    definition: str = Field(..., description="类型定义")
+    usage_rule: str = Field(..., description="连接使用规则")
+
+
+class SceneCausalCard(BaseModel):
+    """Step 4 scene causal card (10 fields)."""
+
+    scene_id: str = Field(..., description="场景编号")
+    participants: List[str] = Field(default_factory=list, description="参与者")
+    goal: str = Field(..., description="目标（本场必须决定什么）")
+    resistance: str = Field(..., description="阻力（谁/什么阻止）")
+    choice: str = Field(..., description="选择（A或B）")
+    action: str = Field(..., description="行动（可拍动作）")
+    result: str = Field(..., description="结果（发生了什么变化）")
+    cost: str = Field(..., description="代价（失去什么/欠下什么）")
+    new_information: str = Field(..., description="新信息")
+    matrix_change: str = Field(..., description="矩阵变化（权力/依赖/立场）")
+
+
+class SceneConsequenceHook(BaseModel):
+    """Step 4 consequence hooks + unresolved need per scene."""
+
+    scene_id: str = Field(..., description="场景编号")
+    world_state_hook: str = Field(..., description="结果钩子（世界状态变化）")
+    debt_hook: str = Field(..., description="债务钩子")
+    trigger_hook: str = Field(..., description="触发钩子")
+    unresolved_need: str = Field(..., description="未解决需求")
+
+
+class CausalEdge(BaseModel):
+    """Candidate causal edge between two scenes."""
+
+    edge_id: str = Field(..., description="因果边编号")
+    from_scene: str = Field(..., description="起始场景")
+    to_scene: str = Field(..., description="目标场景")
+    causal_types: List[CausalType] = Field(default_factory=list, description="使用的因果类型（可复合）")
+    hook_used: str = Field(..., description="触发该边的上游钩子")
+    target_need: str = Field(..., description="下游场景要处理的需求")
+    external_so_what: str = Field(..., description="外部所以")
+    character_so_what: str = Field(..., description="人物所以")
+    temporal_so_what: str = Field(..., description="时间所以")
+    strength_score: int = Field(..., ge=0, le=3, description="连接强度分（0-3）")
+    delete_test_pass: bool = Field(..., description="删除检验是否通过")
+    replace_test_pass: bool = Field(..., description="替换检验是否通过")
+    delay_test_pass: bool = Field(..., description="拖延检验是否通过")
+    no_action_test_pass: bool = Field(..., description="无行动检验是否通过")
+    matrix_test_pass: bool = Field(..., description="矩阵检验是否通过")
+    failed_checks: List[str] = Field(default_factory=list, description="未通过项")
+    repair_action: str = Field(..., description="修复动作")
+
+
+class SublineReflow(BaseModel):
+    """Subline to mainline backflow specification."""
+
+    sub_scene: str = Field(..., description="副线场景")
+    enter_main_scene: str = Field(..., description="进入主线的接口点")
+    backflow_main_scene: str = Field(..., description="反噬主线的接口点")
+    backflow_statement: str = Field(..., description="副线回流句")
+
+
+class CausalChainNodeTable(BaseModel):
+    """Important nodes on main causal chain."""
+
+    ignition_point: str = Field(..., description="起爆点")
+    first_major_cost: str = Field(..., description="第一次重大代价点")
+    irreversible_mechanism: str = Field(..., description="中段不可逆机制点")
+    collapse_point: str = Field(..., description="崩塌点")
+    final_choice: str = Field(..., description="终局选择点")
+
+
+class Step4SelfCheck(BaseModel):
+    """Step 4 causal-chain validation result."""
+
+    has_complete_cards: bool = Field(..., description="场景因果卡是否字段完整")
+    has_hooks_and_needs: bool = Field(..., description="是否形成后果钩子与需求池")
+    has_hard_main_chain: bool = Field(..., description="主链是否以强因果连接为主")
+    has_subline_backflow: bool = Field(..., description="是否形成副线回流")
+    has_weak_edge_fixes: bool = Field(..., description="弱连接是否给出修复动作")
+    passed: bool = Field(..., description="是否通过 Step4 自检")
+    notes: List[str] = Field(default_factory=list, description="自检说明")
+    retry_suggestions: List[str] = Field(default_factory=list, description="未通过时的修改建议")

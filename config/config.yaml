@@ -121,6 +121,19 @@ modules:
     temperature: 0.6
     max_tokens: 3200
 
+  # Stage 4: 因果链构建
+  causal_hook_generator:
+    source: "openai"
+    model: "gpt-5.2"
+    temperature: 0.4
+    max_tokens: 2200
+
+  causal_edge_builder:
+    source: "openai"
+    model: "gpt-5.2"
+    temperature: 0.5
+    max_tokens: 3200
+
 # ===========================================
 # 路径配置
 # ===========================================

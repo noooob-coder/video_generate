@@ -1,6 +1,6 @@
 # 剧本构建工作流（当前仓库）
 
-本仓库当前仅保留“文本剧本构建”：灵感 → 概念冲突 → 人物系统 → 场景矩阵 → 剧本生成/审核。
+本仓库当前仅保留“文本剧本构建”：灵感 → 概念冲突 → 人物系统 → 场景矩阵 → 因果链 → 剧本生成/审核。
 
 ## Stage 1 Step 1：灵感来源分析（已实现 ✅）
 
@@ -102,12 +102,50 @@ python scripts/run_step3.py --step2-trace tmp/step2/<timestamp>/06_trace.json
 
 对应说明：`docs/step3_scene_matrix.md`
 
+## Stage 4：因果链构建（已实现 ✅）
+
+目标：
+- 把每个场景压缩为 10 项“场景因果卡”
+- 构建后果钩子（结果/债务/触发）与未解决需求
+- 产出候选因果边、主因果链、副线回流、弱连接修复
+
+实现：
+- `src/script_generator/stage4_causality/card_builder.py`（场景因果卡）
+- `src/script_generator/stage4_causality/causal_type_library.py`（因果类型表）
+- `src/script_generator/stage4_causality/hook_generator.py`（后果钩子与需求池）
+- `src/script_generator/stage4_causality/edge_builder.py`（候选因果边与三重所以）
+- `src/script_generator/stage4_causality/chain_selector.py`（主链/副线回流/节点表）
+- `src/script_generator/stage4_causality/self_checker.py`（弱连接检测与修复建议）
+- `src/script_generator/stage4_causality/step4_pipeline.py`（整合管线）
+
+固化入口：
+
+```bash
+python scripts/run_step4.py
+```
+
+可选：显式输入前序步骤产物
+
+```bash
+python scripts/run_step4.py --step1-trace tmp/step1/<timestamp>/04_trace.json --step2-trace tmp/step2/<timestamp>/06_trace.json --step3-trace tmp/step3/<timestamp>/04_trace.json
+```
+
+说明：`run_step4.py` 会校验 `step3-trace` 中是否包含 `analysis/card/conflict_matrix/character_matrix/dependency_arrows/axes/scenes`。
+
+可选：自检失败按建议自动重试
+
+```bash
+python scripts/run_step4.py --max-retries 2
+```
+
+对应说明：`docs/step4_causal_chain.md`
+
 ## Stage 1：概念设计（已实现 ✅）
 
 - `ConceptualDesigner`：输出 `ConceptualDesign`
 - `ConceptualReviewer`：审核与反馈闭环
 
-## Stage 4：剧本生成与审核（已实现 ✅，默认入口）
+## Stage 5：剧本生成与审核（已实现 ✅，默认入口）
 
 默认入口：`main.py`
 

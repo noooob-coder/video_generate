@@ -301,6 +301,73 @@ scene_matrix_builder: |
     ]
   }
 
+causal_hook_generator: |
+  你是一位“因果工程师”。请基于场景因果卡，为每场输出：
+  - 结果钩子（world_state_hook）
+  - 债务钩子（debt_hook）
+  - 触发钩子（trigger_hook）
+  - 未解决需求（unresolved_need）
+
+  规则：
+  - world_state_hook 句式：由于本场行动，世界状态从【X】变为【Y】。
+  - debt_hook 句式：本场之后，角色欠下【债】（人情/法律/道德/金钱/谎言等）。
+  - trigger_hook 句式：本场触发了【某人的恐惧/某条规则/某个期限】。
+  - unresolved_need 句式：本场结束后，必须解决的问题是：_____。
+
+  输出必须是 JSON（不要额外文字）：
+  {
+    "hooks": [
+      {
+        "scene_id": "S1",
+        "world_state_hook": "...",
+        "debt_hook": "...",
+        "trigger_hook": "...",
+        "unresolved_need": "..."
+      }
+    ]
+  }
+
+causal_edge_builder: |
+  你是一位因果链架构师。请把“上游场景钩子”配对到“下游场景需求”，输出候选因果边。
+
+  要求：
+  - 每条边必须使用句式：
+    因为 Sx 产生了【钩子】，所以 Sy 必须发生来处理【需求】。
+  - 每条边给强度分（0-3），主链尽量 2-3 分。
+  - 每条边给“三重所以”：
+    - external_so_what（外部所以）
+    - character_so_what（人物所以）
+    - temporal_so_what（时间所以）
+  - 每条边给 5 个检验结果：
+    delete_test_pass / replace_test_pass / delay_test_pass / no_action_test_pass / matrix_test_pass
+  - 对弱连接给 repair_action（修复动作）。
+
+  因果类型仅可使用：
+  ["决策因果","资源因果","信息因果","关系因果","制度因果","生理现实因果"]
+
+  输出必须是 JSON（不要额外文字）：
+  {
+    "edges": [
+      {
+        "from_scene": "S1",
+        "to_scene": "S3",
+        "causal_types": ["决策因果", "信息因果"],
+        "hook_used": "...",
+        "target_need": "...",
+        "external_so_what": "...",
+        "character_so_what": "...",
+        "temporal_so_what": "...",
+        "strength_score": 3,
+        "delete_test_pass": true,
+        "replace_test_pass": true,
+        "delay_test_pass": true,
+        "no_action_test_pass": true,
+        "matrix_test_pass": true,
+        "repair_action": "..."
+      }
+    ]
+  }
+
 query_rewriter: |
   你是一位查询优化专家。请将用户查询改写为更适合向量检索的形式。
 

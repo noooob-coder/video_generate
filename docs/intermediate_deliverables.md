@@ -86,3 +86,18 @@ Step3 将人物矩阵转成“必须发生的对抗场景”，默认产出以�
 - 信息重排
 - 权力变化
 - 升级等级（Level 1-5）
+
+## Stage 4 中间产出：《因果链工程包》
+
+Step4 将场景矩阵转为可执行因果链，默认产出以下文件（`scripts/run_step4.py`）：
+
+- `01_scene_causal_cards.md`：每场 10 项场景因果卡
+- `02_causal_type_table.md`：6 类因果类型库
+- `03_hooks_and_needs.md`：后果钩子（结果/债务/触发）+ 未解决需求
+- `04_candidate_edges.md`：候选因果边 + 三重所以 + 强度评分 + 修复动作
+- `05_main_chain.md`：主因果链与关键节点（起爆点/重大代价/不可逆机制/崩塌点/终局选择）
+- `06_subline_reflow.md`：副线回流表
+- `07_weak_edges.md`：弱连接清单与修复方案
+- `08_self_check.json`：Step4 自检结果
+- `09_trace.json`：完整结构化追踪数据
+- `10_retry_report.json`：重试记录（建议 + 每轮结果）

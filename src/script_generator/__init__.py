@@ -5,7 +5,8 @@ Stages:
 - Stage 1: inspiration analysis + concept design
 - Stage 2: character matrix construction
 - Stage 3: scene matrix construction
-- Stage 4: script generation + review
+- Stage 4: causal chain construction
+- Stage 5: script generation + review
 """
 
 from .stage1_conceptual import (
@@ -32,6 +33,16 @@ from .stage3_scene_matrix import (
     Stage3SceneMatrixPipeline,
     Step3Artifacts,
 )
+from .stage4_causality import (
+    SceneCausalCardBuilder,
+    CausalTypeLibrary,
+    SceneHookGenerator,
+    CausalEdgeBuilder,
+    CausalChainSelector,
+    CausalChainSelfChecker,
+    Stage4CausalityPipeline,
+    Step4Artifacts,
+)
 from .stage3_script import ScriptGenerator, ScriptReviewer, ChineseScriptParser
 
 __all__ = [
@@ -53,6 +64,14 @@ __all__ = [
     "SceneMatrixSelfChecker",
     "Stage3SceneMatrixPipeline",
     "Step3Artifacts",
+    "SceneCausalCardBuilder",
+    "CausalTypeLibrary",
+    "SceneHookGenerator",
+    "CausalEdgeBuilder",
+    "CausalChainSelector",
+    "CausalChainSelfChecker",
+    "Stage4CausalityPipeline",
+    "Step4Artifacts",
     "ScriptGenerator",
     "ScriptReviewer",
     "ChineseScriptParser",

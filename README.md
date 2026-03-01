@@ -16,7 +16,9 @@
   - `Stage2CharacterPipeline`：冲突矩阵 -> 槽位清单 -> 人物矩阵 -> 必选场景 -> 自检
 - Stage 3：场景矩阵构建（已实现）
   - `Stage3SceneMatrixPipeline`：人物矩阵 -> 冲突轴 -> 场景矩阵 -> 自检
-- Stage 4：剧本生成与审核（已实现，默认入口 `main.py`）
+- Stage 4：因果链构建（已实现）
+  - `Stage4CausalityPipeline`：场景矩阵 -> 场景因果卡 -> 因果边 -> 主链/副线回流 -> 自检
+- Stage 5：剧本生成与审核（已实现，默认入口 `main.py`）
   - `ScriptGenerator` / `ScriptReviewer`
 
 ## 快速开始
@@ -93,6 +95,35 @@ python scripts/run_step3.py --max-retries 2
 
 输出目录示例：`tmp/step3/20260301_170000/`
 
+## 运行 Step 4（因果链）
+
+Step 4 把场景矩阵转为可执行的因果工程链路，输出场景因果卡、因果类型表、后果钩子、候选因果边、主因果链、副线回流、弱连接修复与自检报告。
+
+Step 4 输入应包含前序步骤产物（Step1/Step2/Step3）：
+- 可显式传入：`--step1-trace --step2-trace --step3-trace`
+- 也可仅传 `--step3-trace`（要求其中已包含前序字段）
+- 运行时会校验 `step3-trace` 至少包含：`analysis/card/conflict_matrix/character_matrix/dependency_arrows/axes/scenes`
+
+直接使用最近一次 Step3 结果：
+
+```bash
+python scripts/run_step4.py
+```
+
+显式传入前序产物：
+
+```bash
+python scripts/run_step4.py --step1-trace tmp/step1/20260301_143106/04_trace.json --step2-trace tmp/step2/20260301_160654/06_trace.json --step3-trace tmp/step3/20260301_164608/04_trace.json
+```
+
+如需启用“未通过自检自动重试”：
+
+```bash
+python scripts/run_step4.py --max-retries 2
+```
+
+输出目录示例：`tmp/step4/20260301_180000/`
+
 ## 提示词入口（Prompt Entry）
 
 提示词统一由 `src/core/prompt_manager.py` 管理，并会覆盖合并 `config/prompts.yaml`。
@@ -107,6 +138,8 @@ python scripts/run_step3.py --max-retries 2
 - `character_scene_generator`：Step2 每角色必选场景生成
 - `scene_conflict_axis_extractor`：Step3 冲突轴提取（A要X，B必须阻止）
 - `scene_matrix_builder`：Step3 场景矩阵构建（压力/选择/代价/逆转/信息/权力变化/升级等级）
+- `causal_hook_generator`：Step4 后果钩子与需求池生成
+- `causal_edge_builder`：Step4 候选因果边构建与三重所以
 - `conceptual_designer` / `conceptual_reviewer`
 - `script_generator` / `script_reviewer`
 
@@ -143,4 +176,5 @@ print(analysis.retrieved_sources)
 中间产出说明见：`docs/intermediate_deliverables.md`。
 Step2 细化说明见：`docs/step2_character_matrix.md`。
 Step3 细化说明见：`docs/step3_scene_matrix.md`。
+Step4 细化说明见：`docs/step4_causal_chain.md`。
 现实容器列数默认 7，可在 `config/config.yaml` 的 `stage1.step1.reality_containers.n` 调整。
