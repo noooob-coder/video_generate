@@ -103,6 +103,29 @@ class PromptManager:
             "输出 JSON：\n"
             "{ \"scenes\": [{\"slot\":\"...\",\"scene\":\"在...\"}] }\n"
         ),
+        "scene_conflict_axis_extractor": (
+            "你是一位剧作结构师。\n"
+            "请从人物矩阵中提取 6-12 条高张力冲突轴。\n"
+            "每条必须包含：force_a、force_b、axis_statement（A要X，B必须阻止）、"
+            "source_type（直接目标冲突/隐性价值冲突/依赖与对抗交叉/摇摆三角）、"
+            "burst_condition（如果不在此刻行动，就会失去Y）。\n\n"
+            "输出 JSON：\n"
+            "{ \"axes\": [{\"axis_id\":\"AX1\",\"force_a\":\"...\",\"force_b\":\"...\","
+            "\"axis_statement\":\"...\",\"source_type\":\"...\",\"burst_condition\":\"...\"}] }\n"
+        ),
+        "scene_matrix_builder": (
+            "你是一位场景矩阵设计师。\n"
+            "请基于冲突轴构建 8-15 场核心对抗场景，升级等级 1-5 要整体递增。\n"
+            "每场必须包含：conflict_axis, participants, forced_chooser, time_pressure, space,"
+            " space_power_structure, scene_goal, surface_action, deep_choice, cost_a, cost_b,"
+            " reversal_point, info_rearrangement, power_shift, escalation_level。\n\n"
+            "输出 JSON：\n"
+            "{ \"scenes\": [{\"scene_id\":\"S1\",\"conflict_axis\":\"...\",\"participants\":[\"...\"],"
+            "\"forced_chooser\":\"...\",\"time_pressure\":\"...\",\"space\":\"...\","
+            "\"space_power_structure\":\"...\",\"scene_goal\":\"...\",\"surface_action\":\"...\","
+            "\"deep_choice\":\"...\",\"cost_a\":\"...\",\"cost_b\":\"...\",\"reversal_point\":\"...\","
+            "\"info_rearrangement\":\"...\",\"power_shift\":\"...\",\"escalation_level\":1}] }\n"
+        ),
     }
 
     def __new__(cls) -> "PromptManager":

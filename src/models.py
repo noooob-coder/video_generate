@@ -166,3 +166,57 @@ class Step2SelfCheck(BaseModel):
     passed: bool = Field(..., description="是否通过四项自检")
     notes: List[str] = Field(default_factory=list, description="自检说明")
     retry_suggestions: List[str] = Field(default_factory=list, description="未通过时的修改建议")
+
+
+class SceneAxisSourceType(str, Enum):
+    """Source type for high-tension conflict axes."""
+
+    DIRECT_GOAL = "直接目标冲突"
+    VALUE_CONFLICT = "隐性价值冲突"
+    DEPENDENCY_CROSS = "依赖与对抗交叉"
+    SWING_TRIANGLE = "摇摆三角"
+
+
+class SceneConflictAxis(BaseModel):
+    """Step 3 core conflict axis."""
+
+    axis_id: str = Field(..., description="冲突轴代号，如 AX1")
+    force_a: str = Field(..., description="力量A")
+    force_b: str = Field(..., description="力量B")
+    axis_statement: str = Field(..., description="A 要 X，B 必须阻止")
+    source_type: SceneAxisSourceType = Field(..., description="冲突源类型")
+    burst_condition: str = Field(..., description="爆发条件：若不在此刻行动会失去什么")
+
+
+class SceneMatrixRow(BaseModel):
+    """One row in Step 3 scene matrix."""
+
+    scene_id: str = Field(..., description="场次代号，如 S1")
+    conflict_axis: str = Field(..., description="冲突轴（谁 vs 谁）")
+    participants: List[str] = Field(default_factory=list, description="参与者")
+    forced_chooser: str = Field(..., description="必须当场做出选择的人")
+    time_pressure: str = Field(..., description="时间压力（为什么必须现在）")
+    space: str = Field(..., description="场景空间")
+    space_power_structure: str = Field(..., description="该空间的权力结构")
+    scene_goal: str = Field(..., description="该场景必须决定的核心目标")
+    surface_action: str = Field(..., description="表层行动（发生了什么）")
+    deep_choice: str = Field(..., description="深层选择（真正选什么）")
+    cost_a: str = Field(..., description="选择A的代价")
+    cost_b: str = Field(..., description="选择B的代价")
+    reversal_point: str = Field(..., description="逆转点")
+    info_rearrangement: str = Field(..., description="信息重排（观众获得的新结构信息）")
+    power_shift: str = Field(..., description="权力变化（场景后矩阵变化）")
+    escalation_level: int = Field(..., ge=1, le=5, description="升级等级（1-5）")
+
+
+class Step3SelfCheck(BaseModel):
+    """Step 3 scene-matrix validation result."""
+
+    has_time_pressure: bool = Field(..., description="是否存在明确时间压力")
+    has_forced_choice: bool = Field(..., description="是否存在不可两全选择")
+    has_power_shift: bool = Field(..., description="是否存在场后权力变化")
+    has_info_rearrangement: bool = Field(..., description="是否存在新信息重排")
+    has_level_progression: bool = Field(..., description="升级等级是否整体递增")
+    passed: bool = Field(..., description="是否通过场景矩阵自检")
+    notes: List[str] = Field(default_factory=list, description="自检说明")
+    retry_suggestions: List[str] = Field(default_factory=list, description="未通过时的修改建议")

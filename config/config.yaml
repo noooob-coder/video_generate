@@ -63,7 +63,7 @@ modules:
     temperature: 0.3
     max_tokens: 1000
 
-  # Stage 2: 剧本生成
+  # Stage 4: 剧本生成
   script_generator:
     source: "openai"
     model: "gpt-5.2"
@@ -107,6 +107,19 @@ modules:
     model: "gpt-5.2"
     temperature: 0.6
     max_tokens: 1400
+
+  # Stage 3: 场景矩阵构建
+  scene_conflict_axis_extractor:
+    source: "openai"
+    model: "gpt-5.2"
+    temperature: 0.4
+    max_tokens: 1800
+
+  scene_matrix_builder:
+    source: "openai"
+    model: "gpt-5.2"
+    temperature: 0.6
+    max_tokens: 3200
 
 # ===========================================
 # 路径配置

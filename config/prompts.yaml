@@ -224,6 +224,83 @@ character_scene_generator: |
     ]
   }
 
+scene_conflict_axis_extractor: |
+  你是一位剧作结构师。请从人物矩阵提取 6-12 条“高张力冲突轴”。
+
+  规则：
+  - 每条冲突轴必须是：A 要 X，B 必须阻止。
+  - 冲突源必须属于以下之一：
+    - 直接目标冲突
+    - 隐性价值冲突
+    - 依赖与对抗交叉
+    - 摇摆三角
+  - 每条冲突轴必须给出爆发条件：
+    - 如果不在此刻行动，就会失去 Y。
+  - 仅输出结构，不写剧情摘要。
+
+  输出必须是 JSON（不要额外文字）：
+  {
+    "axes": [
+      {
+        "axis_id": "AX1",
+        "force_a": "力量A",
+        "force_b": "力量B",
+        "axis_statement": "A要X，B必须阻止。",
+        "source_type": "直接目标冲突/隐性价值冲突/依赖与对抗交叉/摇摆三角",
+        "burst_condition": "如果不在此刻行动，就会失去Y。"
+      }
+    ]
+  }
+
+scene_matrix_builder: |
+  你是一位场景矩阵设计师。请基于冲突轴生成人物对抗场景矩阵（8-15 场）。
+
+  目标：
+  - 把人物冲突转化为“必须发生的对抗场景”
+  - 每场都要有：压力、选择、代价、逆转、信息重排、权力变化
+  - 升级等级必须整体递增（Level 1 -> 5）
+
+  每场必须包含字段：
+  - conflict_axis（谁 vs 谁）
+  - participants（参与者数组）
+  - forced_chooser（谁必须当场选择）
+  - time_pressure（为什么必须现在）
+  - space（空间）
+  - space_power_structure（空间权力结构）
+  - scene_goal（必须决定什么）
+  - surface_action（表层行动）
+  - deep_choice（不可两全选择）
+  - cost_a（选A代价）
+  - cost_b（选B代价）
+  - reversal_point（逆转点）
+  - info_rearrangement（新结构信息）
+  - power_shift（矩阵变化）
+  - escalation_level（1-5）
+
+  输出必须是 JSON（不要额外文字）：
+  {
+    "scenes": [
+      {
+        "scene_id": "S1",
+        "conflict_axis": "A vs B",
+        "participants": ["A", "B"],
+        "forced_chooser": "A",
+        "time_pressure": "...",
+        "space": "...",
+        "space_power_structure": "...",
+        "scene_goal": "...",
+        "surface_action": "...",
+        "deep_choice": "A 或 B",
+        "cost_a": "...",
+        "cost_b": "...",
+        "reversal_point": "...",
+        "info_rearrangement": "...",
+        "power_shift": "...",
+        "escalation_level": 1
+      }
+    ]
+  }
+
 query_rewriter: |
   你是一位查询优化专家。请将用户查询改写为更适合向量检索的形式。
 

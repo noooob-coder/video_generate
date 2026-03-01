@@ -1,6 +1,6 @@
 # 剧本构建工作流（当前仓库）
 
-本仓库当前仅保留“文本剧本构建”：灵感 → 概念冲突 → 人物系统 → 剧本生成/审核。
+本仓库当前仅保留“文本剧本构建”：灵感 → 概念冲突 → 人物系统 → 场景矩阵 → 剧本生成/审核。
 
 ## Stage 1 Step 1：灵感来源分析（已实现 ✅）
 
@@ -69,12 +69,45 @@ python scripts/run_step2.py --step1-trace tmp/step1/<timestamp>/04_trace.json
 
 对应说明：`docs/step2_character_matrix.md`
 
+## Stage 3：场景矩阵构建（已实现 ✅）
+
+目标：
+- 把“人物矩阵”中的对抗关系转成“必须发生的对抗场景”
+- 强制每场具备：时间压力、不可两全选择、代价差异、逆转点、信息重排、权力变化
+- 让升级等级形成整体递增（Level 1 -> 5）
+
+实现：
+- `src/script_generator/stage3_scene_matrix/axis_extractor.py`（Step1-2：高张力冲突轴）
+- `src/script_generator/stage3_scene_matrix/matrix_builder.py`（Step3-9：场景矩阵表）
+- `src/script_generator/stage3_scene_matrix/self_checker.py`（自检与修改建议）
+- `src/script_generator/stage3_scene_matrix/step3_pipeline.py`（整合管线）
+
+固化入口：
+
+```bash
+python scripts/run_step3.py
+```
+
+可选：若自检不通过，按修改建议自动重试：
+
+```bash
+python scripts/run_step3.py --max-retries 2
+```
+
+如果希望指定 Step2 产物：
+
+```bash
+python scripts/run_step3.py --step2-trace tmp/step2/<timestamp>/06_trace.json
+```
+
+对应说明：`docs/step3_scene_matrix.md`
+
 ## Stage 1：概念设计（已实现 ✅）
 
 - `ConceptualDesigner`：输出 `ConceptualDesign`
 - `ConceptualReviewer`：审核与反馈闭环
 
-## Stage 3：剧本生成与审核（已实现 ✅，默认入口）
+## Stage 4：剧本生成与审核（已实现 ✅，默认入口）
 
 默认入口：`main.py`
 

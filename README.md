@@ -14,7 +14,9 @@
   - `ConceptualDesigner` / `ConceptualReviewer`
 - Stage 2：人物矩阵构建（已实现）
   - `Stage2CharacterPipeline`：冲突矩阵 -> 槽位清单 -> 人物矩阵 -> 必选场景 -> 自检
-- Stage 3：剧本生成与审核（已实现，默认入口 `main.py`）
+- Stage 3：场景矩阵构建（已实现）
+  - `Stage3SceneMatrixPipeline`：人物矩阵 -> 冲突轴 -> 场景矩阵 -> 自检
+- Stage 4：剧本生成与审核（已实现，默认入口 `main.py`）
   - `ScriptGenerator` / `ScriptReviewer`
 
 ## 快速开始
@@ -67,6 +69,30 @@ python scripts/run_step2.py --max-retries 2
 
 输出目录示例：`tmp/step2/20260301_160000/`
 
+## 运行 Step 3（场景矩阵）
+
+Step 3 把人物冲突转为“必须发生的对抗场景”，输出高张力冲突轴与场景矩阵表，并附带自检与重试报告，写入 `tmp/`（默认不提交）。
+
+基于最新 Step2 结果直接运行：
+
+```bash
+python scripts/run_step3.py
+```
+
+或者显式指定 Step2 trace：
+
+```bash
+python scripts/run_step3.py --step2-trace tmp/step2/20260301_160654/06_trace.json
+```
+
+如需启用“未通过自检自动重试”（根据修改建议重试），可设置重试次数：
+
+```bash
+python scripts/run_step3.py --max-retries 2
+```
+
+输出目录示例：`tmp/step3/20260301_170000/`
+
 ## 提示词入口（Prompt Entry）
 
 提示词统一由 `src/core/prompt_manager.py` 管理，并会覆盖合并 `config/prompts.yaml`。
@@ -79,6 +105,8 @@ python scripts/run_step2.py --max-retries 2
 - `character_slot_translator`：Step2 槽位翻译（冲突矩阵 -> 槽位）
 - `character_matrix_builder`：Step2 人物矩阵构建（欲望/恐惧/资源/依赖/关系线/触发器）
 - `character_scene_generator`：Step2 每角色必选场景生成
+- `scene_conflict_axis_extractor`：Step3 冲突轴提取（A要X，B必须阻止）
+- `scene_matrix_builder`：Step3 场景矩阵构建（压力/选择/代价/逆转/信息/权力变化/升级等级）
 - `conceptual_designer` / `conceptual_reviewer`
 - `script_generator` / `script_reviewer`
 
@@ -114,4 +142,5 @@ print(analysis.retrieved_sources)
 更多流程说明见：`docs/script_workflow.md`。
 中间产出说明见：`docs/intermediate_deliverables.md`。
 Step2 细化说明见：`docs/step2_character_matrix.md`。
+Step3 细化说明见：`docs/step3_scene_matrix.md`。
 现实容器列数默认 7，可在 `config/config.yaml` 的 `stage1.step1.reality_containers.n` 调整。
