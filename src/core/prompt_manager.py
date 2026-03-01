@@ -76,6 +76,33 @@ class PromptManager:
             "{ \"containers\": [\"容器1\", \"容器2\", \"...\"] }\n\n"
             "容器必须是制度场域/关系结构/评价体系/规则系统的命名；不要写具体人物/地点/时间/事件。\n"
         ),
+        "character_slot_translator": (
+            "你是一位剧作结构师。\n"
+            "请把冲突矩阵翻译成 6-10 个角色槽位（仅位置/功能，不写人名）。\n"
+            "每个槽位输出 stance 与 goal：\n"
+            "- stance 格式必须是：Ta 认为：为了X，必须牺牲Y。\n"
+            "- goal 必须是可拍的行动目标。\n\n"
+            "输出 JSON：\n"
+            "{ \"slots\": [{\"slot\":\"...\",\"stance\":\"...\",\"goal\":\"...\"}] }\n"
+        ),
+        "character_matrix_builder": (
+            "你是一位人物系统设计师。\n"
+            "请基于槽位清单构建人物矩阵，输出每个槽位的欲望/恐惧/权力资源/依赖/关系线/可变性/触发器。\n"
+            "所有依赖、对抗、同盟对象必须引用输入槽位。\n\n"
+            "输出 JSON：\n"
+            "{ \"characters\": [{\"slot\":\"...\",\"desire\":\"...\",\"fear\":\"...\",\"power_resources\":[\"...\"],"
+            "\"dependencies\":[{\"target\":\"...\",\"dependency_type\":\"经济依赖\",\"reason\":\"...\"}],"
+            "\"antagonist\":\"...\",\"ally\":\"...\",\"alliance_trade\":\"...\",\"hostage_tie\":\"...\","
+            "\"variability\":\"固定型/摇摆型/崩溃型/颠覆型\",\"trigger\":\"...\",\"escalation_action\":\"...\"}] }\n"
+        ),
+        "character_scene_generator": (
+            "你是一位戏剧场景设计师。\n"
+            "请为每个角色生成一个“必选场景”。\n"
+            "句式：在【具体地点/场合】，Ta 为了【目标】必须当场做出选择：A 或 B；"
+            "无论选哪一个都会付出【代价】。\n\n"
+            "输出 JSON：\n"
+            "{ \"scenes\": [{\"slot\":\"...\",\"scene\":\"在...\"}] }\n"
+        ),
     }
 
     def __new__(cls) -> "PromptManager":

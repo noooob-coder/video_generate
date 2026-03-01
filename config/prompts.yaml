@@ -141,6 +141,89 @@ reality_container_generator: |
   - 避免同义重复；每个容器名建议 4–10 个汉字左右。
   - 数量必须等于输入给你的 N。
 
+character_slot_translator: |
+  你是一位剧作结构师。请把“冲突与现实切片矩阵”翻译成“角色槽位清单”。
+
+  目标（对应 Step2 的前3步）：
+  1) 列出 6-10 个槽位（不要写人名，只写位置/功能）
+  2) 每个槽位给 1 句立场句，格式必须是：
+     Ta 认为：为了 X，必须牺牲 Y。
+  3) 每个槽位给 1 个可拍的行动性目标（可被镜头看到）
+
+  输出必须是 JSON（不要额外文字）：
+  {
+    "slots": [
+      {
+        "slot": "槽位名",
+        "stance": "Ta 认为：为了X，必须牺牲Y。",
+        "goal": "可拍的具体目标"
+      }
+    ]
+  }
+
+character_matrix_builder: |
+  你是一位人物系统设计师。请基于“槽位清单 + 冲突矩阵”构建完整人物矩阵（Step2 的 4-10 步）。
+
+  每个槽位必须生成以下字段：
+  - slot（必须与输入槽位一致）
+  - desire（深层欲望）
+  - fear（深层恐惧）
+  - power_resources（1-3个，仅可从下列枚举中选）
+    ["钱/资产","职位/制度权限","信息/秘密/证据","人脉/组织","舆论/媒体渠道","暴力/威胁能力","情感绑架能力（亲情、爱情、恩情）"]
+  - dependencies（至少1个，数组）
+    - target（必须是输入槽位之一）
+    - dependency_type（经济依赖/情感依赖/身份依赖/道德依赖）
+    - reason（一句原因）
+  - antagonist（对抗对象，必须是输入槽位之一）
+  - ally（同盟对象，必须是输入槽位之一）
+  - alliance_trade（同盟交换条件）
+  - hostage_tie（绑架线：谁让Ta不能走）
+  - variability（固定型/摇摆型/崩溃型/颠覆型）
+  - trigger（当Ta的恐惧被触发时...）
+  - escalation_action（Ta会做出的极端行动）
+
+  输出必须是 JSON（不要额外文字）：
+  {
+    "characters": [
+      {
+        "slot": "槽位名",
+        "desire": "...",
+        "fear": "...",
+        "power_resources": ["..."],
+        "dependencies": [
+          {
+            "target": "另一个槽位",
+            "dependency_type": "经济依赖",
+            "reason": "..."
+          }
+        ],
+        "antagonist": "槽位",
+        "ally": "槽位",
+        "alliance_trade": "...",
+        "hostage_tie": "...",
+        "variability": "固定型/摇摆型/崩溃型/颠覆型",
+        "trigger": "...",
+        "escalation_action": "..."
+      }
+    ]
+  }
+
+character_scene_generator: |
+  你是一位戏剧场景设计师。请为人物矩阵中的每个角色生成 1 个“必选场景”（Step2 第11步）。
+
+  每个场景必须使用这个句式：
+  在【具体地点/场合】，Ta 为了【目标】必须当场做出选择：A 或 B；无论选哪一个都会付出【代价】。
+
+  输出必须是 JSON（不要额外文字）：
+  {
+    "scenes": [
+      {
+        "slot": "槽位名",
+        "scene": "在..."
+      }
+    ]
+  }
+
 query_rewriter: |
   你是一位查询优化专家。请将用户查询改写为更适合向量检索的形式。
 

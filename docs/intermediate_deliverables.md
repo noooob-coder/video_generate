@@ -35,3 +35,28 @@ analysis = InspirationAnalyzer().analyze("一个程序员白天写代码，晚�
 card = PhilosophicalPropositionCardBuilder().build(analysis)
 matrix = ConflictRealitySliceMatrixBuilder().build(analysis, card)
 ```
+
+## Stage 2 中间产出：《人物矩阵包》
+
+Step2 将 Step1 的冲突矩阵落地为可运转的人物系统，默认产出以下文件（`scripts/run_step2.py`）：
+
+- `01_slot_list.md`：槽位清单（6-10 个）
+- `02_character_matrix.md`：完整人物矩阵表（立场/目标/欲望/恐惧/资源/依赖/关系/可变性/触发器）
+- `03_dependency_arrows.md`：依赖箭头图（文本表）
+- `04_must_choice_scenes.md`：每个角色 1 个“必选场景”
+- `05_self_check.json`：4 项可运行性自检结果
+- `06_trace.json`：完整结构化追踪数据
+
+人物矩阵核心列：
+
+- 角色/槽位
+- 立场一句话（为了 X 牺牲 Y）
+- 具体目标（可拍）
+- 欲望（深层）
+- 恐惧（深层）
+- 权力资源（牌）
+- 依赖对象（离不开谁）
+- 对抗对象（谁阻止我）
+- 同盟对象（我可换什么）
+- 可变性标签（固定/摇摆/崩溃/颠覆）
+- 触发器与升级动作

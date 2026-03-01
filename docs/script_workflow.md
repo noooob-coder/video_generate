@@ -1,6 +1,6 @@
 # 剧本构建工作流（当前仓库）
 
-本仓库当前仅保留“文本剧本构建”：灵感 →（概念）→ 剧本生成/审核。
+本仓库当前仅保留“文本剧本构建”：灵感 → 概念冲突 → 人物系统 → 剧本生成/审核。
 
 ## Stage 1 Step 1：灵感来源分析（已实现 ✅）
 
@@ -34,6 +34,34 @@ Step 1 的目标是把用户提示词“上升到哲学层面”，并在哲学�
 对应说明：`docs/intermediate_deliverables.md`
 
 注意：故事构建与角色设定属于后续步骤，不属于 Step 1。
+
+## Stage 2：人物矩阵构建（已实现 ✅）
+
+目标：
+- 把 Step1 的“二维冲突矩阵”翻译成“多点张力网络”
+- 回答：谁承载力量、谁夹在中间、谁推动升级、谁承受后果、谁具备破局能力
+- 产出可直接驱动剧情运转的人物矩阵与必选场景
+
+实现：
+- `src/script_generator/stage2_character/slot_translator.py`（Step1-3：槽位翻译）
+- `src/script_generator/stage2_character/matrix_builder.py`（Step4-10：人物矩阵）
+- `src/script_generator/stage2_character/scene_generator.py`（Step11：必选场景）
+- `src/script_generator/stage2_character/self_checker.py`（Step12：可运行性自检）
+- `src/script_generator/stage2_character/step2_pipeline.py`（整合管线）
+
+固化入口：
+
+```bash
+python scripts/run_step2.py
+```
+
+如果希望指定 Step1 产物：
+
+```bash
+python scripts/run_step2.py --step1-trace tmp/step1/<timestamp>/04_trace.json
+```
+
+对应说明：`docs/step2_character_matrix.md`
 
 ## Stage 1：概念设计（已实现 ✅）
 

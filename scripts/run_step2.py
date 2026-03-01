@@ -1,0 +1,242 @@
+"""
+Run Stage 2 and write character-matrix artifacts to `tmp/`.
+
+Input options:
+1) Use existing Step1 trace (`--step1-trace`)
+2) Run Step1 first from `user_input`, then run Step2
+3) Auto-load latest Step1 trace if no user_input provided
+
+Outputs (per run):
+- 01_slot_list.md
+- 02_character_matrix.md
+- 03_dependency_arrows.md
+- 04_must_choice_scenes.md
+- 05_self_check.json
+- 06_trace.json
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+from datetime import datetime
+from pathlib import Path
+import sys
+from typing import Iterable, Tuple
+
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(PROJECT_ROOT))
+
+from src.models import (  # noqa: E402
+    ConflictRealitySliceMatrix,
+    InspirationAnalysis,
+    PhilosophicalPropositionCard,
+)
+from src.script_generator import Stage1Step1Pipeline, Stage2CharacterPipeline  # noqa: E402
+
+
+def _write_text(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+def _md_safe(text: str) -> str:
+    return str(text or "").replace("|", "\\|").replace("\n", " ").strip()
+
+
+def _render_slot_list_md(artifacts) -> str:
+    lines = ["# Step2《槽位清单》", "", "| 代号 | 槽位 | 立场一句话 | 行动性目标 |", "|---|---|---|---|"]
+    for idx, slot in enumerate(artifacts.slots):
+        code = chr(ord("A") + idx) if idx < 26 else f"R{idx + 1}"
+        lines.append(
+            f"| {_md_safe(code)} | {_md_safe(slot.slot)} | {_md_safe(slot.stance)} | {_md_safe(slot.actionable_goal)} |"
+        )
+    lines.append("")
+    return "\n".join(lines)
+
+
+def _render_character_matrix_md(artifacts) -> str:
+    lines = [
+        "# Step2《人物矩阵表》",
+        "",
+        "| 角色/槽位 | 立场一句话（为了X牺牲Y） | 具体目标（可拍） | 欲望（深层） | 恐惧（深层） | 权力资源（牌） | 依赖对象（离不开谁） | 对抗对象（谁阻止我） | 同盟对象（我可换什么） | 可变性标签 | 触发器与升级动作 |",
+        "|---|---|---|---|---|---|---|---|---|---|---|",
+    ]
+    for role in artifacts.character_matrix:
+        ally_with_trade = f"{role.ally}（交换：{role.alliance_trade}）"
+        trigger_and_action = f"{role.trigger} -> {role.escalation_action}"
+        lines.append(
+            "| "
+            + " | ".join(
+                [
+                    _md_safe(f"{role.role_code} {role.slot}"),
+                    _md_safe(role.stance),
+                    _md_safe(role.actionable_goal),
+                    _md_safe(role.desire),
+                    _md_safe(role.fear),
+                    _md_safe(" / ".join(role.power_resources)),
+                    _md_safe(" / ".join(role.dependency_targets)),
+                    _md_safe(role.antagonist),
+                    _md_safe(ally_with_trade),
+                    _md_safe(role.variability.value),
+                    _md_safe(trigger_and_action),
+                ]
+            )
+            + " |"
+        )
+    lines.append("")
+    return "\n".join(lines)
+
+
+def _render_dependency_md(artifacts) -> str:
+    lines = ["# Step2《依赖箭头图（文本）》", "", "| From | To | 依赖类型 | 原因 |", "|---|---|---|---|"]
+    for arrow in artifacts.dependency_arrows:
+        lines.append(
+            f"| {_md_safe(arrow.source_slot)} | {_md_safe(arrow.target_slot)} | {_md_safe(arrow.dependency_type)} | {_md_safe(arrow.reason)} |"
+        )
+    lines.append("")
+    return "\n".join(lines)
+
+
+def _render_scenes_md(artifacts) -> str:
+    lines = ["# Step2《必选场景》", ""]
+    for scene in artifacts.must_scenes:
+        lines.append(f"## {scene.slot}")
+        lines.append(scene.scene)
+        lines.append("")
+    return "\n".join(lines)
+
+
+def _find_latest_step1_trace(step1_root: Path) -> Path | None:
+    if not step1_root.exists():
+        return None
+    candidates = sorted([d for d in step1_root.iterdir() if d.is_dir()], key=lambda d: d.name, reverse=True)
+    for directory in candidates:
+        trace_path = directory / "04_trace.json"
+        if trace_path.exists():
+            return trace_path
+    return None
+
+
+def _load_from_trace(trace_path: Path) -> Tuple[str, InspirationAnalysis, PhilosophicalPropositionCard, ConflictRealitySliceMatrix]:
+    data = json.loads(trace_path.read_text(encoding="utf-8"))
+    analysis = InspirationAnalysis(**data["analysis"])
+    card = PhilosophicalPropositionCard(**data["card"])
+    matrix = ConflictRealitySliceMatrix(**data["matrix"])
+    user_input = str(data.get("user_input", analysis.inspiration_source)).strip()
+    return user_input, analysis, card, matrix
+
+
+def _ensure_step1_from_input(
+    user_input: str,
+    *,
+    seed_top_files: int,
+    retrieve_top_files: int,
+    containers_n: int | None,
+) -> Tuple[InspirationAnalysis, PhilosophicalPropositionCard, ConflictRealitySliceMatrix]:
+    step1 = Stage1Step1Pipeline()
+    artifacts = step1.run(
+        user_input,
+        seed_top_files=seed_top_files,
+        retrieve_top_files=retrieve_top_files,
+        containers_n=containers_n,
+    )
+    return artifacts.analysis, artifacts.card, artifacts.matrix
+
+
+def _trace_payload(artifacts) -> dict:
+    return {
+        "user_input": artifacts.user_input,
+        "analysis": artifacts.analysis.model_dump(),
+        "card": artifacts.card.model_dump(),
+        "matrix": artifacts.matrix.model_dump(),
+        "slots": [slot.model_dump() for slot in artifacts.slots],
+        "character_matrix": [row.model_dump(mode="json") for row in artifacts.character_matrix],
+        "dependency_arrows": [arrow.model_dump() for arrow in artifacts.dependency_arrows],
+        "must_scenes": [scene.model_dump() for scene in artifacts.must_scenes],
+        "self_check": artifacts.self_check.model_dump(),
+    }
+
+
+def _print_outputs(paths: Iterable[Path]) -> None:
+    print("Wrote outputs:")
+    for path in paths:
+        print(f"- {path}")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Run Stage 2 (character matrix) and write artifacts to tmp/.")
+    parser.add_argument("user_input", nargs="?", help="User prompt. If omitted, load latest Step1 trace.")
+    parser.add_argument("--step1-trace", type=str, default=None, help="Path to Step1 04_trace.json")
+    parser.add_argument("--out-root", type=str, default="tmp/step2", help="Root output dir (timestamped subdir).")
+    parser.add_argument("--slot-min", type=int, default=6, help="Minimum slot count.")
+    parser.add_argument("--slot-max", type=int, default=10, help="Maximum slot count.")
+    parser.add_argument("--seed-top-files", type=int, default=8, help="Used only when Step1 is run from input.")
+    parser.add_argument("--retrieve-top-files", type=int, default=12, help="Used only when Step1 is run from input.")
+    parser.add_argument("--containers-n", type=int, default=None, help="Used only when Step1 is run from input.")
+    args = parser.parse_args()
+
+    user_input = (args.user_input or "").strip()
+    analysis = None
+    card = None
+    matrix = None
+
+    if args.step1_trace:
+        trace_path = Path(args.step1_trace).expanduser().resolve()
+        if not trace_path.exists():
+            raise SystemExit(f"Step1 trace not found: {trace_path}")
+        user_input, analysis, card, matrix = _load_from_trace(trace_path)
+    elif user_input:
+        analysis, card, matrix = _ensure_step1_from_input(
+            user_input,
+            seed_top_files=args.seed_top_files,
+            retrieve_top_files=args.retrieve_top_files,
+            containers_n=args.containers_n,
+        )
+    else:
+        latest = _find_latest_step1_trace(Path("tmp/step1"))
+        if latest is None:
+            raise SystemExit("No Step1 trace found. Provide user_input or --step1-trace.")
+        user_input, analysis, card, matrix = _load_from_trace(latest)
+
+    run_dir = Path(args.out_root) / datetime.now().strftime("%Y%m%d_%H%M%S")
+    run_dir.mkdir(parents=True, exist_ok=True)
+
+    pipeline = Stage2CharacterPipeline()
+    artifacts = pipeline.run(
+        user_input,
+        analysis=analysis,
+        card=card,
+        matrix=matrix,
+        slot_min=args.slot_min,
+        slot_max=args.slot_max,
+    )
+
+    slot_md = _render_slot_list_md(artifacts)
+    matrix_md = _render_character_matrix_md(artifacts)
+    dependency_md = _render_dependency_md(artifacts)
+    scenes_md = _render_scenes_md(artifacts)
+    self_check_json = json.dumps(artifacts.self_check.model_dump(), ensure_ascii=False, indent=2)
+    trace_json = json.dumps(_trace_payload(artifacts), ensure_ascii=False, indent=2)
+
+    out_slot = run_dir / "01_slot_list.md"
+    out_matrix = run_dir / "02_character_matrix.md"
+    out_dependency = run_dir / "03_dependency_arrows.md"
+    out_scenes = run_dir / "04_must_choice_scenes.md"
+    out_check = run_dir / "05_self_check.json"
+    out_trace = run_dir / "06_trace.json"
+
+    _write_text(out_slot, slot_md)
+    _write_text(out_matrix, matrix_md)
+    _write_text(out_dependency, dependency_md)
+    _write_text(out_scenes, scenes_md)
+    _write_text(out_check, self_check_json)
+    _write_text(out_trace, trace_json)
+
+    _print_outputs([out_slot, out_matrix, out_dependency, out_scenes, out_check, out_trace])
+
+
+if __name__ == "__main__":
+    main()
+

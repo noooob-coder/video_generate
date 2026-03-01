@@ -12,10 +12,10 @@
   - 交付物2：《冲突与现实切片矩阵》（价值冲突 × 现实容器）
 - Stage 1：概念设计（已实现）
   - `ConceptualDesigner` / `ConceptualReviewer`
+- Stage 2：人物矩阵构建（已实现）
+  - `Stage2CharacterPipeline`：冲突矩阵 -> 槽位清单 -> 人物矩阵 -> 必选场景 -> 自检
 - Stage 3：剧本生成与审核（已实现，默认入口 `main.py`）
   - `ScriptGenerator` / `ScriptReviewer`
-
-Stage 2（结构搭建）暂未实现。
 
 ## 快速开始
 
@@ -43,6 +43,24 @@ python scripts/run_step1.py "一个程序员为了生活去跑外卖，逐渐失
 
 输出目录示例：`tmp/step1/20260206_000658/`
 
+## 运行 Step 2（人物矩阵）
+
+Step 2 会把 Step 1 的冲突矩阵转为可持续运转的人物系统，产出槽位表、人物矩阵表、依赖箭头、必选场景与自检结果，写入 `tmp/`（默认不提交）。
+
+基于最新 Step1 结果直接运行：
+
+```bash
+python scripts/run_step2.py
+```
+
+或者显式指定 Step1 trace：
+
+```bash
+python scripts/run_step2.py --step1-trace tmp/step1/20260301_143106/04_trace.json
+```
+
+输出目录示例：`tmp/step2/20260301_160000/`
+
 ## 提示词入口（Prompt Entry）
 
 提示词统一由 `src/core/prompt_manager.py` 管理，并会覆盖合并 `config/prompts.yaml`。
@@ -52,6 +70,9 @@ python scripts/run_step1.py "一个程序员为了生活去跑外卖，逐渐失
 - `philosophical_proposition_card`：交付物1《哲学命题卡》
 - `reality_container_generator`：现实容器生成（基于用户输入 + 命题卡，输出临时列）
 - `conflict_reality_matrix`：交付物2《冲突与现实切片矩阵》（概念层，不写具体场景）
+- `character_slot_translator`：Step2 槽位翻译（冲突矩阵 -> 槽位）
+- `character_matrix_builder`：Step2 人物矩阵构建（欲望/恐惧/资源/依赖/关系线/触发器）
+- `character_scene_generator`：Step2 每角色必选场景生成
 - `conceptual_designer` / `conceptual_reviewer`
 - `script_generator` / `script_reviewer`
 
@@ -86,4 +107,5 @@ print(analysis.retrieved_sources)
 
 更多流程说明见：`docs/script_workflow.md`。
 中间产出说明见：`docs/intermediate_deliverables.md`。
+Step2 细化说明见：`docs/step2_character_matrix.md`。
 现实容器列数默认 7，可在 `config/config.yaml` 的 `stage1.step1.reality_containers.n` 调整。

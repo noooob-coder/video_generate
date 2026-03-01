@@ -101,3 +101,67 @@ class ConflictRealitySliceMatrix(BaseModel):
 
     containers: List[str] = Field(..., description="现实容器列（如 家庭/医院/公司/司法/战争/学校/移民）")
     rows: List[ConflictRealitySliceRow] = Field(..., description="矩阵行（3–6条价值冲突）")
+
+
+class VariabilityType(str, Enum):
+    """Character variability class used in Step 2."""
+
+    FIXED = "固定型"
+    SWING = "摇摆型"
+    COLLAPSE = "崩溃型"
+    SUBVERSIVE = "颠覆型"
+
+
+class CharacterSlot(BaseModel):
+    """Step 2 slot translated from conflict matrix."""
+
+    slot: str = Field(..., description="角色槽位/功能位置")
+    stance: str = Field(..., description="立场句：为了X，必须牺牲Y")
+    actionable_goal: str = Field(..., description="可拍的行动性目标")
+
+
+class DependencyArrow(BaseModel):
+    """Directed dependency edge between two character slots."""
+
+    source_slot: str = Field(..., description="依赖发起方")
+    target_slot: str = Field(..., description="依赖对象")
+    dependency_type: str = Field(..., description="经济依赖/情感依赖/身份依赖/道德依赖")
+    reason: str = Field(..., description="依赖原因")
+
+
+class CharacterMatrixRole(BaseModel):
+    """One row in the final Step 2 character matrix."""
+
+    role_code: str = Field(..., description="角色代号，如 A/B/C")
+    slot: str = Field(..., description="角色/槽位")
+    stance: str = Field(..., description="立场一句话")
+    actionable_goal: str = Field(..., description="具体目标（可拍）")
+    desire: str = Field(..., description="深层欲望")
+    fear: str = Field(..., description="深层恐惧")
+    power_resources: List[str] = Field(default_factory=list, description="权力资源（牌）")
+    dependency_targets: List[str] = Field(default_factory=list, description="依赖对象")
+    antagonist: str = Field(..., description="对抗对象")
+    ally: str = Field(..., description="同盟对象")
+    alliance_trade: str = Field(..., description="同盟交换条件")
+    hostage_tie: str = Field(..., description="绑架线（不能走的关系）")
+    variability: VariabilityType = Field(..., description="可变性标签")
+    trigger: str = Field(..., description="触发器（恐惧被触发）")
+    escalation_action: str = Field(..., description="升级动作（极端行动）")
+
+
+class CharacterChoiceScene(BaseModel):
+    """Step 11 must-have scene for each role."""
+
+    slot: str = Field(..., description="角色/槽位")
+    scene: str = Field(..., description="选择场景句")
+
+
+class Step2SelfCheck(BaseModel):
+    """Step 12 quick validation result for matrix playability."""
+
+    has_blocking_relations: bool = Field(..., description="是否存在目标互相阻碍")
+    has_dependencies: bool = Field(..., description="是否存在有效依赖关系")
+    has_power_resources: bool = Field(..., description="是否所有角色手中有牌")
+    has_change_roles: bool = Field(..., description="是否至少有1个摇摆/颠覆角色")
+    passed: bool = Field(..., description="是否通过四项自检")
+    notes: List[str] = Field(default_factory=list, description="自检说明")

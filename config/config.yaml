@@ -89,6 +89,25 @@ modules:
     temperature: 0.0
     max_tokens: 80
 
+  # Stage 2: 人物矩阵构建
+  character_slot_translator:
+    source: "openai"
+    model: "gpt-5.2"
+    temperature: 0.3
+    max_tokens: 1400
+
+  character_matrix_builder:
+    source: "openai"
+    model: "gpt-5.2"
+    temperature: 0.5
+    max_tokens: 2600
+
+  character_scene_generator:
+    source: "openai"
+    model: "gpt-5.2"
+    temperature: 0.6
+    max_tokens: 1400
+
 # ===========================================
 # 路径配置
 # ===========================================
