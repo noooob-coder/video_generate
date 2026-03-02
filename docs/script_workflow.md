@@ -1,6 +1,6 @@
 # 剧本构建工作流（当前仓库）
 
-本仓库当前仅保留“文本剧本构建”：灵感 → 概念冲突 → 人物系统 → 场景矩阵 → 因果链 → 压力结构蓝图 → 信息释放表 → 剧本生成/审核。
+本仓库当前仅保留“文本剧本构建”：灵感 → 概念冲突 → 人物系统 → 场景矩阵 → 因果链 → 压力结构蓝图 → 信息释放表 → 情绪温度曲线 → 剧本生成/审核。
 
 ## Stage 1 Step 1：灵感来源分析（已实现 ✅）
 
@@ -218,12 +218,48 @@ python scripts/run_step6.py --max-retries 2
 
 对应说明：`docs/step6_information_release.md`
 
+## Stage 7：情绪温度曲线构建（已实现 ✅）
+
+目标：
+- 从“事件严重度”转为“观众心理压强轨迹”
+- 对每场输出：情绪温度值、情绪方向、情绪指向对象、逆转/缓冲/释放、期待问题、错位标记
+- 设计情绪呼吸结构（高压-缓冲-再升压）、共情峰值、冷爆点、开结尾呼应
+- 使用五项质量检测避免情绪麻木和单一温度带
+
+实现：
+- `src/script_generator/stage7_emotion_temperature/temperature_scorer.py`（逐场情绪温度判定）
+- `src/script_generator/stage7_emotion_temperature/rhythm_designer.py`（情绪呼吸结构设计）
+- `src/script_generator/stage7_emotion_temperature/self_checker.py`（五项观众视角检测）
+- `src/script_generator/stage7_emotion_temperature/step7_pipeline.py`（整合管线）
+
+固化入口：
+
+```bash
+python scripts/run_step7.py
+```
+
+可选：显式输入前序步骤产物
+
+```bash
+python scripts/run_step7.py --step1-trace tmp/step1/<timestamp>/04_trace.json --step2-trace tmp/step2/<timestamp>/06_trace.json --step3-trace tmp/step3/<timestamp>/04_trace.json --step4-trace tmp/step4/<timestamp>/09_trace.json --step5-trace tmp/step5/<timestamp>/09_trace.json --step6-trace tmp/step6/<timestamp>/07_trace.json
+```
+
+说明：`run_step7.py` 默认优先使用 `step6-trace`；若只有 `step5-trace`，会先自动补跑 Step6 再进入 Step7。
+
+可选：自检失败按建议自动重试
+
+```bash
+python scripts/run_step7.py --max-retries 2
+```
+
+对应说明：`docs/step7_emotion_temperature.md`
+
 ## Stage 1：概念设计（已实现 ✅）
 
 - `ConceptualDesigner`：输出 `ConceptualDesign`
 - `ConceptualReviewer`：审核与反馈闭环
 
-## Stage 7：剧本生成与审核（已实现 ✅，默认入口）
+## Stage 8：剧本生成与审核（已实现 ✅，默认入口）
 
 默认入口：`main.py`
 

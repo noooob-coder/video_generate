@@ -8,7 +8,8 @@ Stages:
 - Stage 4: causal chain construction
 - Stage 5: pressure blueprint construction
 - Stage 6: information-release table construction
-- Stage 7: script generation + review
+- Stage 7: emotion-temperature curve construction
+- Stage 8: script generation + review
 """
 
 from .stage1_conceptual import (
@@ -65,6 +66,13 @@ from .stage6_information_release import (
     Stage6InformationReleasePipeline,
     Step6Artifacts,
 )
+from .stage7_emotion_temperature import (
+    SceneEmotionTemperatureScorer,
+    EmotionRhythmDesigner,
+    EmotionTemperatureSelfChecker,
+    Stage7EmotionTemperaturePipeline,
+    Step7Artifacts,
+)
 from .stage3_script import ScriptGenerator, ScriptReviewer, ChineseScriptParser
 
 __all__ = [
@@ -110,6 +118,11 @@ __all__ = [
     "InformationReleaseSelfChecker",
     "Stage6InformationReleasePipeline",
     "Step6Artifacts",
+    "SceneEmotionTemperatureScorer",
+    "EmotionRhythmDesigner",
+    "EmotionTemperatureSelfChecker",
+    "Stage7EmotionTemperaturePipeline",
+    "Step7Artifacts",
     "ScriptGenerator",
     "ScriptReviewer",
     "ChineseScriptParser",

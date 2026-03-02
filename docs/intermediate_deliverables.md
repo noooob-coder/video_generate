@@ -129,3 +129,16 @@ Step6 将压力结构转为观众认知工程，默认产出以下文件（`scri
 - `06_self_check.json`：Step6 三项质量检测结果
 - `07_trace.json`：完整结构化追踪数据
 - `08_retry_report.json`：重试记录（建议 + 每轮结果）
+
+## Stage 7 中间产出：《情绪温度曲线包》
+
+Step7 将信息释放系统转为观众情绪波形，默认产出以下文件（`scripts/run_step7.py`）：
+
+- `01_emotion_temperature_table.md`：逐场情绪温度表（温度/方向/对象/逆转/缓冲/释放/错位）
+- `02_emotion_temperature_curve.json`：情绪温度曲线数据（含点位与结构标签）
+- `03_emotion_breathing_structure.md`：情绪呼吸结构说明（高压-缓冲-再升压）
+- `04_emotion_reversal_points.md`：情绪逆转点清单
+- `05_empathy_misalignment_map.md`：共情峰值与观众-角色情绪错位地图
+- `06_self_check.json`：Step7 五项质量检测结果
+- `07_trace.json`：完整结构化追踪数据
+- `08_retry_report.json`：重试记录（建议 + 每轮结果）

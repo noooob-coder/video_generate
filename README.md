@@ -22,7 +22,9 @@
   - `Stage5PressurePipeline`：因果链 -> 强度评分 -> 退路收缩 -> 不可逆节点 -> 高潮/缓冲节奏 -> 自检
 - Stage 6：信息释放表构建（已实现）
   - `Stage6InformationReleasePipeline`：压力结构蓝图 -> 认知对象 -> KIP -> 信息释放表 -> 自检
-- Stage 7：剧本生成与审核（已实现，默认入口 `main.py`）
+- Stage 7：情绪温度曲线构建（已实现）
+  - `Stage7EmotionTemperaturePipeline`：信息释放表 -> 情绪温度表 -> 呼吸结构 -> 逆转/共情/错位 -> 自检
+- Stage 8：剧本生成与审核（已实现，默认入口 `main.py`）
   - `ScriptGenerator` / `ScriptReviewer`
 
 ## 快速开始
@@ -189,6 +191,35 @@ python scripts/run_step6.py --max-retries 2
 
 输出目录示例：`tmp/step6/20260302_152456/`
 
+## 运行 Step 7（情绪温度曲线）
+
+Step 7 从“信息释放”切到“观众心理压强轨迹”，输出逐场情绪温度、呼吸结构、逆转点与共情/错位地图。
+
+Step 7 输入应包含前序步骤产物（Step1~Step6）：
+- 可显式传入：`--step1-trace --step2-trace --step3-trace --step4-trace --step5-trace --step6-trace`
+- 也可仅传 `--step6-trace`（要求其中已包含前序字段）
+- 若仅有 Step5 产物，`run_step7.py` 会先自动生成 Step6 再进入 Step7
+
+直接使用最近一次 Step6 结果：
+
+```bash
+python scripts/run_step7.py
+```
+
+显式传入前序产物：
+
+```bash
+python scripts/run_step7.py --step1-trace tmp/step1/20260301_143106/04_trace.json --step2-trace tmp/step2/20260301_160654/06_trace.json --step3-trace tmp/step3/20260301_164608/04_trace.json --step4-trace tmp/step4/20260301_173759/09_trace.json --step5-trace tmp/step5/20260302_145030/09_trace.json --step6-trace tmp/step6/20260302_153315/07_trace.json
+```
+
+如需启用“未通过自检自动重试”：
+
+```bash
+python scripts/run_step7.py --max-retries 2
+```
+
+输出目录示例：`tmp/step7/20260302_160000/`
+
 ## 提示词入口（Prompt Entry）
 
 提示词统一由 `src/core/prompt_manager.py` 管理，并会覆盖合并 `config/prompts.yaml`。
@@ -211,6 +242,8 @@ python scripts/run_step6.py --max-retries 2
 - `pressure_loss_inferencer`：Step5 可选补充层（补充未命中的损失/约束）
 - `information_kip_extractor`：Step6 认知对象与 KIP 提取（观众认知变化）
 - `information_release_builder`：Step6 信息释放表构建（知情模式/封锁机制/释放载体/误导推翻/结构变化）
+- `emotion_temperature_scorer`：Step7 逐场情绪温度判定（温度/方向/对象/逆转/缓冲/错位）
+- `emotion_rhythm_designer`：Step7 情绪呼吸结构设计（逆转点/共情峰值/冷爆点/开结尾呼应）
 - `conceptual_designer` / `conceptual_reviewer`
 - `script_generator` / `script_reviewer`
 
@@ -250,4 +283,5 @@ Step3 细化说明见：`docs/step3_scene_matrix.md`。
 Step4 细化说明见：`docs/step4_causal_chain.md`。
 Step5 细化说明见：`docs/step5_pressure_blueprint.md`。
 Step6 细化说明见：`docs/step6_information_release.md`。
+Step7 细化说明见：`docs/step7_emotion_temperature.md`。
 现实容器列数默认 7，可在 `config/config.yaml` 的 `stage1.step1.reality_containers.n` 调整。

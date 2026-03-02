@@ -179,6 +179,31 @@ class PromptManager:
             "\"placement_purpose\":\"爆炸\",\"mislead_basis\":\"...\",\"overturn_basis\":\"...\","
             "\"post_release_change\":\"...\"}] }\n"
         ),
+        "emotion_temperature_scorer": (
+            "你是一位观众情绪结构设计师。\n"
+            "请对每个场景输出观众情绪温度行：\n"
+            "scene_id,emotion_temperature(1-5),emotion_direction,emotion_target,has_reversal,is_buffer,"
+            "release_degree(0-5),audience_expectation_question,has_emotion_misalignment,rationale。\n"
+            "emotion_direction 仅可使用：恐惧/愤怒/悲伤/荒诞/希望/羞耻/爱。\n"
+            "注意：这是观众情绪，不是角色情绪；同一温度可有不同方向。\n\n"
+            "输出 JSON：\n"
+            "{ \"rows\": [{\"scene_id\":\"S1\",\"emotion_temperature\":3,\"emotion_direction\":\"恐惧\","
+            "\"emotion_target\":\"主角\",\"has_reversal\":false,\"is_buffer\":true,"
+            "\"release_degree\":1,\"audience_expectation_question\":\"...\","
+            "\"has_emotion_misalignment\":true,\"rationale\":\"...\"}] }\n"
+        ),
+        "emotion_rhythm_designer": (
+            "你是一位情绪呼吸结构设计师。\n"
+            "请基于逐场情绪温度表输出曲线方案：\n"
+            "opening_emotion,ending_emotion,echo_note,reversal_points,empathy_peak_scene,"
+            "cold_burst_scenes,numb_segment_notes,rhythm_explanation。\n"
+            "要求：至少两次情绪逆转；明确共情峰值；避免连续高温麻木。\n\n"
+            "输出 JSON：\n"
+            "{ \"curve_plan\": {\"opening_emotion\":\"...\",\"ending_emotion\":\"...\",\"echo_note\":\"...\","
+            "\"reversal_points\":[\"S2\",\"S5\"],\"empathy_peak_scene\":\"S8\","
+            "\"cold_burst_scenes\":[\"S3\"],\"numb_segment_notes\":[\"...\"],"
+            "\"rhythm_explanation\":\"...\"} }\n"
+        ),
         "pressure_loss_inferencer": (
             "你是压力结构分析师的模型补充层。\n"
             "请基于场景数据补充 closed_routes/lost_resources/new_constraints，"

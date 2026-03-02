@@ -442,6 +442,75 @@ information_release_builder: |
     ]
   }
 
+emotion_temperature_scorer: |
+  你是一位观众情绪结构设计师。请对每个场景输出“观众情绪温度行”，不是角色情绪。
+
+  每行必须包含：
+  - scene_id
+  - emotion_temperature（1-5）
+  - emotion_direction（恐惧/愤怒/悲伤/荒诞/希望/羞耻/爱）
+  - emotion_target（情绪指向对象）
+  - has_reversal（是否逆转）
+  - is_buffer（是否缓冲）
+  - release_degree（0-5）
+  - audience_expectation_question（观众期待问题）
+  - has_emotion_misalignment（是否制造观众-角色情绪错位）
+  - rationale（判定依据）
+
+  约束：
+  - 逐场覆盖，不得漏场。
+  - 情绪方向需结合场景事实，不要平均分配。
+
+  输出必须是 JSON（不要额外文字）：
+  {
+    "rows": [
+      {
+        "scene_id": "S1",
+        "emotion_temperature": 3,
+        "emotion_direction": "恐惧",
+        "emotion_target": "主角",
+        "has_reversal": false,
+        "is_buffer": true,
+        "release_degree": 1,
+        "audience_expectation_question": "...",
+        "has_emotion_misalignment": true,
+        "rationale": "..."
+      }
+    ]
+  }
+
+emotion_rhythm_designer: |
+  你是一位情绪呼吸结构设计师。请基于逐场情绪温度表输出曲线方案。
+
+  你必须输出：
+  - opening_emotion（开场主导情绪）
+  - ending_emotion（结尾主导情绪）
+  - echo_note（开结尾情绪呼应）
+  - reversal_points（情绪逆转点场景）
+  - empathy_peak_scene（共情峰值场景）
+  - cold_burst_scenes（低强度高情绪的冷爆点）
+  - numb_segment_notes（潜在麻木段说明）
+  - rhythm_explanation（高压-缓冲-再升压结构说明）
+
+  约束：
+  - 至少两次逆转。
+  - 明确共情峰值。
+  - 解释如何避免连续高温麻木。
+
+  输出必须是 JSON（不要额外文字）：
+  {
+    "curve_plan": {
+      "opening_emotion": "...",
+      "ending_emotion": "...",
+      "echo_note": "...",
+      "reversal_points": ["S2", "S5"],
+      "empathy_peak_scene": "S8",
+      "cold_burst_scenes": ["S3"],
+      "numb_segment_notes": ["..."],
+      "rhythm_explanation": "..."
+    }
+  }
+
 pressure_loss_inferencer: |
   你是“压力结构分析师”的模型补充层，只负责补充规则层没覆盖到的损失与约束。
 

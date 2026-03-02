@@ -495,3 +495,57 @@ class Step6SelfCheck(BaseModel):
     passed: bool = Field(..., description="是否通过 Step6 自检")
     notes: List[str] = Field(default_factory=list, description="自检说明")
     retry_suggestions: List[str] = Field(default_factory=list, description="未通过时的修改建议")
+
+
+class AudienceEmotionDirection(str, Enum):
+    """Step 7 audience emotion direction."""
+
+    FEAR = "恐惧"
+    ANGER = "愤怒"
+    SADNESS = "悲伤"
+    ABSURD = "荒诞"
+    HOPE = "希望"
+    SHAME = "羞耻"
+    LOVE = "爱"
+
+
+class SceneEmotionTemperatureRow(BaseModel):
+    """Step 7 emotion temperature row per scene."""
+
+    scene_id: str = Field(..., description="场景编号")
+    intensity_level: int = Field(..., ge=1, le=5, description="对应强度等级")
+    emotion_temperature: int = Field(..., ge=1, le=5, description="情绪温度值")
+    emotion_direction: AudienceEmotionDirection = Field(..., description="情绪方向")
+    emotion_target: str = Field(..., description="情绪指向对象")
+    has_reversal: bool = Field(..., description="是否发生情绪逆转")
+    is_buffer: bool = Field(..., description="是否为缓冲场景")
+    release_degree: int = Field(..., ge=0, le=5, description="释放程度（0-5）")
+    audience_expectation_question: str = Field(..., description="观众期待问题")
+    has_emotion_misalignment: bool = Field(..., description="是否制造观众-角色情绪错位")
+    rationale: str = Field(..., description="判定依据")
+
+
+class EmotionTemperatureCurvePlan(BaseModel):
+    """Step 7 emotion breathing and curve design."""
+
+    opening_emotion: str = Field(..., description="开场主导情绪")
+    ending_emotion: str = Field(..., description="结尾主导情绪")
+    echo_note: str = Field(..., description="开结尾呼应说明")
+    reversal_points: List[str] = Field(default_factory=list, description="情绪逆转点场景")
+    empathy_peak_scene: str = Field(..., description="共情峰值场景")
+    cold_burst_scenes: List[str] = Field(default_factory=list, description="冷爆点场景")
+    numb_segment_notes: List[str] = Field(default_factory=list, description="潜在麻木段说明")
+    rhythm_explanation: str = Field(..., description="情绪呼吸结构说明")
+
+
+class Step7SelfCheck(BaseModel):
+    """Step 7 emotion-temperature validation result."""
+
+    has_emotion_diversity: bool = Field(..., description="情绪类型是否足够多样")
+    avoids_emotion_numb_segment: bool = Field(..., description="是否避免连续高温麻木段")
+    has_empathy_peak: bool = Field(..., description="是否存在共情峰值")
+    has_two_reversals: bool = Field(..., description="是否至少两次情绪逆转")
+    has_opening_ending_echo: bool = Field(..., description="结尾情绪是否与开头形成呼应")
+    passed: bool = Field(..., description="是否通过 Step7 自检")
+    notes: List[str] = Field(default_factory=list, description="自检说明")
+    retry_suggestions: List[str] = Field(default_factory=list, description="未通过时的修改建议")
