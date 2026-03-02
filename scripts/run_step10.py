@@ -52,6 +52,7 @@ from src.models import (
     SceneSkeletonCard,
     SceneSkeletonChainReport,
     SegmentExpressionStrategyRow,
+    Step10PressureTestReport,
     SublineReflow,
     ThemeCouplingNote,
 )
@@ -191,6 +192,88 @@ def _render_chain_report_md(report: Optional[SceneSkeletonChainReport]) -> str:
     lines.extend([f"- {x}" for x in report.key_risks] if report.key_risks else ["- 无"])
     lines.extend(["", "## 修复动作"])
     lines.extend([f"- {x}" for x in report.fix_actions] if report.fix_actions else ["- 无"])
+    lines.append("")
+    return "\n".join(lines)
+
+
+def _render_pressure_test_report_md(report: Optional[Step10PressureTestReport]) -> str:
+    lines = ["# Step10《结构压力测试》", ""]
+    if report is None:
+        return "\n".join(lines + ["- 未生成有效压力测试报告。", ""])
+
+    lines.extend(
+        [
+            "## Step1 强度曲线重跑",
+            "| 场景 | 强度 | 不可逆 | 退路减少 | 风险说明 |",
+            "|---|---:|---:|---|---|",
+        ]
+    )
+    for row in report.intensity_rows:
+        lines.append(
+            f"| {row.scene_id} | {row.intensity_level} | {row.irreversibility_level} | {'是' if row.retreat_reduced else '否'} | {_md_safe(row.curve_risk_note)} |"
+        )
+    lines.extend(
+        [
+            "",
+            f"- 中段塌陷：{'是' if report.has_mid_section_collapse else '否'}",
+            f"- 提前高潮：{'是' if report.has_early_climax else '否'}",
+            f"- 高潮后无余震：{'是' if report.has_post_climax_no_aftershock else '否'}",
+            "",
+            "## Step2 情绪温度曲线重跑",
+            "| 场景 | 温度 | 方向 | 对白冲淡风险 | 麻木风险 | 共情停驻力 | 说明 |",
+            "|---|---:|---|---|---|---:|---|",
+        ]
+    )
+    for row in report.emotion_rows:
+        lines.append(
+            f"| {row.scene_id} | {row.emotion_temperature} | {row.emotion_direction.value} | {'是' if row.dialogue_dilution_risk else '否'} | {'是' if row.numbness_risk else '否'} | {row.empathy_hold_strength} | {_md_safe(row.note)} |"
+        )
+    lines.extend(
+        [
+            "",
+            f"- 存在对白冲淡：{'是' if report.has_dialogue_dilution else '否'}",
+            f"- 存在连续高温麻木段：{'是' if report.has_continuous_high_temp_numbness else '否'}",
+            f"- 共情峰值场景：{report.empathy_peak_scene}",
+            f"- 共情峰值可停驻：{'是' if report.empathy_peak_holdable else '否'}",
+            "",
+            "## Step3 信息释放表重跑",
+            "| 场景 | 解释段 | 高压超载 | 重复揭露 | 说明 |",
+            "|---|---|---|---|---|",
+        ]
+    )
+    for row in report.information_rows:
+        lines.append(
+            f"| {row.scene_id} | {'是' if row.has_expository_block else '否'} | {'是' if row.high_pressure_overload else '否'} | {'是' if row.duplicate_reveal else '否'} | {_md_safe(row.note)} |"
+        )
+    lines.extend(
+        [
+            "",
+            f"- 存在解释性段落：{'是' if report.has_expository_segments else '否'}",
+            f"- 高强度场景信息超载：{'是' if report.has_high_pressure_info_overload else '否'}",
+            f"- 存在重复揭露：{'是' if report.has_duplicate_revelations else '否'}",
+            "",
+            "## Step4 主题映射重跑",
+            "| 场景 | 行动表达主题 | 说教对白风险 | 说明 |",
+            "|---|---|---|---|",
+        ]
+    )
+    for row in report.theme_rows:
+        lines.append(
+            f"| {row.scene_id} | {'是' if row.action_expressed_theme else '否'} | {'是' if row.preachy_dialogue_risk else '否'} | {_md_safe(row.note)} |"
+        )
+    lines.extend(
+        [
+            "",
+            f"- 主题以行动表达（总体）：{'是' if report.theme_action_expression_ok else '否'}",
+            f"- 存在说教对白：{'是' if report.has_preachy_dialogue else '否'}",
+            f"- 结尾重写开头：{'是' if report.ending_rewrites_opening else '否'}",
+            "",
+            "## 总结",
+            f"- 结构变形风险：{report.overall_deformation_risk}",
+            "- 强制修复动作：",
+        ]
+    )
+    lines.extend([f"- {x}" for x in report.mandatory_fix_actions] if report.mandatory_fix_actions else ["- 无"])
     lines.append("")
     return "\n".join(lines)
 
@@ -417,7 +500,9 @@ def _trace_payload(artifacts) -> dict:
         "consistency_report": artifacts.consistency_report.model_dump(mode="json") if artifacts.consistency_report else None,
         "scene_skeleton_cards": [x.model_dump(mode="json") for x in artifacts.scene_skeleton_cards],
         "chain_check_report": artifacts.chain_check_report.model_dump(mode="json") if artifacts.chain_check_report else None,
+        "pressure_test_report": artifacts.pressure_test_report.model_dump(mode="json") if artifacts.pressure_test_report else None,
         "self_check": artifacts.self_check.model_dump(mode="json"),
+        "pressure_self_check": artifacts.pressure_self_check.model_dump(mode="json"),
     }
 
 
@@ -531,32 +616,42 @@ def main() -> None:
             consistency_report=bundle.consistency_report,
             revision_notes=revision_notes,
         )
-        check = artifacts.self_check
+        skeleton_check = artifacts.self_check
+        pressure_check = artifacts.pressure_self_check
+        combined_passed = bool(skeleton_check.passed and pressure_check.passed)
+        combined_notes = list(skeleton_check.notes) + list(pressure_check.notes)
+        combined_retry_suggestions = list(dict.fromkeys(list(skeleton_check.retry_suggestions) + list(pressure_check.retry_suggestions)))
         attempt_records.append(
             {
                 "attempt": attempt + 1,
-                "passed": check.passed,
-                "notes": list(check.notes),
-                "retry_suggestions": list(check.retry_suggestions),
+                "passed": combined_passed,
+                "skeleton_passed": skeleton_check.passed,
+                "pressure_passed": pressure_check.passed,
+                "notes": combined_notes,
+                "retry_suggestions": combined_retry_suggestions,
             }
         )
-        if check.passed:
+        if combined_passed:
             break
-        revision_notes = list(check.retry_suggestions)
+        revision_notes = combined_retry_suggestions
 
     out_cards = run_dir / "01_scene_skeleton_cards.md"
     out_chain = run_dir / "02_chain_check_report.md"
     out_check = run_dir / "03_self_check.json"
     out_trace = run_dir / "04_trace.json"
     out_retry = run_dir / "05_retry_report.json"
+    out_pressure = run_dir / "06_pressure_test_report.md"
+    out_pressure_check = run_dir / "07_pressure_self_check.json"
 
     _write_text(out_cards, _render_scene_cards_md(artifacts.scene_skeleton_cards))
     _write_text(out_chain, _render_chain_report_md(artifacts.chain_check_report))
     _write_text(out_check, json.dumps(artifacts.self_check.model_dump(mode="json"), ensure_ascii=False, indent=2))
     _write_text(out_trace, json.dumps(_trace_payload(artifacts), ensure_ascii=False, indent=2))
     _write_text(out_retry, json.dumps(_retry_report_payload(attempt_records, max_retries), ensure_ascii=False, indent=2))
+    _write_text(out_pressure, _render_pressure_test_report_md(artifacts.pressure_test_report))
+    _write_text(out_pressure_check, json.dumps(artifacts.pressure_self_check.model_dump(mode="json"), ensure_ascii=False, indent=2))
 
-    _print_outputs([out_cards, out_chain, out_check, out_trace, out_retry])
+    _print_outputs([out_cards, out_chain, out_check, out_trace, out_retry, out_pressure, out_pressure_check])
 
 
 if __name__ == "__main__":

@@ -44,10 +44,14 @@ from ...models import (
     SceneSkeletonCard,
     SceneSkeletonChainReport,
     SegmentExpressionStrategyRow,
+    Step10PressureSelfCheck,
+    Step10PressureTestReport,
     Step10SelfCheck,
     SublineReflow,
     ThemeCouplingNote,
 )
+from .pressure_self_checker import ScenePressureSelfChecker
+from .pressure_tester import ScenePressureTester
 from .self_checker import SceneSkeletonSelfChecker
 from .skeleton_builder import SceneSkeletonBuilder
 
@@ -95,7 +99,9 @@ class Step10Artifacts:
     consistency_report: Optional[ExpressionConsistencyReport]
     scene_skeleton_cards: list[SceneSkeletonCard]
     chain_check_report: Optional[SceneSkeletonChainReport]
+    pressure_test_report: Optional[Step10PressureTestReport]
     self_check: Step10SelfCheck
+    pressure_self_check: Step10PressureSelfCheck
 
 
 class Stage10SceneWritingPipeline:
@@ -103,10 +109,14 @@ class Stage10SceneWritingPipeline:
         self,
         *,
         builder: Optional[SceneSkeletonBuilder] = None,
+        pressure_tester: Optional[ScenePressureTester] = None,
         self_checker: Optional[SceneSkeletonSelfChecker] = None,
+        pressure_self_checker: Optional[ScenePressureSelfChecker] = None,
     ):
         self._builder = builder or SceneSkeletonBuilder()
+        self._pressure_tester = pressure_tester or ScenePressureTester()
         self._self_checker = self_checker or SceneSkeletonSelfChecker()
+        self._pressure_self_checker = pressure_self_checker or ScenePressureSelfChecker()
 
     def run(
         self,
@@ -175,6 +185,20 @@ class Stage10SceneWritingPipeline:
             scene_cards=scene_cards,
             chain_report=chain_report,
         )
+        pressure_test_report = self._pressure_tester.build(
+            scene_cards=scene_cards,
+            intensity_rows=intensity_rows,
+            retreat_map=retreat_map,
+            emotion_rows=emotion_rows,
+            information_release_table=information_release_table,
+            theme_coupling_notes=theme_coupling_notes,
+            main_chain=main_chain,
+            chain_check_report=chain_report,
+            revision_notes=revision_notes,
+        )
+        pressure_self_check = self._pressure_self_checker.evaluate(
+            pressure_test_report=pressure_test_report,
+        )
 
         return Step10Artifacts(
             user_input=user_input,
@@ -218,5 +242,7 @@ class Stage10SceneWritingPipeline:
             consistency_report=consistency_report,
             scene_skeleton_cards=scene_cards,
             chain_check_report=chain_report,
+            pressure_test_report=pressure_test_report,
             self_check=self_check,
+            pressure_self_check=pressure_self_check,
         )

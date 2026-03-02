@@ -348,10 +348,13 @@ python scripts/run_step9.py --max-retries 2
 目标：
 - 在进入正文剧本前，先把每场压成结构稳定的“骨架卡”。
 - 每场都必须具备：承接压力、三步行动、两难选择、结果代价、下一场钩子。
+- 骨架完成后重跑结构压力测试：强度/情绪/信息/主题四条曲线。
 
 实现：
 - `src/script_generator/stage10_scene_writing/skeleton_builder.py`（模型构建逐场骨架卡 + 串联校验）
 - `src/script_generator/stage10_scene_writing/self_checker.py`（模型自检）
+- `src/script_generator/stage10_scene_writing/pressure_tester.py`（结构压力测试）
+- `src/script_generator/stage10_scene_writing/pressure_self_checker.py`（压力测试自检）
 - `src/script_generator/stage10_scene_writing/step10_pipeline.py`（整合管线）
 - 运行策略：统一逐场生成并补齐缺失场景，再单独生成链路校验，降低大上下文调用失败概率
 
@@ -366,5 +369,6 @@ python scripts/run_step10.py --step9-trace tmp/step9/<timestamp>/06_trace.json
 ```
 
 说明：`run_step10.py` 默认优先使用 `step9-trace`；若仅有 `step8-trace` 或 `user_input`，会先补跑 Step9 再进入 Step10。
+重试判定：骨架自检与压力测试自检均通过才结束本轮。
 
 对应说明：`docs/step10_scene_writing.md`

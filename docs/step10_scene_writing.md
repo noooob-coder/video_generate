@@ -1,7 +1,7 @@
-﻿# Step10：场景写作骨架
+﻿# Step10：场景写作骨架 + 结构压力测试
 
 Step10 的目标：
-在进入正文剧本写作前，先把每一场压成“骨架卡”，确保场景具备可执行结构，而不是只靠灵感扩写。
+在进入正文剧本写作前，先把每一场压成“骨架卡”，再做一轮“结构压力测试（重跑全部曲线）”，确保文本化后结构没有被写散。
 
 ## 核心原则
 
@@ -49,14 +49,25 @@ Step10 的输入来自 Step9 trace（已包含 Step1-Step9 全量产物），关
 - C 信息负载检查：高压场是否避免解释性堆砌
 - D 情绪节奏检查：高温-缓冲-再升压是否成立
 
+## 结构压力测试（高细粒度）
+
+Step10 在骨架之后，强制重跑四条曲线：
+
+- Step1 强度曲线重跑：逐场重标强度/不可逆/退路收缩，并判断中段塌陷、提前高潮、高潮后无余震。
+- Step2 情绪温度曲线重跑：逐场检查对白冲淡、连续高温麻木、共情峰值是否“停得住”。
+- Step3 信息释放表重跑：逐场检查解释段、高压信息超载、重复揭露。
+- Step4 主题映射重跑：逐场检查主题是否通过行动表达、是否出现说教对白、结尾是否重写开头。
+
 ## 生成策略（稳定性）
 
-- 所有场景规模统一按逐场生成骨架卡，自动补齐缺失场景，再单独生成串联校验。
+- 所有场景规模统一按逐场生成骨架卡，自动补齐缺失场景，再单独生成串联校验与压力测试报告。
 - 所有调用均带模型重试；若返回非 JSON，会自动触发严格 JSON 重试提示。
 
 ## 自检机制
 
-Step10 使用模型直判（无规则兜底），检查：
+Step10 使用模型直判（无规则兜底），包含两层：
+
+骨架层自检：
 
 - has_scene_cards
 - has_input_headers
@@ -64,7 +75,14 @@ Step10 使用模型直判（无规则兜底），检查：
 - has_hard_choices
 - has_chain_report
 
-并输出 passed / notes / retry_suggestions。
+压力层自检：
+
+- has_intensity_retest
+- has_emotion_retest
+- has_information_retest
+- has_theme_retest
+
+两层都输出 passed / notes / retry_suggestions，且在运行脚本中按“双通过”判定本轮成功。
 
 ## 运行方式
 
@@ -101,3 +119,5 @@ python scripts/run_step10.py --max-retries 2
 - `03_self_check.json`
 - `04_trace.json`
 - `05_retry_report.json`
+- `06_pressure_test_report.md`
+- `07_pressure_self_check.json`

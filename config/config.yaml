@@ -230,6 +230,18 @@ modules:
     temperature: 0.2
     max_tokens: 2000
 
+  scene_pressure_tester:
+    source: "openai"
+    model: "gpt-5.2"
+    temperature: 0.4
+    max_tokens: 4200
+
+  scene_pressure_self_checker:
+    source: "openai"
+    model: "gpt-5.2"
+    temperature: 0.2
+    max_tokens: 1800
+
 # ===========================================
 # 路径配置
 # ===========================================

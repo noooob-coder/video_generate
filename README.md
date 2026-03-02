@@ -361,10 +361,11 @@ Step8 细化说明见：`docs/step8_coupling_calibration.md`。
 Step9 细化说明见：`docs/step9_expression_system.md`。
 现实容器列数默认 7，可在 `config/config.yaml` 的 `stage1.step1.reality_containers.n` 调整。
 
-## 运行 Step 10（场景写作骨架）
+## 运行 Step 10（场景写作骨架 + 结构压力测试）
 
 Step 10 将 Step1~Step9 的结构输入压成“逐场骨架卡”，并生成全片串联校验。
-Step10 统一按逐场生成骨架并自动补齐缺失场景，再汇总生成串联校验，降低大上下文请求失败风险。
+随后会执行结构压力测试（重跑强度/情绪/信息/主题四条曲线），确保文本表达没有破坏结构。
+Step10 统一按逐场生成骨架并自动补齐缺失场景，再汇总生成校验与压力测试结果，降低大上下文请求失败风险。
 
 直接使用最新 Step9 结果：
 ```bash
@@ -394,6 +395,8 @@ python scripts/run_step10.py --max-retries 2
 - `03_self_check.json`
 - `04_trace.json`
 - `05_retry_report.json`
+- `06_pressure_test_report.md`
+- `07_pressure_self_check.json`
 
 Step10 细化说明见：`docs/step10_scene_writing.md`
 

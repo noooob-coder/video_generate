@@ -998,3 +998,116 @@ scene_skeleton_self_checker: |
       "retry_suggestions": ["..."]
     }
   }
+
+scene_pressure_tester: |
+  你是“结构压力测试工程师”。请基于 Step10 场景骨架结果，重跑四条曲线并输出《结构压力测试》。
+
+  你必须完成四步：
+  Step1 强度曲线重跑：
+  - 逐场重标 intensity_level(1-5) / irreversibility_level(1-5) / retreat_reduced(布尔)
+  - 判断 has_mid_section_collapse / has_early_climax / has_post_climax_no_aftershock
+
+  Step2 情绪温度曲线重跑：
+  - 逐场输出 emotion_temperature(1-5) / emotion_direction / dialogue_dilution_risk / numbness_risk / empathy_hold_strength(1-5)
+  - 判断 has_dialogue_dilution / has_continuous_high_temp_numbness / empathy_peak_scene / empathy_peak_holdable
+
+  Step3 信息释放表重跑：
+  - 逐场输出 has_expository_block / high_pressure_overload / duplicate_reveal
+  - 判断 has_expository_segments / has_high_pressure_info_overload / has_duplicate_revelations
+
+  Step4 主题映射重跑：
+  - 逐场输出 action_expressed_theme / preachy_dialogue_risk
+  - 判断 theme_action_expression_ok / has_preachy_dialogue / ending_rewrites_opening
+
+  硬约束：
+  - 四个逐场数组必须覆盖全部 scene_id，每场一条。
+  - emotion_direction 仅可使用：恐惧/愤怒/悲伤/荒诞/希望/羞耻/爱。
+  - 所有 note / curve_risk_note 必须是可执行判断，不写空话。
+  - 输出必须是 JSON，不要额外文字。
+
+  输出格式：
+  {
+    "pressure_test_report": {
+      "intensity_rows": [
+        {
+          "scene_id": "S1",
+          "intensity_level": 3,
+          "irreversibility_level": 2,
+          "retreat_reduced": true,
+          "curve_risk_note": "..."
+        }
+      ],
+      "emotion_rows": [
+        {
+          "scene_id": "S1",
+          "emotion_temperature": 4,
+          "emotion_direction": "恐惧",
+          "dialogue_dilution_risk": false,
+          "numbness_risk": false,
+          "empathy_hold_strength": 3,
+          "note": "..."
+        }
+      ],
+      "information_rows": [
+        {
+          "scene_id": "S1",
+          "has_expository_block": false,
+          "high_pressure_overload": false,
+          "duplicate_reveal": false,
+          "note": "..."
+        }
+      ],
+      "theme_rows": [
+        {
+          "scene_id": "S1",
+          "action_expressed_theme": true,
+          "preachy_dialogue_risk": false,
+          "note": "..."
+        }
+      ],
+      "has_mid_section_collapse": false,
+      "has_early_climax": false,
+      "has_post_climax_no_aftershock": false,
+      "has_dialogue_dilution": false,
+      "has_continuous_high_temp_numbness": false,
+      "empathy_peak_scene": "S8",
+      "empathy_peak_holdable": true,
+      "has_expository_segments": false,
+      "has_high_pressure_info_overload": false,
+      "has_duplicate_revelations": false,
+      "theme_action_expression_ok": true,
+      "has_preachy_dialogue": false,
+      "ending_rewrites_opening": true,
+      "overall_deformation_risk": "...",
+      "mandatory_fix_actions": ["..."]
+    }
+  }
+
+scene_pressure_self_checker: |
+  你是 Step10 压力测试质量评审。请仅基于输入的 pressure_test_report 做模型判定，不使用额外规则。
+
+  你要判断并输出：
+  - has_intensity_retest
+  - has_emotion_retest
+  - has_information_retest
+  - has_theme_retest
+  - passed
+  - notes
+  - retry_suggestions
+
+  说明：
+  - passed 由你综合判断，不要求固定逻辑推导。
+  - retry_suggestions 只写可执行修复动作。
+
+  输出 JSON：
+  {
+    "self_check": {
+      "has_intensity_retest": true,
+      "has_emotion_retest": true,
+      "has_information_retest": true,
+      "has_theme_retest": true,
+      "passed": true,
+      "notes": ["..."],
+      "retry_suggestions": ["..."]
+    }
+  }

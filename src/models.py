@@ -806,3 +806,85 @@ class Step10SelfCheck(BaseModel):
     passed: bool = Field(..., description="Whether Step10 passes")
     notes: List[str] = Field(default_factory=list, description="Self-check notes")
     retry_suggestions: List[str] = Field(default_factory=list, description="Retry suggestions")
+
+
+class PressureTestIntensityRow(BaseModel):
+    """Step 10 pressure-test intensity re-check row."""
+
+    scene_id: str = Field(..., description="Scene id")
+    intensity_level: int = Field(..., ge=1, le=5, description="Re-scored intensity level")
+    irreversibility_level: int = Field(..., ge=1, le=5, description="Re-scored irreversibility")
+    retreat_reduced: bool = Field(..., description="Whether retreat options are reduced")
+    curve_risk_note: str = Field(..., description="Intensity-curve risk note for this scene")
+
+
+class PressureTestEmotionRow(BaseModel):
+    """Step 10 pressure-test emotion re-check row."""
+
+    scene_id: str = Field(..., description="Scene id")
+    emotion_temperature: int = Field(..., ge=1, le=5, description="Re-scored emotion temperature")
+    emotion_direction: AudienceEmotionDirection = Field(..., description="Emotion direction")
+    dialogue_dilution_risk: bool = Field(..., description="Whether dialogue dilutes emotion")
+    numbness_risk: bool = Field(..., description="Whether this scene contributes to emotional numbness")
+    empathy_hold_strength: int = Field(..., ge=1, le=5, description="Whether empathy peak can hold")
+    note: str = Field(..., description="Emotion re-check note")
+
+
+class PressureTestInformationRow(BaseModel):
+    """Step 10 pressure-test information re-check row."""
+
+    scene_id: str = Field(..., description="Scene id")
+    has_expository_block: bool = Field(..., description="Whether explanatory block exists")
+    high_pressure_overload: bool = Field(..., description="Whether high-pressure scene carries too much information")
+    duplicate_reveal: bool = Field(..., description="Whether repeated reveal exists")
+    note: str = Field(..., description="Information re-check note")
+
+
+class PressureTestThemeRow(BaseModel):
+    """Step 10 pressure-test theme re-check row."""
+
+    scene_id: str = Field(..., description="Scene id")
+    action_expressed_theme: bool = Field(..., description="Whether theme is shown through action")
+    preachy_dialogue_risk: bool = Field(..., description="Whether preachy dialogue appears")
+    note: str = Field(..., description="Theme re-check note")
+
+
+class Step10PressureTestReport(BaseModel):
+    """Step 10 full pressure-test report."""
+
+    intensity_rows: List[PressureTestIntensityRow] = Field(default_factory=list, description="Intensity re-check rows")
+    emotion_rows: List[PressureTestEmotionRow] = Field(default_factory=list, description="Emotion re-check rows")
+    information_rows: List[PressureTestInformationRow] = Field(default_factory=list, description="Information re-check rows")
+    theme_rows: List[PressureTestThemeRow] = Field(default_factory=list, description="Theme re-check rows")
+
+    has_mid_section_collapse: bool = Field(..., description="Whether middle section collapses")
+    has_early_climax: bool = Field(..., description="Whether climax appears too early")
+    has_post_climax_no_aftershock: bool = Field(..., description="Whether there is no aftershock after climax")
+
+    has_dialogue_dilution: bool = Field(..., description="Whether dialogue dilution exists")
+    has_continuous_high_temp_numbness: bool = Field(..., description="Whether continuous high-temperature numbness exists")
+    empathy_peak_scene: str = Field(..., description="Empathy peak scene id")
+    empathy_peak_holdable: bool = Field(..., description="Whether empathy peak can hold")
+
+    has_expository_segments: bool = Field(..., description="Whether explanatory segments exist")
+    has_high_pressure_info_overload: bool = Field(..., description="Whether high-pressure information overload exists")
+    has_duplicate_revelations: bool = Field(..., description="Whether duplicate reveal exists")
+
+    theme_action_expression_ok: bool = Field(..., description="Whether theme is mainly action-expressed")
+    has_preachy_dialogue: bool = Field(..., description="Whether preachy dialogue exists")
+    ending_rewrites_opening: bool = Field(..., description="Whether ending rewrites opening")
+
+    overall_deformation_risk: str = Field(..., description="Overall structure-deformation risk summary")
+    mandatory_fix_actions: List[str] = Field(default_factory=list, description="Mandatory fixes before next stage")
+
+
+class Step10PressureSelfCheck(BaseModel):
+    """Step 10 pressure-test self-check result."""
+
+    has_intensity_retest: bool = Field(..., description="Whether intensity retest is present")
+    has_emotion_retest: bool = Field(..., description="Whether emotion retest is present")
+    has_information_retest: bool = Field(..., description="Whether information retest is present")
+    has_theme_retest: bool = Field(..., description="Whether theme retest is present")
+    passed: bool = Field(..., description="Whether pressure test passes")
+    notes: List[str] = Field(default_factory=list, description="Self-check notes")
+    retry_suggestions: List[str] = Field(default_factory=list, description="Retry suggestions")
