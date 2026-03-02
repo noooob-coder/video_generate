@@ -26,7 +26,9 @@
   - `Stage7EmotionTemperaturePipeline`：信息释放表 -> 情绪温度表 -> 呼吸结构 -> 逆转/共情/错位 -> 自检
 - Stage 8：场景总览矩阵与耦合校准（已实现）
   - `Stage8CouplingCalibrationPipeline`：场景总览矩阵 -> 峰值对齐 -> 负载修正 -> 退路/情绪同步 -> 信息错位 -> 主题耦合 -> 高潮确认 -> 自检
-- Stage 9：剧本生成与审核（已实现，默认入口 `main.py`）
+- Stage 9：表达系统定义（已实现）
+  - `Stage9ExpressionSystemPipeline`：全局规则 -> 分段策略 -> 逐场说明书 -> 一致性自检
+- Stage 10：剧本生成与审核（已实现，默认入口 `main.py`）
   - `ScriptGenerator` / `ScriptReviewer`
 
 ## 快速开始
@@ -253,6 +255,39 @@ python scripts/run_step8.py --max-retries 2
 
 输出目录示例：`tmp/step8/20260302_190000/`
 
+## 运行 Step 9（表达系统定义）
+
+Step 9 将 Step3~Step8 的结构产物翻译成可重复的“表达语法”，输出：
+- 全局表达规则（主导曲线/优先级栈/信息载体策略/情绪语法/主题呈现策略）
+- 分段表达策略（每段目的/配比/禁忌/母题动作）
+- 逐场表达说明书（观众目标/信息载体/情绪执行/权力语法/行动骨架/留白/钩子）
+- 表达一致性自检报告
+
+Step 9 输入应包含前序步骤产物（Step1~Step8）：
+- 可显式传入：`--step1-trace --step2-trace --step3-trace --step4-trace --step5-trace --step6-trace --step7-trace --step8-trace`
+- 也可仅传 `--step8-trace`（要求其中已包含前序字段）
+- 若仅有 Step5/Step6/Step7，`run_step9.py` 会自动补跑到 Step8 再进入 Step9
+
+直接使用最近一次 Step8 结果：
+
+```bash
+python scripts/run_step9.py
+```
+
+显式传入前序产物：
+
+```bash
+python scripts/run_step9.py --step1-trace tmp/step1/20260301_143106/04_trace.json --step2-trace tmp/step2/20260301_160654/06_trace.json --step3-trace tmp/step3/20260301_164608/04_trace.json --step4-trace tmp/step4/20260301_173759/09_trace.json --step5-trace tmp/step5/20260302_145030/09_trace.json --step6-trace tmp/step6/20260302_153315/07_trace.json --step7-trace tmp/step7/20260302_164543/07_trace.json --step8-trace tmp/step8/20260302_172443/09_trace.json
+```
+
+如需启用“未通过自检自动重试”：
+
+```bash
+python scripts/run_step9.py --max-retries 2
+```
+
+输出目录示例：`tmp/step9/20260302_200000/`
+
 ## 提示词入口（Prompt Entry）
 
 提示词统一由 `src/core/prompt_manager.py` 管理，并会覆盖合并 `config/prompts.yaml`。
@@ -280,6 +315,8 @@ python scripts/run_step8.py --max-retries 2
 - `emotion_self_checker`：Step7 模型自检（五项判定与修改建议，无码规则）
 - `coupling_calibration_builder`：Step8 耦合校准构建（总览矩阵/峰值对齐/错位设计/主题耦合/高潮确认）
 - `coupling_self_checker`：Step8 模型自检（七项判定与修改建议，无码规则）
+- `expression_system_builder`：Step9 表达系统定义构建（全局规则/分段策略/逐场说明/一致性报告）
+- `expression_system_self_checker`：Step9 模型自检（四项判定与修改建议，无码规则）
 - `conceptual_designer` / `conceptual_reviewer`
 - `script_generator` / `script_reviewer`
 
@@ -321,4 +358,5 @@ Step5 细化说明见：`docs/step5_pressure_blueprint.md`。
 Step6 细化说明见：`docs/step6_information_release.md`。
 Step7 细化说明见：`docs/step7_emotion_temperature.md`。
 Step8 细化说明见：`docs/step8_coupling_calibration.md`。
+Step9 细化说明见：`docs/step9_expression_system.md`。
 现实容器列数默认 7，可在 `config/config.yaml` 的 `stage1.step1.reality_containers.n` 调整。

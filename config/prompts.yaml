@@ -665,6 +665,103 @@ coupling_self_checker: |
     }
   }
 
+expression_system_builder: |
+  你是一位电影表达系统设计师。请基于 Step3-Step8 数据构建 Step9《表达系统定义》。
+
+  你必须输出四个部分：
+  1) global_expression_rules（全局表达规则）
+  2) segment_expression_strategies（分段表达策略）
+  3) scene_expression_sheets（逐场表达说明书）
+  4) consistency_report（表达一致性自检报告）
+
+  硬约束：
+  - global_expression_rules.lead_type 仅可使用：强度驱动/信息驱动/情绪驱动/主题驱动。
+  - scene_expression_sheets 必须覆盖全部输入 scene_id（每场一行）。
+  - 每场必须给三段行动骨架：action_probe / action_escalation / action_point_of_no_return。
+  - 对白策略必须以施压/交换/伪装为目标，避免解释背景与主题说教。
+  - consistency_report 必须给出 key_risks 与 fix_actions。
+
+  输出必须是 JSON（不要额外文字）：
+  {
+    "global_expression_rules": {
+      "lead_type": "情绪驱动",
+      "lead_statement": "本片主要让观众以...方式被牵引。",
+      "expression_priority_stack": ["行动", "结果", "空间", "对白"],
+      "priority_enforcement_rule": "...",
+      "information_carrier_strategy": "...",
+      "emotion_syntax_rules": ["...", "...", "..."],
+      "theme_presentation_strategy": "...",
+      "direct_proposition_allowance": "..."
+    },
+    "segment_expression_strategies": [
+      {
+        "segment_id": "SEG1",
+        "segment_name": "启动段",
+        "scene_ids": ["S1", "S2"],
+        "audience_task": "...",
+        "expectation_question": "...",
+        "expression_mix": "行动证据70%/口述30%",
+        "emotional_mode": "...",
+        "pacing_mode": "...",
+        "taboo_list": ["...", "..."],
+        "signature_actions_or_motifs": ["...", "..."]
+      }
+    ],
+    "scene_expression_sheets": [
+      {
+        "scene_id": "S1",
+        "audience_experience_goal": "让观众紧张",
+        "leave_feeling": "...",
+        "next_expectation": "...",
+        "kip_reference": "K1",
+        "information_carrier": "行动证据",
+        "credibility_basis": "...",
+        "emotion_execution_methods": ["时间压缩", "空间压迫", "行为升级"],
+        "power_visibility_grammar": "...",
+        "action_probe": "...",
+        "action_escalation": "...",
+        "action_point_of_no_return": "...",
+        "dialogue_rule": "...",
+        "silence_point": "...",
+        "scene_end_hook": "..."
+      }
+    ],
+    "consistency_report": {
+      "carrier_consistency_note": "...",
+      "emotion_rhythm_note": "...",
+      "theme_subtlety_note": "...",
+      "key_risks": ["..."],
+      "fix_actions": ["..."]
+    }
+  }
+
+expression_system_self_checker: |
+  你是一位表达系统质量评审。请仅基于输入的 Step9 数据进行模型判定，不使用任何额外规则。
+
+  你要判断并输出四项布尔值：
+  - has_global_rules
+  - has_segment_strategies
+  - has_scene_expression_sheets
+  - has_consistency_report
+
+  并输出：
+  - passed（综合结论）
+  - notes（简短说明）
+  - retry_suggestions（失败时修改建议）
+
+  输出必须是 JSON（不要额外文字）：
+  {
+    "self_check": {
+      "has_global_rules": true,
+      "has_segment_strategies": true,
+      "has_scene_expression_sheets": true,
+      "has_consistency_report": true,
+      "passed": true,
+      "notes": ["..."],
+      "retry_suggestions": ["..."]
+    }
+  }
+
 pressure_loss_inferencer: |
   你是“压力结构分析师”的模型补充层，只负责补充规则层没覆盖到的损失与约束。
 

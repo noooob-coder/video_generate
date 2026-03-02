@@ -639,3 +639,82 @@ class Step8SelfCheck(BaseModel):
     passed: bool = Field(..., description="是否通过 Step8 自检")
     notes: List[str] = Field(default_factory=list, description="自检说明")
     retry_suggestions: List[str] = Field(default_factory=list, description="未通过时的修改建议")
+
+
+class ExpressionLeadType(str, Enum):
+    """Step 9 primary audience-driving curve type."""
+
+    INTENSITY = "强度驱动"
+    INFORMATION = "信息驱动"
+    EMOTION = "情绪驱动"
+    THEME = "主题驱动"
+
+
+class GlobalExpressionRules(BaseModel):
+    """Step 9 global expression framework."""
+
+    lead_type: ExpressionLeadType = Field(..., description="主导曲线类型")
+    lead_statement: str = Field(..., description="主导体验一句话")
+    expression_priority_stack: List[str] = Field(default_factory=list, description="表达优先级栈")
+    priority_enforcement_rule: str = Field(..., description="优先级执行总规则")
+    information_carrier_strategy: str = Field(..., description="信息载体策略（行动证据/代价落地/口述解释）")
+    emotion_syntax_rules: List[str] = Field(default_factory=list, description="情绪语法规则（建议3条）")
+    theme_presentation_strategy: str = Field(..., description="主题呈现策略（反说教）")
+    direct_proposition_allowance: str = Field(..., description="允许直接命题对白的边界")
+
+
+class SegmentExpressionStrategyRow(BaseModel):
+    """Step 9 segment-level expression strategy row."""
+
+    segment_id: str = Field(..., description="段落编号，如 SEG1")
+    segment_name: str = Field(..., description="段落名称（启动段/收缩段/崩塌段/余震段等）")
+    scene_ids: List[str] = Field(default_factory=list, description="该段包含的场景编号")
+    audience_task: str = Field(..., description="该段观众主要追踪任务")
+    expectation_question: str = Field(..., description="该段观众期待问题")
+    expression_mix: str = Field(..., description="段落表达配比倾向")
+    emotional_mode: str = Field(..., description="段落情绪表达方式")
+    pacing_mode: str = Field(..., description="段落节奏方式（快切/慢燃等）")
+    taboo_list: List[str] = Field(default_factory=list, description="段落禁忌清单")
+    signature_actions_or_motifs: List[str] = Field(default_factory=list, description="段落标志性动作/空间母题")
+
+
+class SceneExpressionSheetRow(BaseModel):
+    """Step 9 per-scene expression sheet row."""
+
+    scene_id: str = Field(..., description="场景编号")
+    audience_experience_goal: str = Field(..., description="本场观众体验主目标")
+    leave_feeling: str = Field(..., description="离场感受")
+    next_expectation: str = Field(..., description="离场后期待")
+    kip_reference: str = Field(..., description="对应 KIP 或信息功能点")
+    information_carrier: str = Field(..., description="信息呈现方式")
+    credibility_basis: str = Field(..., description="观众相信该信息的证据基础")
+    emotion_execution_methods: List[str] = Field(default_factory=list, description="情绪温度执行手段（2-3个）")
+    power_visibility_grammar: str = Field(..., description="权力可见化语法")
+    action_probe: str = Field(..., description="行动骨架-试探动作")
+    action_escalation: str = Field(..., description="行动骨架-越界动作")
+    action_point_of_no_return: str = Field(..., description="行动骨架-不可回头动作/撤退代价")
+    dialogue_rule: str = Field(..., description="对白规则（施压/交换/伪装）")
+    silence_point: str = Field(..., description="留白点")
+    scene_end_hook: str = Field(..., description="场景结束钩子")
+
+
+class ExpressionConsistencyReport(BaseModel):
+    """Step 9 full-story expression consistency check report."""
+
+    carrier_consistency_note: str = Field(..., description="载体一致性检查结论")
+    emotion_rhythm_note: str = Field(..., description="情绪节奏检查结论")
+    theme_subtlety_note: str = Field(..., description="主题隐蔽性检查结论")
+    key_risks: List[str] = Field(default_factory=list, description="发现的主要风险")
+    fix_actions: List[str] = Field(default_factory=list, description="修正动作建议")
+
+
+class Step9SelfCheck(BaseModel):
+    """Step 9 expression-system validation result."""
+
+    has_global_rules: bool = Field(..., description="是否形成全局表达规则")
+    has_segment_strategies: bool = Field(..., description="是否形成分段表达策略")
+    has_scene_expression_sheets: bool = Field(..., description="是否形成逐场表达说明书")
+    has_consistency_report: bool = Field(..., description="是否形成表达一致性自检报告")
+    passed: bool = Field(..., description="是否通过 Step9 自检")
+    notes: List[str] = Field(default_factory=list, description="自检说明")
+    retry_suggestions: List[str] = Field(default_factory=list, description="未通过时的修改建议")

@@ -1,6 +1,6 @@
 # 剧本构建工作流（当前仓库）
 
-本仓库当前仅保留“文本剧本构建”：灵感 → 概念冲突 → 人物系统 → 场景矩阵 → 因果链 → 压力结构蓝图 → 信息释放表 → 情绪温度曲线 → 场景耦合校准 → 剧本生成/审核。
+本仓库当前仅保留“文本剧本构建”：灵感 → 概念冲突 → 人物系统 → 场景矩阵 → 因果链 → 压力结构蓝图 → 信息释放表 → 情绪温度曲线 → 场景耦合校准 → 表达系统定义 → 剧本生成/审核。
 
 ## Stage 1 Step 1：灵感来源分析（已实现 ✅）
 
@@ -288,12 +288,46 @@ python scripts/run_step8.py --max-retries 2
 
 对应说明：`docs/step8_coupling_calibration.md`
 
+## Stage 9：表达系统定义（已实现 ✅）
+
+目标：
+- 将“结构层”翻译为可执行的表达语法系统（全局规则/分段策略/逐场说明）
+- 明确观众如何通过行动、空间、留白与有限对白接收信息与情绪
+- 形成表达一致性自检闭环，避免口述解释和主题说教
+
+实现：
+- `src/script_generator/stage9_expression_system/expression_builder.py`（模型构建四项产物）
+- `src/script_generator/stage9_expression_system/self_checker.py`（模型自检）
+- `src/script_generator/stage9_expression_system/step9_pipeline.py`（整合管线）
+
+固化入口：
+
+```bash
+python scripts/run_step9.py
+```
+
+可选：显式输入前序步骤产物
+
+```bash
+python scripts/run_step9.py --step1-trace tmp/step1/<timestamp>/04_trace.json --step2-trace tmp/step2/<timestamp>/06_trace.json --step3-trace tmp/step3/<timestamp>/04_trace.json --step4-trace tmp/step4/<timestamp>/09_trace.json --step5-trace tmp/step5/<timestamp>/09_trace.json --step6-trace tmp/step6/<timestamp>/07_trace.json --step7-trace tmp/step7/<timestamp>/07_trace.json --step8-trace tmp/step8/<timestamp>/09_trace.json
+```
+
+说明：`run_step9.py` 默认优先使用 `step8-trace`；若仅有 `step5/step6/step7`，会自动补跑到 Step8 再进入 Step9。
+
+可选：自检失败按建议自动重试
+
+```bash
+python scripts/run_step9.py --max-retries 2
+```
+
+对应说明：`docs/step9_expression_system.md`
+
 ## Stage 1：概念设计（已实现 ✅）
 
 - `ConceptualDesigner`：输出 `ConceptualDesign`
 - `ConceptualReviewer`：审核与反馈闭环
 
-## Stage 9：剧本生成与审核（已实现 ✅，默认入口）
+## Stage 10：剧本生成与审核（已实现 ✅，默认入口）
 
 默认入口：`main.py`
 

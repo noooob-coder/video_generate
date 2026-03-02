@@ -10,7 +10,8 @@ Stages:
 - Stage 6: information-release table construction
 - Stage 7: emotion-temperature curve construction
 - Stage 8: coupling calibration construction
-- Stage 9: script generation + review
+- Stage 9: expression-system definition
+- Stage 10: script generation + review
 """
 
 from .stage1_conceptual import (
@@ -80,6 +81,12 @@ from .stage8_coupling_calibration import (
     Stage8CouplingCalibrationPipeline,
     Step8Artifacts,
 )
+from .stage9_expression_system import (
+    ExpressionSystemBuilder,
+    ExpressionSystemSelfChecker,
+    Stage9ExpressionSystemPipeline,
+    Step9Artifacts,
+)
 from .stage3_script import ScriptGenerator, ScriptReviewer, ChineseScriptParser
 
 __all__ = [
@@ -134,6 +141,10 @@ __all__ = [
     "CouplingCalibrationSelfChecker",
     "Stage8CouplingCalibrationPipeline",
     "Step8Artifacts",
+    "ExpressionSystemBuilder",
+    "ExpressionSystemSelfChecker",
+    "Stage9ExpressionSystemPipeline",
+    "Step9Artifacts",
     "ScriptGenerator",
     "ScriptReviewer",
     "ChineseScriptParser",

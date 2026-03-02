@@ -204,6 +204,19 @@ modules:
     temperature: 0.2
     max_tokens: 1800
 
+  # Stage 9: 表达系统定义
+  expression_system_builder:
+    source: "openai"
+    model: "gpt-5.2"
+    temperature: 0.5
+    max_tokens: 6200
+
+  expression_system_self_checker:
+    source: "openai"
+    model: "gpt-5.2"
+    temperature: 0.2
+    max_tokens: 1800
+
 # ===========================================
 # 路径配置
 # ===========================================

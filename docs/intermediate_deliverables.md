@@ -157,3 +157,15 @@ Step8 将强度、信息、情绪与主题耦合到同一结构层，默认产�
 - `08_self_check.json`：Step8 七项质量检测结果
 - `09_trace.json`：完整结构化追踪数据
 - `10_retry_report.json`：重试记录（建议 + 每轮结果）
+
+## Stage 9 中间产出：《表达系统定义包》
+
+Step9 将前序结构产物转成可重复使用的表达语法，默认产出以下文件（`scripts/run_step9.py`）：
+
+- `01_global_expression_rules.md`：全局表达规则（主导曲线/优先级栈/信息载体策略/情绪语法/主题策略）
+- `02_segment_expression_strategies.md`：分段表达策略（段落任务/配比/禁忌/母题动作）
+- `03_scene_expression_sheets.md`：逐场表达说明书（观众目标/信息载体/情绪执行/行动骨架/留白/钩子）
+- `04_consistency_report.md`：表达一致性自检报告（载体/节奏/主题隐蔽性）
+- `05_self_check.json`：Step9 四项质量检测结果
+- `06_trace.json`：完整结构化追踪数据
+- `07_retry_report.json`：重试记录（建议 + 每轮结果）
