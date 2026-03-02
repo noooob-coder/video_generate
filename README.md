@@ -194,6 +194,7 @@ python scripts/run_step6.py --max-retries 2
 ## 运行 Step 7（情绪温度曲线）
 
 Step 7 从“信息释放”切到“观众心理压强轨迹”，输出逐场情绪温度、呼吸结构、逆转点与共情/错位地图。
+Step 7 自检为模型直判（无规则兜底）。
 
 Step 7 输入应包含前序步骤产物（Step1~Step6）：
 - 可显式传入：`--step1-trace --step2-trace --step3-trace --step4-trace --step5-trace --step6-trace`
@@ -244,6 +245,7 @@ python scripts/run_step7.py --max-retries 2
 - `information_release_builder`：Step6 信息释放表构建（知情模式/封锁机制/释放载体/误导推翻/结构变化）
 - `emotion_temperature_scorer`：Step7 逐场情绪温度判定（温度/方向/对象/逆转/缓冲/错位）
 - `emotion_rhythm_designer`：Step7 情绪呼吸结构设计（逆转点/共情峰值/冷爆点/开结尾呼应）
+- `emotion_self_checker`：Step7 模型自检（五项判定与修改建议，无码规则）
 - `conceptual_designer` / `conceptual_reviewer`
 - `script_generator` / `script_reviewer`
 

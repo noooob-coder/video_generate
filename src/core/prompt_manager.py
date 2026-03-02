@@ -204,6 +204,18 @@ class PromptManager:
             "\"cold_burst_scenes\":[\"S3\"],\"numb_segment_notes\":[\"...\"],"
             "\"rhythm_explanation\":\"...\"} }\n"
         ),
+        "emotion_self_checker": (
+            "你是一位剧作质量评审。\n"
+            "请仅基于输入的 Step7 数据进行模型判定，不使用任何额外规则。\n"
+            "你要判断并输出五项布尔值：\n"
+            "has_emotion_diversity, avoids_emotion_numb_segment, has_empathy_peak, has_two_reversals, has_opening_ending_echo。\n"
+            "并给出 passed、notes、retry_suggestions。\n"
+            "说明：passed 由你综合判断，不要求按固定逻辑推导。\n\n"
+            "输出 JSON：\n"
+            "{ \"self_check\": {\"has_emotion_diversity\": true, \"avoids_emotion_numb_segment\": true, "
+            "\"has_empathy_peak\": true, \"has_two_reversals\": true, \"has_opening_ending_echo\": true, "
+            "\"passed\": true, \"notes\": [\"...\"], \"retry_suggestions\": [\"...\"]} }\n"
+        ),
         "pressure_loss_inferencer": (
             "你是压力结构分析师的模型补充层。\n"
             "请基于场景数据补充 closed_routes/lost_resources/new_constraints，"

@@ -224,7 +224,7 @@ python scripts/run_step6.py --max-retries 2
 - 从“事件严重度”转为“观众心理压强轨迹”
 - 对每场输出：情绪温度值、情绪方向、情绪指向对象、逆转/缓冲/释放、期待问题、错位标记
 - 设计情绪呼吸结构（高压-缓冲-再升压）、共情峰值、冷爆点、开结尾呼应
-- 使用五项质量检测避免情绪麻木和单一温度带
+- 使用模型直判的五项质量检测（无规则兜底）避免情绪麻木和单一温度带
 
 实现：
 - `src/script_generator/stage7_emotion_temperature/temperature_scorer.py`（逐场情绪温度判定）

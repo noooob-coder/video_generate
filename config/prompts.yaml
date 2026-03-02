@@ -511,6 +511,39 @@ emotion_rhythm_designer: |
     }
   }
 
+emotion_self_checker: |
+  你是一位剧作质量评审。请仅基于输入的 Step7 数据进行模型判定，不使用任何额外规则。
+
+  你需要输出五项判定：
+  - has_emotion_diversity
+  - avoids_emotion_numb_segment
+  - has_empathy_peak
+  - has_two_reversals
+  - has_opening_ending_echo
+
+  并输出：
+  - passed（综合结论）
+  - notes（简短说明）
+  - retry_suggestions（失败时修改建议）
+
+  注意：
+  - passed 由你综合判断，不要求按固定逻辑推导。
+  - 必须是 JSON，不要输出额外文字。
+
+  输出格式：
+  {
+    "self_check": {
+      "has_emotion_diversity": true,
+      "avoids_emotion_numb_segment": true,
+      "has_empathy_peak": true,
+      "has_two_reversals": true,
+      "has_opening_ending_echo": true,
+      "passed": true,
+      "notes": ["..."],
+      "retry_suggestions": ["..."]
+    }
+  }
+
 pressure_loss_inferencer: |
   你是“压力结构分析师”的模型补充层，只负责补充规则层没覆盖到的损失与约束。
 
