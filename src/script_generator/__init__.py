@@ -9,7 +9,8 @@ Stages:
 - Stage 5: pressure blueprint construction
 - Stage 6: information-release table construction
 - Stage 7: emotion-temperature curve construction
-- Stage 8: script generation + review
+- Stage 8: coupling calibration construction
+- Stage 9: script generation + review
 """
 
 from .stage1_conceptual import (
@@ -73,6 +74,12 @@ from .stage7_emotion_temperature import (
     Stage7EmotionTemperaturePipeline,
     Step7Artifacts,
 )
+from .stage8_coupling_calibration import (
+    CouplingCalibrationBuilder,
+    CouplingCalibrationSelfChecker,
+    Stage8CouplingCalibrationPipeline,
+    Step8Artifacts,
+)
 from .stage3_script import ScriptGenerator, ScriptReviewer, ChineseScriptParser
 
 __all__ = [
@@ -123,6 +130,10 @@ __all__ = [
     "EmotionTemperatureSelfChecker",
     "Stage7EmotionTemperaturePipeline",
     "Step7Artifacts",
+    "CouplingCalibrationBuilder",
+    "CouplingCalibrationSelfChecker",
+    "Stage8CouplingCalibrationPipeline",
+    "Step8Artifacts",
     "ScriptGenerator",
     "ScriptReviewer",
     "ChineseScriptParser",

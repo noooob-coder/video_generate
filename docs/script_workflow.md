@@ -1,6 +1,6 @@
 # 剧本构建工作流（当前仓库）
 
-本仓库当前仅保留“文本剧本构建”：灵感 → 概念冲突 → 人物系统 → 场景矩阵 → 因果链 → 压力结构蓝图 → 信息释放表 → 情绪温度曲线 → 剧本生成/审核。
+本仓库当前仅保留“文本剧本构建”：灵感 → 概念冲突 → 人物系统 → 场景矩阵 → 因果链 → 压力结构蓝图 → 信息释放表 → 情绪温度曲线 → 场景耦合校准 → 剧本生成/审核。
 
 ## Stage 1 Step 1：灵感来源分析（已实现 ✅）
 
@@ -254,12 +254,46 @@ python scripts/run_step7.py --max-retries 2
 
 对应说明：`docs/step7_emotion_temperature.md`
 
+## Stage 8：场景总览矩阵与耦合校准（已实现 ✅）
+
+目标：
+- 将强度曲线、信息释放与情绪温度耦合到同一场景总表
+- 完成十轮校准中的关键产物：峰值对齐、高压负载修正、退路-情绪同步、信息错位、主题耦合、高潮结构确认
+- 为后续剧本生成提供可执行的“结构稳定性证据”
+
+实现：
+- `src/script_generator/stage8_coupling_calibration/calibration_builder.py`（模型构建七项产物）
+- `src/script_generator/stage8_coupling_calibration/self_checker.py`（模型自检）
+- `src/script_generator/stage8_coupling_calibration/step8_pipeline.py`（整合管线）
+
+固化入口：
+
+```bash
+python scripts/run_step8.py
+```
+
+可选：显式输入前序步骤产物
+
+```bash
+python scripts/run_step8.py --step1-trace tmp/step1/<timestamp>/04_trace.json --step2-trace tmp/step2/<timestamp>/06_trace.json --step3-trace tmp/step3/<timestamp>/04_trace.json --step4-trace tmp/step4/<timestamp>/09_trace.json --step5-trace tmp/step5/<timestamp>/09_trace.json --step6-trace tmp/step6/<timestamp>/07_trace.json --step7-trace tmp/step7/<timestamp>/07_trace.json
+```
+
+说明：`run_step8.py` 默认优先使用 `step7-trace`；若仅有 `step5/step6`，会自动补跑到 Step7 再进入 Step8。
+
+可选：自检失败按建议自动重试
+
+```bash
+python scripts/run_step8.py --max-retries 2
+```
+
+对应说明：`docs/step8_coupling_calibration.md`
+
 ## Stage 1：概念设计（已实现 ✅）
 
 - `ConceptualDesigner`：输出 `ConceptualDesign`
 - `ConceptualReviewer`：审核与反馈闭环
 
-## Stage 8：剧本生成与审核（已实现 ✅，默认入口）
+## Stage 9：剧本生成与审核（已实现 ✅，默认入口）
 
 默认入口：`main.py`
 

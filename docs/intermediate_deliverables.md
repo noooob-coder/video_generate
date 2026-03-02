@@ -142,3 +142,18 @@ Step7 将信息释放系统转为观众情绪波形，默认产出以下文件�
 - `06_self_check.json`：Step7 五项质量检测结果
 - `07_trace.json`：完整结构化追踪数据
 - `08_retry_report.json`：重试记录（建议 + 每轮结果）
+
+## Stage 8 中间产出：《场景耦合校准包》
+
+Step8 将强度、信息、情绪与主题耦合到同一结构层，默认产出以下文件（`scripts/run_step8.py`）：
+
+- `01_scene_overview_matrix.md`：场景总览矩阵（强度/退路/不可逆/KIP/情绪/主题/高潮）
+- `02_peak_alignment_report.md`：峰值对齐报告（强度峰/情绪峰/信息峰/主题觉醒点）
+- `03_high_pressure_load_fixes.md`：高压认知负载修正记录
+- `04_retreat_emotion_sync.md`：退路收缩与情绪感知同步记录
+- `05_info_misalignment_design.md`：信息-情绪错位设计说明
+- `06_theme_coupling_notes.md`：主题耦合说明（价值冲突落地方式）
+- `07_climax_structure_confirmation.md`：高潮结构确认书（假高潮/真高潮/闭环说明）
+- `08_self_check.json`：Step8 七项质量检测结果
+- `09_trace.json`：完整结构化追踪数据
+- `10_retry_report.json`：重试记录（建议 + 每轮结果）

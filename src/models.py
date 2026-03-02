@@ -549,3 +549,93 @@ class Step7SelfCheck(BaseModel):
     passed: bool = Field(..., description="是否通过 Step7 自检")
     notes: List[str] = Field(default_factory=list, description="自检说明")
     retry_suggestions: List[str] = Field(default_factory=list, description="未通过时的修改建议")
+
+
+class SceneOverviewMatrixRow(BaseModel):
+    """Step 8 scene overview matrix row."""
+
+    scene_id: str = Field(..., description="场景编号")
+    intensity_level: int = Field(..., ge=1, le=5, description="强度等级")
+    retreat_change: str = Field(..., description="退路变化")
+    is_irreversible: bool = Field(..., description="是否不可逆")
+    information_function_kip: str = Field(..., description="信息功能（KIP）")
+    emotion_temperature: int = Field(..., ge=1, le=5, description="情绪温度")
+    emotion_direction: AudienceEmotionDirection = Field(..., description="情绪方向")
+    theme_function: str = Field(..., description="主题功能（价值冲突点）")
+    is_climax_node: bool = Field(..., description="是否高潮节点")
+
+
+class PeakAlignmentReport(BaseModel):
+    """Step 8 peak alignment calibration report."""
+
+    intensity_peak_scene: str = Field(..., description="强度最高点")
+    emotion_peak_scene: str = Field(..., description="情绪最高点")
+    information_reveal_peak_scene: str = Field(..., description="信息最大揭露点")
+    theme_awakening_scene: str = Field(..., description="主题觉醒点")
+    has_fake_peak: bool = Field(..., description="是否存在假峰值")
+    is_peak_too_early: bool = Field(..., description="峰值是否过早")
+    alignment_summary: str = Field(..., description="峰值对齐结论")
+    calibration_actions: List[str] = Field(default_factory=list, description="校准动作")
+
+
+class HighPressureLoadFixEntry(BaseModel):
+    """Step 8 high-pressure cognitive-load correction entry."""
+
+    scene_id: str = Field(..., description="场景编号")
+    overload_signals: List[str] = Field(default_factory=list, description="高压认知负载信号")
+    load_issue: str = Field(..., description="负载问题描述")
+    fix_action: str = Field(..., description="修正动作")
+
+
+class RetreatEmotionSyncEntry(BaseModel):
+    """Step 8 retreat-emotion sync calibration entry."""
+
+    scene_id: str = Field(..., description="场景编号")
+    retreat_change: str = Field(..., description="退路变化")
+    emotion_response: str = Field(..., description="观众情绪响应")
+    is_synced: bool = Field(..., description="是否同步")
+    sync_fix_action: str = Field(..., description="不同步时修复动作")
+
+
+class InfoMisalignmentDesignEntry(BaseModel):
+    """Step 8 info-emotion misalignment design entry."""
+
+    scene_id: str = Field(..., description="场景编号")
+    misalignment_type: str = Field(..., description="错位类型")
+    design_statement: str = Field(..., description="错位设计说明")
+    expected_effect: str = Field(..., description="预期效果")
+
+
+class ThemeCouplingNote(BaseModel):
+    """Step 8 theme coupling note per scene."""
+
+    scene_id: str = Field(..., description="场景编号")
+    theme_conflict_point: str = Field(..., description="主题冲突点")
+    expression_mode: str = Field(..., description="表达方式（行动/沉默/代价）")
+    coupling_note: str = Field(..., description="主题与结构耦合说明")
+
+
+class ClimaxStructureConfirmation(BaseModel):
+    """Step 8 climax structure confirmation."""
+
+    false_climax_scene: str = Field(..., description="假高潮场景")
+    true_climax_scene: str = Field(..., description="真高潮场景")
+    has_false_solution: bool = Field(..., description="是否存在假解决")
+    closure_rewrite_opening: str = Field(..., description="结尾如何重写开头")
+    confirmed: bool = Field(..., description="高潮结构是否确认通过")
+    confirmation_note: str = Field(..., description="确认说明")
+
+
+class Step8SelfCheck(BaseModel):
+    """Step 8 coupling-calibration validation result."""
+
+    has_overview_matrix: bool = Field(..., description="是否形成场景总览矩阵")
+    has_peak_alignment: bool = Field(..., description="是否形成峰值对齐报告")
+    has_high_pressure_fixes: bool = Field(..., description="是否形成高压负载修正记录")
+    has_retreat_emotion_sync: bool = Field(..., description="是否形成退路-情绪同步记录")
+    has_info_misalignment_design: bool = Field(..., description="是否形成信息错位设计")
+    has_theme_coupling: bool = Field(..., description="是否形成主题耦合说明")
+    has_climax_confirmation: bool = Field(..., description="是否形成高潮结构确认书")
+    passed: bool = Field(..., description="是否通过 Step8 自检")
+    notes: List[str] = Field(default_factory=list, description="自检说明")
+    retry_suggestions: List[str] = Field(default_factory=list, description="未通过时的修改建议")

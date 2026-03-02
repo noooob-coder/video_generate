@@ -24,7 +24,9 @@
   - `Stage6InformationReleasePipeline`：压力结构蓝图 -> 认知对象 -> KIP -> 信息释放表 -> 自检
 - Stage 7：情绪温度曲线构建（已实现）
   - `Stage7EmotionTemperaturePipeline`：信息释放表 -> 情绪温度表 -> 呼吸结构 -> 逆转/共情/错位 -> 自检
-- Stage 8：剧本生成与审核（已实现，默认入口 `main.py`）
+- Stage 8：场景总览矩阵与耦合校准（已实现）
+  - `Stage8CouplingCalibrationPipeline`：场景总览矩阵 -> 峰值对齐 -> 负载修正 -> 退路/情绪同步 -> 信息错位 -> 主题耦合 -> 高潮确认 -> 自检
+- Stage 9：剧本生成与审核（已实现，默认入口 `main.py`）
   - `ScriptGenerator` / `ScriptReviewer`
 
 ## 快速开始
@@ -221,6 +223,36 @@ python scripts/run_step7.py --max-retries 2
 
 输出目录示例：`tmp/step7/20260302_160000/`
 
+## 运行 Step 8（场景总览矩阵与耦合校准）
+
+Step 8 把强度曲线、信息释放和情绪温度耦合到一张总表，输出峰值对齐报告、高压负载修正、退路-情绪同步、信息错位、主题耦合与高潮结构确认书。  
+Step 8 自检为模型直判（无规则兜底）。
+
+Step 8 输入应包含前序步骤产物（Step1~Step7）：
+- 可显式传入：`--step1-trace --step2-trace --step3-trace --step4-trace --step5-trace --step6-trace --step7-trace`
+- 也可仅传 `--step7-trace`（要求其中已包含前序字段）
+- 若仅有 Step5 或 Step6，`run_step8.py` 会自动补跑到 Step7 再进入 Step8
+
+直接使用最近一次 Step7 结果：
+
+```bash
+python scripts/run_step8.py
+```
+
+显式传入前序产物：
+
+```bash
+python scripts/run_step8.py --step1-trace tmp/step1/20260301_143106/04_trace.json --step2-trace tmp/step2/20260301_160654/06_trace.json --step3-trace tmp/step3/20260301_164608/04_trace.json --step4-trace tmp/step4/20260301_173759/09_trace.json --step5-trace tmp/step5/20260302_145030/09_trace.json --step6-trace tmp/step6/20260302_153315/07_trace.json --step7-trace tmp/step7/20260302_164543/07_trace.json
+```
+
+如需启用“未通过自检自动重试”：
+
+```bash
+python scripts/run_step8.py --max-retries 2
+```
+
+输出目录示例：`tmp/step8/20260302_190000/`
+
 ## 提示词入口（Prompt Entry）
 
 提示词统一由 `src/core/prompt_manager.py` 管理，并会覆盖合并 `config/prompts.yaml`。
@@ -246,6 +278,8 @@ python scripts/run_step7.py --max-retries 2
 - `emotion_temperature_scorer`：Step7 逐场情绪温度判定（温度/方向/对象/逆转/缓冲/错位）
 - `emotion_rhythm_designer`：Step7 情绪呼吸结构设计（逆转点/共情峰值/冷爆点/开结尾呼应）
 - `emotion_self_checker`：Step7 模型自检（五项判定与修改建议，无码规则）
+- `coupling_calibration_builder`：Step8 耦合校准构建（总览矩阵/峰值对齐/错位设计/主题耦合/高潮确认）
+- `coupling_self_checker`：Step8 模型自检（七项判定与修改建议，无码规则）
 - `conceptual_designer` / `conceptual_reviewer`
 - `script_generator` / `script_reviewer`
 
@@ -286,4 +320,5 @@ Step4 细化说明见：`docs/step4_causal_chain.md`。
 Step5 细化说明见：`docs/step5_pressure_blueprint.md`。
 Step6 细化说明见：`docs/step6_information_release.md`。
 Step7 细化说明见：`docs/step7_emotion_temperature.md`。
+Step8 细化说明见：`docs/step8_coupling_calibration.md`。
 现实容器列数默认 7，可在 `config/config.yaml` 的 `stage1.step1.reality_containers.n` 调整。

@@ -191,6 +191,19 @@ modules:
     temperature: 0.2
     max_tokens: 1600
 
+  # Stage 8: 场景总览矩阵与耦合校准
+  coupling_calibration_builder:
+    source: "openai"
+    model: "gpt-5.2"
+    temperature: 0.4
+    max_tokens: 5200
+
+  coupling_self_checker:
+    source: "openai"
+    model: "gpt-5.2"
+    temperature: 0.2
+    max_tokens: 1800
+
 # ===========================================
 # 路径配置
 # ===========================================
