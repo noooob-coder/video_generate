@@ -20,7 +20,9 @@
   - `Stage4CausalityPipeline`：场景矩阵 -> 场景因果卡 -> 因果边 -> 主链/副线回流 -> 自检
 - Stage 5：压力结构蓝图（已实现）
   - `Stage5PressurePipeline`：因果链 -> 强度评分 -> 退路收缩 -> 不可逆节点 -> 高潮/缓冲节奏 -> 自检
-- Stage 6：剧本生成与审核（已实现，默认入口 `main.py`）
+- Stage 6：信息释放表构建（已实现）
+  - `Stage6InformationReleasePipeline`：压力结构蓝图 -> 认知对象 -> KIP -> 信息释放表 -> 自检
+- Stage 7：剧本生成与审核（已实现，默认入口 `main.py`）
   - `ScriptGenerator` / `ScriptReviewer`
 
 ## 快速开始
@@ -158,6 +160,35 @@ python scripts/run_step5.py --max-retries 2
 
 输出目录示例：`tmp/step5/20260302_120000/`
 
+## 运行 Step 6（信息释放表）
+
+Step 6 把 Step5 的压力结构转成“观众认知工程”，输出认知对象清单、KIP 列表、KIP-观众问题映射、信息释放表与误导-推翻对照表。
+
+Step 6 输入应包含前序步骤产物（Step1~Step5）：
+- 可显式传入：`--step1-trace --step2-trace --step3-trace --step4-trace --step5-trace`
+- 也可仅传 `--step5-trace`（要求其中已包含前序字段）
+- 运行时会校验 `step5-trace` 至少包含：`analysis/card/conflict_matrix/character_matrix/dependency_arrows/axes/scenes/causal_cards/hooks/candidate_edges/main_chain/node_table/intensity_rows/retreat_map/irreversible_nodes/rhythm_plan/amplifier_log/emotion_map`
+
+直接使用最近一次 Step5 结果：
+
+```bash
+python scripts/run_step6.py
+```
+
+显式传入前序产物：
+
+```bash
+python scripts/run_step6.py --step1-trace tmp/step1/20260301_143106/04_trace.json --step2-trace tmp/step2/20260301_160654/06_trace.json --step3-trace tmp/step3/20260301_164608/04_trace.json --step4-trace tmp/step4/20260301_173759/09_trace.json --step5-trace tmp/step5/20260302_145030/09_trace.json
+```
+
+如需启用“未通过自检自动重试”：
+
+```bash
+python scripts/run_step6.py --max-retries 2
+```
+
+输出目录示例：`tmp/step6/20260302_152456/`
+
 ## 提示词入口（Prompt Entry）
 
 提示词统一由 `src/core/prompt_manager.py` 管理，并会覆盖合并 `config/prompts.yaml`。
@@ -178,6 +209,8 @@ python scripts/run_step5.py --max-retries 2
 - `pressure_retreat_judge`：Step5 退路收缩/损失判定（模型优先）
 - `pressure_rhythm_planner`：Step5 节奏规划（假高潮/真高潮/缓冲 + 进阶图谱）
 - `pressure_loss_inferencer`：Step5 可选补充层（补充未命中的损失/约束）
+- `information_kip_extractor`：Step6 认知对象与 KIP 提取（观众认知变化）
+- `information_release_builder`：Step6 信息释放表构建（知情模式/封锁机制/释放载体/误导推翻/结构变化）
 - `conceptual_designer` / `conceptual_reviewer`
 - `script_generator` / `script_reviewer`
 
@@ -216,4 +249,5 @@ Step2 细化说明见：`docs/step2_character_matrix.md`。
 Step3 细化说明见：`docs/step3_scene_matrix.md`。
 Step4 细化说明见：`docs/step4_causal_chain.md`。
 Step5 细化说明见：`docs/step5_pressure_blueprint.md`。
+Step6 细化说明见：`docs/step6_information_release.md`。
 现实容器列数默认 7，可在 `config/config.yaml` 的 `stage1.step1.reality_containers.n` 调整。

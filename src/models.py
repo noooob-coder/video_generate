@@ -398,3 +398,100 @@ class Step5SelfCheck(BaseModel):
     passed: bool = Field(..., description="是否通过 Step5 自检")
     notes: List[str] = Field(default_factory=list, description="自检说明")
     retry_suggestions: List[str] = Field(default_factory=list, description="未通过时的修改建议")
+
+
+class CognitiveObjectType(str, Enum):
+    """Step 6 cognitive object type."""
+
+    FACT = "事实"
+    MOTIVE = "动机"
+    RULE = "规则"
+    RELATION = "关系"
+
+
+class AudienceFunctionTag(str, Enum):
+    """Step 6 audience-function tag."""
+
+    SUSPENSE = "悬念"
+    MYSTERY = "谜团"
+    COMPLICITY = "同谋感"
+    REVERSAL = "反转"
+    CONFIRMATION = "确认"
+    MISDIRECT = "误导"
+    ESCALATION = "升维"
+
+
+class AudienceKnowledgeMode(str, Enum):
+    """Step 6 audience knowledge mode."""
+
+    OMNISCIENT = "全知"
+    PARTIAL = "半知"
+    MISINFORMED = "错知"
+    FORESHADOW = "先知"
+    DELAYED = "后知"
+    SPLIT = "分裂知情"
+
+
+class CognitiveObjectEntry(BaseModel):
+    """Step 6 cognitive object list row."""
+
+    object_type: CognitiveObjectType = Field(..., description="认知对象类型")
+    description: str = Field(..., description="该对象在本故事中的具体内容")
+
+
+class InformationKIP(BaseModel):
+    """Step 6 key information point (KIP)."""
+
+    kip_id: str = Field(..., description="KIP 编号，如 K1")
+    cognition_shift: str = Field(..., description="观众认知变化描述（从误解/未知到理解/确信）")
+    cognitive_object: CognitiveObjectType = Field(..., description="认知对象类型")
+    function_tag: AudienceFunctionTag = Field(..., description="观众功能标签")
+    audience_question: str = Field(..., description="该 KIP 触发的观众问题")
+
+
+class KIPQuestionMapRow(BaseModel):
+    """Step 6 KIP to audience-question row."""
+
+    kip_id: str = Field(..., description="KIP 编号")
+    audience_question: str = Field(..., description="该 KIP 对应的观众问题")
+    expected_direction: str = Field(..., description="该问题引导的期待方向")
+
+
+class InformationReleaseRow(BaseModel):
+    """Step 6 final information-release table row."""
+
+    kip_id: str = Field(..., description="KIP 编号")
+    cognitive_object: CognitiveObjectType = Field(..., description="认知对象")
+    function_tag: AudienceFunctionTag = Field(..., description="观众功能标签")
+    audience_question: str = Field(..., description="观众问题")
+    knowledge_mode: AudienceKnowledgeMode = Field(..., description="观众知情模式")
+    audience_cognitive_state: str = Field(..., description="认知状态（观众当前以为发生了什么）")
+    expectation_direction: str = Field(..., description="期待方向（观众等着验证什么）")
+    emotional_tension: str = Field(..., description="情绪张力（紧张/好奇/恐惧/心疼等）")
+    judgment_stance: str = Field(..., description="判断立场（站谁/恨谁/信谁）")
+    blocking_mechanism: str = Field(..., description="封锁机制（为何不能更早释放）")
+    release_carrier: str = Field(..., description="释放载体（行动证据/代价落地/第三方宣判等）")
+    intensity_position: str = Field(..., description="放置位置（强度区间）")
+    placement_purpose: str = Field(..., description="放置目的（寒意/爆炸/重估）")
+    mislead_basis: str = Field(..., description="误导依据")
+    overturn_basis: str = Field(..., description="推翻依据")
+    post_release_change: str = Field(..., description="释放后对选择空间/风险/关系/权力的改变")
+
+
+class MisleadOverturnRow(BaseModel):
+    """Step 6 mislead-overturn mapping row."""
+
+    kip_id: str = Field(..., description="KIP 编号")
+    mislead_basis: str = Field(..., description="误导依据")
+    overturn_basis: str = Field(..., description="推翻依据")
+
+
+class Step6SelfCheck(BaseModel):
+    """Step 6 information-release validation result."""
+
+    has_continuous_question_chain: bool = Field(..., description="观众问题链是否连续")
+    has_non_exposition_carriers: bool = Field(..., description="是否避免连续口述说明主导")
+    has_structural_change_after_release: bool = Field(..., description="信息释放后是否改变结构选择空间")
+    passed: bool = Field(..., description="是否通过 Step6 自检")
+    notes: List[str] = Field(default_factory=list, description="自检说明")
+    retry_suggestions: List[str] = Field(default_factory=list, description="未通过时的修改建议")

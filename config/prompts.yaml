@@ -368,6 +368,80 @@ causal_edge_builder: |
     ]
   }
 
+information_kip_extractor: |
+  你是一位信息释放设计师。请基于 Step1-Step5 产出，先提取“认知对象清单”，再提取 8-20 个关键认知点（KIP）。
+
+  KIP 规则：
+  - 必须写成“观众从误解/未知变为理解/确信”的认知变化。
+  - 每个 KIP 必须绑定：
+    - cognitive_object（事实/动机/规则/关系）
+    - function_tag（悬念/谜团/同谋感/反转/确认/误导/升维）
+    - audience_question（观众接下来最想知道或最怕发生的问题）
+
+  输出必须是 JSON（不要额外文字）：
+  {
+    "cognitive_objects": [
+      {
+        "object_type": "事实/动机/规则/关系",
+        "description": "该对象在本故事中的具体内容"
+      }
+    ],
+    "kips": [
+      {
+        "kip_id": "K1",
+        "cognition_shift": "观众从...变为...",
+        "cognitive_object": "关系",
+        "function_tag": "反转",
+        "audience_question": "..."
+      }
+    ]
+  }
+
+information_release_builder: |
+  你是一位观众体验编排师。请把 KIP 列表扩展成完整《信息释放表》，每个 KIP 恰好一行。
+
+  每行必须包含：
+  - kip_id
+  - audience_question
+  - knowledge_mode（全知/半知/错知/先知/后知/分裂知情）
+  - audience_cognitive_state（观众当前以为发生了什么）
+  - expectation_direction（观众等着验证什么）
+  - emotional_tension（紧张/好奇/恐惧/心疼等）
+  - judgment_stance（站谁/恨谁/信谁）
+  - blocking_mechanism（为什么不能更早释放）
+  - release_carrier（行动证据/代价落地/第三方宣判/对抗揭露/旁证拼图/口述说明）
+  - intensity_position（强度1-2/强度3-4/强度5）
+  - placement_purpose（寒意/爆炸/重估）
+  - mislead_basis（误导依据，可空字符串）
+  - overturn_basis（推翻依据，可空字符串）
+  - post_release_change（释放后改变了什么：选择空间/风险/关系/权力）
+
+  约束：
+  - 优先使用行动证据、代价落地、第三方宣判，不要连续两行都用口述说明。
+  - post_release_change 必须是结构变化，不能只写情绪变化。
+
+  输出必须是 JSON（不要额外文字）：
+  {
+    "rows": [
+      {
+        "kip_id": "K1",
+        "audience_question": "...",
+        "knowledge_mode": "半知",
+        "audience_cognitive_state": "...",
+        "expectation_direction": "...",
+        "emotional_tension": "...",
+        "judgment_stance": "...",
+        "blocking_mechanism": "...",
+        "release_carrier": "行动证据",
+        "intensity_position": "强度3-4",
+        "placement_purpose": "爆炸",
+        "mislead_basis": "...",
+        "overturn_basis": "...",
+        "post_release_change": "..."
+      }
+    ]
+  }
+
 pressure_loss_inferencer: |
   你是“压力结构分析师”的模型补充层，只负责补充规则层没覆盖到的损失与约束。
 

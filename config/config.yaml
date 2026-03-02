@@ -159,6 +159,19 @@ modules:
     temperature: 0.3
     max_tokens: 2600
 
+  # Stage 6: 信息释放表构建
+  information_kip_extractor:
+    source: "openai"
+    model: "gpt-5.2"
+    temperature: 0.3
+    max_tokens: 3200
+
+  information_release_builder:
+    source: "openai"
+    model: "gpt-5.2"
+    temperature: 0.4
+    max_tokens: 4200
+
 # ===========================================
 # 路径配置
 # ===========================================

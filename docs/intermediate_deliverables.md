@@ -116,3 +116,16 @@ Step5 将因果链转为压力递增结构，默认产出以下文件（`scripts
 - `08_self_check.json`：Step5 自检结果
 - `09_trace.json`：完整结构化追踪数据
 - `10_retry_report.json`：重试记录（建议 + 每轮结果）
+
+## Stage 6 中间产出：《信息释放表包》
+
+Step6 将压力结构转为观众认知工程，默认产出以下文件（`scripts/run_step6.py`）：
+
+- `01_cognitive_object_list.md`：认知对象清单（事实/动机/规则/关系）
+- `02_kip_list.md`：关键认知点（KIP）列表（认知变化 + 功能标签 + 观众问题）
+- `03_kip_question_map.md`：KIP-观众问题对照表
+- `04_information_release_table.md`：完整信息释放表（知情模式/封锁机制/释放载体/强度位置/误导推翻/释放后变化）
+- `05_mislead_overturn_map.md`：误导-推翻证据对照
+- `06_self_check.json`：Step6 三项质量检测结果
+- `07_trace.json`：完整结构化追踪数据
+- `08_retry_report.json`：重试记录（建议 + 每轮结果）

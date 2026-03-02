@@ -150,6 +150,35 @@ class PromptManager:
             "\"delete_test_pass\":true,\"replace_test_pass\":true,\"delay_test_pass\":true,"
             "\"no_action_test_pass\":true,\"matrix_test_pass\":true,\"repair_action\":\"...\"}] }\n"
         ),
+        "information_kip_extractor": (
+            "你是一位信息释放设计师。\n"
+            "请基于 Step1-Step5 产出，先提取认知对象清单，再提取 8-20 个关键认知点（KIP）。\n"
+            "每个 KIP 必须是“观众认知变化”，并绑定：认知对象、观众功能标签、观众问题。\n"
+            "观众功能标签仅可使用：悬念/谜团/同谋感/反转/确认/误导/升维。\n"
+            "认知对象仅可使用：事实/动机/规则/关系。\n\n"
+            "输出 JSON：\n"
+            "{ \"cognitive_objects\": [{\"object_type\":\"事实\",\"description\":\"...\"}],"
+            "\"kips\": [{\"kip_id\":\"K1\",\"cognition_shift\":\"观众从...变为...\","
+            "\"cognitive_object\":\"关系\",\"function_tag\":\"反转\",\"audience_question\":\"...\"}] }\n"
+        ),
+        "information_release_builder": (
+            "你是一位观众体验编排师。\n"
+            "请把 KIP 列表扩展为完整《信息释放表》。\n"
+            "每个 KIP 必须输出一行，字段：\n"
+            "kip_id,audience_question,knowledge_mode,audience_cognitive_state,expectation_direction,"
+            "emotional_tension,judgment_stance,blocking_mechanism,release_carrier,"
+            "intensity_position,placement_purpose,mislead_basis,overturn_basis,post_release_change。\n"
+            "knowledge_mode 仅可使用：全知/半知/错知/先知/后知/分裂知情。\n"
+            "release_carrier 优先使用：行动证据/代价落地/第三方宣判/对抗揭露/旁证拼图，避免口述说明。\n"
+            "post_release_change 必须写清结构变化（选择空间/风险/关系/权力至少其一）。\n\n"
+            "输出 JSON：\n"
+            "{ \"rows\": [{\"kip_id\":\"K1\",\"audience_question\":\"...\",\"knowledge_mode\":\"半知\","
+            "\"audience_cognitive_state\":\"...\",\"expectation_direction\":\"...\","
+            "\"emotional_tension\":\"...\",\"judgment_stance\":\"...\",\"blocking_mechanism\":\"...\","
+            "\"release_carrier\":\"行动证据\",\"intensity_position\":\"强度3-4\","
+            "\"placement_purpose\":\"爆炸\",\"mislead_basis\":\"...\",\"overturn_basis\":\"...\","
+            "\"post_release_change\":\"...\"}] }\n"
+        ),
         "pressure_loss_inferencer": (
             "你是压力结构分析师的模型补充层。\n"
             "请基于场景数据补充 closed_routes/lost_resources/new_constraints，"

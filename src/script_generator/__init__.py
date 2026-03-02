@@ -7,7 +7,8 @@ Stages:
 - Stage 3: scene matrix construction
 - Stage 4: causal chain construction
 - Stage 5: pressure blueprint construction
-- Stage 6: script generation + review
+- Stage 6: information-release table construction
+- Stage 7: script generation + review
 """
 
 from .stage1_conceptual import (
@@ -57,6 +58,13 @@ from .stage5_pressure import (
     Stage5PressurePipeline,
     Step5Artifacts,
 )
+from .stage6_information_release import (
+    InformationKIPExtractor,
+    InformationReleaseTableBuilder,
+    InformationReleaseSelfChecker,
+    Stage6InformationReleasePipeline,
+    Step6Artifacts,
+)
 from .stage3_script import ScriptGenerator, ScriptReviewer, ChineseScriptParser
 
 __all__ = [
@@ -97,6 +105,11 @@ __all__ = [
     "PressureBlueprintSelfChecker",
     "Stage5PressurePipeline",
     "Step5Artifacts",
+    "InformationKIPExtractor",
+    "InformationReleaseTableBuilder",
+    "InformationReleaseSelfChecker",
+    "Stage6InformationReleasePipeline",
+    "Step6Artifacts",
     "ScriptGenerator",
     "ScriptReviewer",
     "ChineseScriptParser",

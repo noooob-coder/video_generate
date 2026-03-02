@@ -1,6 +1,6 @@
 # 剧本构建工作流（当前仓库）
 
-本仓库当前仅保留“文本剧本构建”：灵感 → 概念冲突 → 人物系统 → 场景矩阵 → 因果链 → 压力结构蓝图 → 剧本生成/审核。
+本仓库当前仅保留“文本剧本构建”：灵感 → 概念冲突 → 人物系统 → 场景矩阵 → 因果链 → 压力结构蓝图 → 信息释放表 → 剧本生成/审核。
 
 ## Stage 1 Step 1：灵感来源分析（已实现 ✅）
 
@@ -182,12 +182,48 @@ python scripts/run_step5.py --max-retries 2
 
 对应说明：`docs/step5_pressure_blueprint.md`
 
+## Stage 6：信息释放表构建（已实现 ✅）
+
+目标：
+- 从“场景因果 + 压力结构”转向“观众认知工程”
+- 提取认知对象（事实/动机/规则/关系）与关键认知点（KIP）
+- 生成完整信息释放表（知情模式/封锁机制/释放载体/误导推翻/释放后结构变化）
+- 用三项观众视角自检保证“问题链连续、载体不口述堆叠、释放后改变结构”
+
+实现：
+- `src/script_generator/stage6_information_release/kip_extractor.py`（认知对象 + KIP 提取）
+- `src/script_generator/stage6_information_release/info_table_builder.py`（信息释放表构建）
+- `src/script_generator/stage6_information_release/self_checker.py`（三项质量检测）
+- `src/script_generator/stage6_information_release/step6_pipeline.py`（整合管线）
+
+固化入口：
+
+```bash
+python scripts/run_step6.py
+```
+
+可选：显式输入前序步骤产物
+
+```bash
+python scripts/run_step6.py --step1-trace tmp/step1/<timestamp>/04_trace.json --step2-trace tmp/step2/<timestamp>/06_trace.json --step3-trace tmp/step3/<timestamp>/04_trace.json --step4-trace tmp/step4/<timestamp>/09_trace.json --step5-trace tmp/step5/<timestamp>/09_trace.json
+```
+
+说明：`run_step6.py` 会校验 `step5-trace` 中是否包含 `analysis/card/conflict_matrix/character_matrix/dependency_arrows/axes/scenes/causal_cards/hooks/candidate_edges/main_chain/node_table/intensity_rows/retreat_map/irreversible_nodes/rhythm_plan/amplifier_log/emotion_map`。
+
+可选：自检失败按建议自动重试
+
+```bash
+python scripts/run_step6.py --max-retries 2
+```
+
+对应说明：`docs/step6_information_release.md`
+
 ## Stage 1：概念设计（已实现 ✅）
 
 - `ConceptualDesigner`：输出 `ConceptualDesign`
 - `ConceptualReviewer`：审核与反馈闭环
 
-## Stage 6：剧本生成与审核（已实现 ✅，默认入口）
+## Stage 7：剧本生成与审核（已实现 ✅，默认入口）
 
 默认入口：`main.py`
 
