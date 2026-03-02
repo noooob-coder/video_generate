@@ -60,58 +60,8 @@ class SceneSkeletonBuilder:
             return [], None
 
         system_prompt = self._prompt_manager.get("scene_skeleton_builder")
+        # Step10 统一采用多场景策略：逐场生成 -> 自动补齐 -> 再做全片串联校验。
         payload: dict = {}
-        if len(scenes) <= 4:
-            user_prompt = self._build_user_prompt(
-                scenes=scenes,
-                hooks=hooks,
-                main_chain=main_chain,
-                intensity_rows=intensity_rows,
-                retreat_map=retreat_map,
-                information_release_table=information_release_table,
-                emotion_rows=emotion_rows,
-                scene_overview_matrix=scene_overview_matrix,
-                global_expression_rules=global_expression_rules,
-                segment_expression_strategies=segment_expression_strategies,
-                scene_expression_sheets=scene_expression_sheets,
-                revision_notes=revision_notes,
-            )
-
-            response_text = self._invoke(system_prompt=system_prompt, user_prompt=user_prompt)
-            if not response_text:
-                response_text = self._invoke(
-                    system_prompt=system_prompt,
-                    user_prompt=self._build_fallback_user_prompt(
-                        scenes=scenes,
-                        hooks=hooks,
-                        main_chain=main_chain,
-                        intensity_rows=intensity_rows,
-                        information_release_table=information_release_table,
-                        emotion_rows=emotion_rows,
-                        scene_overview_matrix=scene_overview_matrix,
-                        global_expression_rules=global_expression_rules,
-                        revision_notes=revision_notes,
-                    ),
-                )
-
-            payload = parse_json_object(response_text or "")
-            if response_text and not payload:
-                strict_prompt = (
-                    "上一轮输出无法解析为 JSON。请严格按约定结构仅输出 JSON，不要任何解释文字。\n"
-                    + self._build_fallback_user_prompt(
-                        scenes=scenes,
-                        hooks=hooks,
-                        main_chain=main_chain,
-                        intensity_rows=intensity_rows,
-                        information_release_table=information_release_table,
-                        emotion_rows=emotion_rows,
-                        scene_overview_matrix=scene_overview_matrix,
-                        global_expression_rules=global_expression_rules,
-                        revision_notes=revision_notes,
-                    )
-                )
-                response_text = self._invoke(system_prompt=system_prompt, user_prompt=strict_prompt)
-                payload = parse_json_object(response_text or "")
 
         cards = self._parse_cards(
             payload.get("scene_skeleton_cards") or payload.get("cards") or payload.get("scene_cards"),

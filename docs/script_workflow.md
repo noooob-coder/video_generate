@@ -353,7 +353,7 @@ python scripts/run_step9.py --max-retries 2
 - `src/script_generator/stage10_scene_writing/skeleton_builder.py`（模型构建逐场骨架卡 + 串联校验）
 - `src/script_generator/stage10_scene_writing/self_checker.py`（模型自检）
 - `src/script_generator/stage10_scene_writing/step10_pipeline.py`（整合管线）
-- 运行策略：多场景默认逐场生成并补齐缺失场景，再单独生成链路校验，降低大上下文调用失败概率
+- 运行策略：统一逐场生成并补齐缺失场景，再单独生成链路校验，降低大上下文调用失败概率
 
 固定入口：
 ```bash
