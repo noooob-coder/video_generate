@@ -83,6 +83,7 @@ Step10 使用模型直判（无规则兜底），包含两层：
 - has_theme_retest
 
 两层都输出 passed / notes / retry_suggestions，且在运行脚本中按“双通过”判定本轮成功。
+默认行为是：任一层未通过时，会把 `retry_suggestions` 作为修订输入自动重跑，直到双通过或达到 `--max-retries`。
 
 ## 运行方式
 
@@ -108,6 +109,12 @@ python scripts/run_step10.py "你的灵感输入"
 
 ```bash
 python scripts/run_step10.py --max-retries 2
+```
+
+关闭自动修订（仅执行当前轮次，不按建议重跑）：
+
+```bash
+python scripts/run_step10.py --disable-auto-revise
 ```
 
 ## 产物目录

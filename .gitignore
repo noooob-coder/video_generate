@@ -50,8 +50,10 @@ test_code/
 data/raw/*
 data/processed/*
 data/vectorstore/*
+data/artifacts/*
 outputs/*
 !data/.gitkeep
+!data/artifacts/.gitkeep
 !outputs/.gitkeep
 
 # Logs

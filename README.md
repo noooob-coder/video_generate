@@ -334,6 +334,35 @@ python scripts/run_step9.py --max-retries 2
 python scripts/build_knowledge_base.py --type conceptual
 ```
 
+## 产物知识库（Artifact RAG，数据库驱动）
+
+为后续生产部署新增“数据库驱动”的产物归档与检索：
+
+- 存储层：`src/storage/artifact_repository.py`（SQLite，含 `artifact_runs / artifacts / middleware_events`）
+- 构建脚本：`scripts/build_artifact_rag.py`
+- 查询脚本：`scripts/query_artifact_rag.py`
+
+构建流程：
+- 扫描 `tmp/`、`docs/`、`config/`、`README.md`
+- 先写入 `data/artifacts/artifacts.db`
+- 再从数据库读取产物构建向量索引（默认 `pipeline_artifacts`）
+
+默认配置（`config/config.yaml`）：
+- `paths.artifact_db_path`: `data/artifacts/artifacts.db`
+- `paths.artifact_kb_name`: `pipeline_artifacts`
+
+构建产物 RAG：
+
+```bash
+python scripts/build_artifact_rag.py --db-path data/artifacts/artifacts.db --kb-name pipeline_artifacts
+```
+
+快速查询：
+
+```bash
+python scripts/query_artifact_rag.py "step10 压力测试 中段塌陷" --kb-name pipeline_artifacts --top-k 5
+```
+
 ## 示例：仅做“灵感来源分析”（第一步）
 
 ```python
@@ -385,6 +414,13 @@ python scripts/run_step10.py "你的灵感输入"
 可选重试：
 ```bash
 python scripts/run_step10.py --max-retries 2
+```
+
+Step10 默认会在任一自检未通过时，按 `retry_suggestions` 自动修订并重跑（直到双自检通过或达到 `--max-retries`）。
+如需只跑一轮并关闭自动修订：
+
+```bash
+python scripts/run_step10.py --disable-auto-revise
 ```
 
 输出目录示例：`tmp/step10/20260303_120000/`

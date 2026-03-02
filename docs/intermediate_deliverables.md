@@ -173,6 +173,7 @@ Step9 将前序结构产物转成可重复使用的表达语法，默认产出�
 ## Stage 10 中间产出：《场景写作骨架包》
 Step10 将 Step1-Step9 的结构输入压成“逐场骨架卡”，默认产出以下文件（`scripts/run_step10.py`）：
 执行策略：统一逐场生成骨架卡并补齐缺失场景，再汇总生成全片串联校验与结构压力测试。
+重跑策略：默认任一自检未通过时，按建议自动修订并重跑（可通过 `--disable-auto-revise` 关闭）。
 
 - `01_scene_skeleton_cards.md`：逐场骨架卡（固定输入头 + 12步骨架 + 结果链 + 留白标注）
 - `02_chain_check_report.md`：全片串联校验（因果钩子/强度退路/信息负载/情绪节奏）
@@ -181,3 +182,16 @@ Step10 将 Step1-Step9 的结构输入压成“逐场骨架卡”，默认产出
 - `05_retry_report.json`：重试记录（建议 + 每轮结果）
 - `06_pressure_test_report.md`：结构压力测试报告（重跑强度/情绪/信息/主题四条曲线）
 - `07_pressure_self_check.json`：压力测试模型自检结果
+
+## 产物归档中间件（数据库 + RAG）
+
+为便于后期生产接入，新增“数据库驱动”的产物归档与检索中间件：
+
+- `data/artifacts/artifacts.db`：产物数据库（SQLite）
+- `src/storage/artifact_repository.py`：仓储接口（runs/artifacts/middleware_events）
+- `scripts/build_artifact_rag.py`：扫描文件产物并入库，再从 DB 构建 `pipeline_artifacts` 向量库
+- `scripts/query_artifact_rag.py`：查询产物向量库
+
+说明：
+- 文件仍是当前流水线的落盘输出；数据库层作为统一检索与控制入口。
+- 后续可基于同一仓储接口替换为 PostgreSQL/MySQL 等生产数据库。

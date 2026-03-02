@@ -370,5 +370,23 @@ python scripts/run_step10.py --step9-trace tmp/step9/<timestamp>/06_trace.json
 
 说明：`run_step10.py` 默认优先使用 `step9-trace`；若仅有 `step8-trace` 或 `user_input`，会先补跑 Step9 再进入 Step10。
 重试判定：骨架自检与压力测试自检均通过才结束本轮。
+默认会在任一自检未通过时，按建议自动修订并重跑；可用 `--disable-auto-revise` 关闭自动修订，仅执行一轮。
 
 对应说明：`docs/step10_scene_writing.md`
+
+## 产物归档与检索（Artifact RAG，数据库驱动）
+
+目标：
+- 把 Step1-Step10 的中间产物从“纯文件检索”升级为“数据库归档 + 向量检索”。
+- 支持后续生产环境下的中间件控制、可追踪事件和快速检索。
+
+实现：
+- `src/storage/artifact_repository.py`：SQLite 产物仓储（runs/artifacts/middleware_events）
+- `scripts/build_artifact_rag.py`：扫描产物并入库，再从数据库构建向量索引
+- `scripts/query_artifact_rag.py`：按 query 检索产物向量库
+
+用法：
+```bash
+python scripts/build_artifact_rag.py --db-path data/artifacts/artifacts.db --kb-name pipeline_artifacts
+python scripts/query_artifact_rag.py "step10 压力测试 中段塌陷" --kb-name pipeline_artifacts --top-k 5
+```

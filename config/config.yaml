@@ -247,6 +247,8 @@ modules:
 # ===========================================
 paths:
   output_dir: "outputs"
+  artifact_db_path: "data/artifacts/artifacts.db"
+  artifact_kb_name: "pipeline_artifacts"
 
 # ===========================================
 # 审核配置

@@ -514,6 +514,7 @@ def main() -> None:
     parser.add_argument("--out-root", type=str, default="tmp/step10")
     parser.add_argument("--max-retries", type=int, default=2)
     parser.add_argument("--step9-max-retries", type=int, default=1)
+    parser.add_argument("--disable-auto-revise", action="store_true", help="Disable automatic revision-and-rerun when self-check fails.")
 
     parser.add_argument("--slot-min", type=int, default=6)
     parser.add_argument("--slot-max", type=int, default=10)
@@ -627,11 +628,14 @@ def main() -> None:
                 "passed": combined_passed,
                 "skeleton_passed": skeleton_check.passed,
                 "pressure_passed": pressure_check.passed,
+                "auto_revise_enabled": not args.disable_auto_revise,
                 "notes": combined_notes,
                 "retry_suggestions": combined_retry_suggestions,
             }
         )
         if combined_passed:
+            break
+        if args.disable_auto_revise:
             break
         revision_notes = combined_retry_suggestions
 

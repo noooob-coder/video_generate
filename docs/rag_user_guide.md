@@ -60,3 +60,22 @@ retriever = ConceptualRetriever(kb_name="conceptual_design", use_crag=True)
 context, docs = retriever.retrieve("用虚无主义表达“无意义感”有哪些可视化策略？", top_k=5)
 print(context)
 ```
+
+## 构建“产物知识库”（Artifact RAG，数据库驱动）
+
+当你需要检索 Step1-Step10 的中间产物与中间件事件时，使用数据库驱动的产物 RAG：
+
+```bash
+python scripts/build_artifact_rag.py --db-path data/artifacts/artifacts.db --kb-name pipeline_artifacts
+```
+
+该命令会：
+- 扫描 `tmp/`、`docs/`、`config/`、`README.md`
+- 写入 `data/artifacts/artifacts.db`
+- 从数据库读取并构建向量索引 `data/vectorstore/pipeline_artifacts/`
+
+快速查询：
+
+```bash
+python scripts/query_artifact_rag.py "step10 压力测试 中段塌陷" --kb-name pipeline_artifacts --top-k 5
+```
