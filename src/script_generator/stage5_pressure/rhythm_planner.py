@@ -141,25 +141,11 @@ class PressureRhythmPlanner:
                     reason=clean_text(str(item.get("reason", ""))) or "模型未提供原因，使用默认说明。",
                 )
 
-        amplifier_log: List[AmplifierUsageEntry] = []
-        emotion_map: List[EmotionTemperatureEntry] = []
-        for sid in scene_ids:
-            amp = amp_map.get(sid)
-            if not amp:
-                amp = AmplifierUsageEntry(scene_id=sid, amplifiers=["无显式放大器"], evidence="模型未返回该场，使用默认。")
-            if not amp.amplifiers:
-                amp.amplifiers = ["无显式放大器"]
-            amplifier_log.append(amp)
+        if any(sid not in amp_map for sid in scene_ids):
+            return None, [], []
+        if any(sid not in emo_map for sid in scene_ids):
+            return None, [], []
 
-            emo = emo_map.get(sid)
-            if not emo:
-                emo = EmotionTemperatureEntry(
-                    scene_id=sid,
-                    temperature=3,
-                    state="紧绷",
-                    function="压力整理",
-                    reason="模型未返回该场，使用默认。",
-                )
-            emotion_map.append(emo)
-
+        amplifier_log: List[AmplifierUsageEntry] = [amp_map[sid] for sid in scene_ids]
+        emotion_map: List[EmotionTemperatureEntry] = [emo_map[sid] for sid in scene_ids]
         return plan, amplifier_log, emotion_map

@@ -146,6 +146,7 @@ python scripts/run_step4.py --max-retries 2
 - 对主因果链逐场做强度分解（风险/不可逆/时压/波及）
 - 产出可量化强度曲线、退路收缩图、不可逆节点说明
 - 完成假高潮/真高潮/缓冲场景设计，并输出进阶图谱（放大器、情绪温度）
+- 判定策略为模型直判（不使用规则兜底）
 
 实现：
 - `src/script_generator/stage5_pressure/intensity_builder.py`（强度评分与曲线基础）

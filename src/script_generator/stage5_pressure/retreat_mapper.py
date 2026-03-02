@@ -8,7 +8,7 @@ from typing import Dict, List, Optional, Sequence
 
 from ...models import RetreatContractionEntry, SceneConsequenceHook, SceneIntensityScore, SceneMatrixRow
 from .retreat_judge import SceneRetreatJudge
-from .utils import clean_text, contains_any, unique_keep_order
+from .utils import clean_text, unique_keep_order
 
 
 class RetreatContractionMapper:
@@ -20,19 +20,6 @@ class RetreatContractionMapper:
         "资金补救",
         "组织内协调",
         "低成本止损",
-    ]
-    _BLOB_ROUTE_RULES = [
-        ("信息封锁", ["曝光", "公开", "媒体", "舆论", "全网"]),
-        ("关系修复", ["背叛", "决裂", "离婚", "翻脸", "断绝"]),
-        ("资金补救", ["冻结", "断供", "资金", "资产", "账户", "合同作废"]),
-        ("组织内协调", ["立案", "开庭", "警方", "纪委", "董事会", "审查"]),
-        ("低成本止损", ["死亡", "重伤", "住院", "崩溃"]),
-    ]
-    _LOSS_RULES = [
-        ("资金与资源机动性", ["资金", "资产", "账户", "合同", "冻结"]),
-        ("信息优势", ["证据", "秘密", "录音", "聊天记录", "黑料"]),
-        ("同盟稳定性", ["同盟", "支持", "人脉", "组织", "靠山"]),
-        ("身份安全边界", ["名誉", "身份", "曝光", "污点"]),
     ]
 
     def __init__(self, judge: Optional[SceneRetreatJudge] = None):
@@ -59,20 +46,6 @@ class RetreatContractionMapper:
         rows: List[RetreatContractionEntry] = []
 
         for row in intensity_rows:
-            scene = scene_map.get(clean_text(row.scene_id))
-            hook = hook_map.get(clean_text(row.scene_id))
-
-            blob = " ".join(
-                [
-                    clean_text(scene.scene_goal if scene else ""),
-                    clean_text(scene.power_shift if scene else ""),
-                    clean_text(scene.info_rearrangement if scene else ""),
-                    clean_text(scene.time_pressure if scene else ""),
-                    clean_text(hook.world_state_hook if hook else ""),
-                    clean_text(hook.trigger_hook if hook else ""),
-                ]
-            )
-
             closed: List[str] = []
             lost: List[str] = []
             constraints: List[str] = []
@@ -88,32 +61,6 @@ class RetreatContractionMapper:
                 close_route(route)
             lost.extend(list(judge_row.get("lost_resources", [])))
             constraints.extend(list(judge_row.get("new_constraints", [])))
-
-            # Fallback rules: applied only when model misses a field.
-            if not closed:
-                if row.time_pressure >= 4:
-                    close_route("拖延观察")
-                if row.irreversibility >= 4:
-                    close_route("庭外解决")
-                for route, keywords in self._BLOB_ROUTE_RULES:
-                    if contains_any(blob, keywords):
-                        close_route(route)
-                if row.delta_from_previous > 1 and not closed:
-                    close_route("拖延观察")
-
-            if not lost:
-                for loss_item, keywords in self._LOSS_RULES:
-                    if contains_any(blob, keywords):
-                        lost.append(loss_item)
-
-            if row.time_pressure >= 3:
-                constraints.append("明确期限压近")
-            if row.irreversibility >= 4:
-                constraints.append("不可逆机制启动")
-            if row.impact_scope >= 4:
-                constraints.append("波及范围扩大到组织层")
-            if not constraints:
-                constraints.append("局部压力维持")
 
             rows.append(
                 RetreatContractionEntry(

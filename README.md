@@ -131,6 +131,7 @@ python scripts/run_step4.py --max-retries 2
 Step 5 在因果链基础上构建“压力结构蓝图”，包含：
 - 核心产物：强度评分表、强度曲线、退路收缩清单、不可逆节点说明、压力节奏说明
 - 进阶产物：强度放大器使用记录、情绪温度图
+- 判定方式：强度/退路/节奏均由模型直接判断，不使用规则兜底
 
 Step 5 输入应包含前序步骤产物（Step1~Step4）：
 - 可显式传入：`--step1-trace --step2-trace --step3-trace --step4-trace`

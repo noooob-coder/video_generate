@@ -33,9 +33,7 @@ Step5 的目标：在“因果必然”基础上建立“压力递增”，让�
   - 不可逆程度（Irreversibility）
   - 时间压力（Time Pressure）
   - 波及范围（Impact Scope）
-- 默认“模型优先”：
-  - `SceneIntensityScorer` 先给四维评分与理由
-  - 模型不可用时回退规则评分
+- `SceneIntensityScorer` 负责四维评分与理由（模型判定）
 - 生成综合强度与相邻差值（曲线基础）
 
 2. `RetreatContractionMapper`
@@ -44,14 +42,10 @@ Step5 的目标：在“因果必然”基础上建立“压力递增”，让�
   - 损失资源
   - 新增约束
   - 剩余退路
-- 默认“模型优先”：
-  - `SceneRetreatJudge` 先给 closed_routes/lost_resources/new_constraints
-  - 缺失字段时按规则兜底
+- `SceneRetreatJudge` 负责 closed_routes/lost_resources/new_constraints（模型判定）
 
 3. `PressureRhythmDesigner`
-- 默认“模型优先”：
-  - `PressureRhythmPlanner` 先给三段结构、假高潮/真高潮、缓冲、放大器日志、情绪温度图
-  - 模型不可用时回退规则节奏器
+- `PressureRhythmPlanner` 负责三段结构、假高潮/真高潮、缓冲、放大器日志、情绪温度图（模型判定）
 - 可选补充：`SceneLossAugmenter` 可用于补强损失/约束识别
 
 4. `IrreversibleNodeDesigner`
@@ -70,6 +64,10 @@ Step5 的目标：在“因果必然”基础上建立“压力递增”，让�
   - 不可逆节点齐备
   - 高潮设计成立
   - 进阶产物齐备
+
+说明：
+- Step5 不再提供规则兜底逻辑。
+- 当模型输出缺失或无效时，本轮自检会失败，并通过重试机制按建议再次生成。
 
 ## 运行方式
 
