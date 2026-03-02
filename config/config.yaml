@@ -141,6 +141,24 @@ modules:
     temperature: 0.2
     max_tokens: 1800
 
+  pressure_intensity_scorer:
+    source: "openai"
+    model: "gpt-5.2"
+    temperature: 0.2
+    max_tokens: 2200
+
+  pressure_retreat_judge:
+    source: "openai"
+    model: "gpt-5.2"
+    temperature: 0.2
+    max_tokens: 2400
+
+  pressure_rhythm_planner:
+    source: "openai"
+    model: "gpt-5.2"
+    temperature: 0.3
+    max_tokens: 2600
+
 # ===========================================
 # 路径配置
 # ===========================================

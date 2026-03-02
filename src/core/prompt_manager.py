@@ -160,6 +160,38 @@ class PromptManager:
             "{ \"scene_augments\": [{\"scene_id\":\"S1\",\"closed_routes\":[\"...\"],"
             "\"lost_resources\":[\"...\"],\"new_constraints\":[\"...\"]}] }\n"
         ),
+        "pressure_intensity_scorer": (
+            "你是强度评分器。\n"
+            "请对每场输出 risk_level/irreversibility/time_pressure/impact_scope（1-5），"
+            "可附 combined_score、amplifiers_applied、rationale。\n"
+            "必须覆盖所有输入场景。\n\n"
+            "输出 JSON：\n"
+            "{ \"scores\": [{\"scene_id\":\"S1\",\"risk_level\":3,\"irreversibility\":2,"
+            "\"time_pressure\":4,\"impact_scope\":3,\"combined_score\":12,"
+            "\"amplifiers_applied\":[\"时间压缩\"],\"rationale\":\"...\"}] }\n"
+        ),
+        "pressure_retreat_judge": (
+            "你是退路收缩判定器。\n"
+            "请逐场输出 closed_routes/lost_resources/new_constraints/reason。\n"
+            "closed_routes 只能从提供的允许列表中选；必须覆盖所有输入场景。\n\n"
+            "输出 JSON：\n"
+            "{ \"retreat_map\": [{\"scene_id\":\"S1\",\"closed_routes\":[\"拖延观察\"],"
+            "\"lost_resources\":[\"公众信任\"],\"new_constraints\":[\"24小时内必须回应\"],"
+            "\"reason\":\"...\"}] }\n"
+        ),
+        "pressure_rhythm_planner": (
+            "你是压力节奏规划师。\n"
+            "请输出 rhythm_plan + amplifier_log + emotion_map。\n"
+            "要求：假高潮与真高潮不同，真高潮位于后段；"
+            "amplifier_log 与 emotion_map 必须逐场覆盖。\n\n"
+            "输出 JSON：\n"
+            "{ \"rhythm_plan\": {\"phase_one_scenes\":[\"S1\"],\"phase_two_scenes\":[\"S2\"],"
+            "\"phase_three_scenes\":[\"S3\"],\"fake_climax_scene\":\"S2\","
+            "\"true_climax_scene\":\"S3\",\"buffer_scenes\":[\"S1\"],\"explanation\":\"...\"},"
+            "\"amplifier_log\":[{\"scene_id\":\"S1\",\"amplifiers\":[\"时间压缩\"],\"evidence\":\"...\"}],"
+            "\"emotion_map\":[{\"scene_id\":\"S1\",\"temperature\":3,\"state\":\"紧绷\","
+            "\"function\":\"升压推进\",\"reason\":\"...\"}] }\n"
+        ),
     }
 
     def __new__(cls) -> "PromptManager":

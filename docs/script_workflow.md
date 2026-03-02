@@ -149,9 +149,12 @@ python scripts/run_step4.py --max-retries 2
 
 实现：
 - `src/script_generator/stage5_pressure/intensity_builder.py`（强度评分与曲线基础）
+- `src/script_generator/stage5_pressure/intensity_scorer.py`（模型强度评分）
 - `src/script_generator/stage5_pressure/retreat_mapper.py`（退路收缩图）
-- `src/script_generator/stage5_pressure/loss_augmenter.py`（模型补充层：损失/约束补充）
+- `src/script_generator/stage5_pressure/retreat_judge.py`（模型退路/损失判定）
+- `src/script_generator/stage5_pressure/loss_augmenter.py`（可选模型补充层）
 - `src/script_generator/stage5_pressure/node_designer.py`（不可逆节点说明）
+- `src/script_generator/stage5_pressure/rhythm_planner.py`（模型节奏规划）
 - `src/script_generator/stage5_pressure/rhythm_designer.py`（高潮与缓冲节奏 + 进阶图谱）
 - `src/script_generator/stage5_pressure/self_checker.py`（自检与重试建议）
 - `src/script_generator/stage5_pressure/step5_pipeline.py`（整合管线）

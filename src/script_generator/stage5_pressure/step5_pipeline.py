@@ -120,6 +120,7 @@ class Stage5PressurePipeline:
         rhythm_plan, amplifier_log, emotion_map = self._rhythm_designer.build(
             intensity_rows=intensity_rows,
             scenes=scenes,
+            revision_notes=revision_notes,
         )
         self_check = self._self_checker.evaluate(
             intensity_rows=intensity_rows,

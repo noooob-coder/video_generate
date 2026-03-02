@@ -7,7 +7,7 @@ from __future__ import annotations
 from typing import Dict, List, Optional, Sequence
 
 from ...models import RetreatContractionEntry, SceneConsequenceHook, SceneIntensityScore, SceneMatrixRow
-from .loss_augmenter import SceneLossAugmenter
+from .retreat_judge import SceneRetreatJudge
 from .utils import clean_text, contains_any, unique_keep_order
 
 
@@ -35,8 +35,8 @@ class RetreatContractionMapper:
         ("身份安全边界", ["名誉", "身份", "曝光", "污点"]),
     ]
 
-    def __init__(self, augmenter: Optional[SceneLossAugmenter] = None):
-        self._augmenter = augmenter or SceneLossAugmenter()
+    def __init__(self, judge: Optional[SceneRetreatJudge] = None):
+        self._judge = judge or SceneRetreatJudge()
 
     def build(
         self,
@@ -49,7 +49,7 @@ class RetreatContractionMapper:
         scene_map: Dict[str, SceneMatrixRow] = {clean_text(s.scene_id): s for s in scenes if clean_text(s.scene_id)}
         hook_map: Dict[str, SceneConsequenceHook] = {clean_text(h.scene_id): h for h in hooks if clean_text(h.scene_id)}
         payloads = self._build_model_payloads(intensity_rows=intensity_rows, scenes=scene_map, hooks=hook_map)
-        model_augments = self._augmenter.augment(
+        model_judgments = self._judge.judge(
             payloads,
             allowed_routes=self._INITIAL_ROUTES,
             revision_notes=revision_notes,
@@ -82,26 +82,29 @@ class RetreatContractionMapper:
                     remaining_routes.remove(route)
                     closed.append(route)
 
-            if row.time_pressure >= 4:
-                close_route("拖延观察")
-            if row.irreversibility >= 4:
-                close_route("庭外解决")
-            for route, keywords in self._BLOB_ROUTE_RULES:
-                if contains_any(blob, keywords):
-                    close_route(route)
-
-            if row.delta_from_previous > 1 and not closed:
-                close_route("拖延观察")
-
-            for loss_item, keywords in self._LOSS_RULES:
-                if contains_any(blob, keywords):
-                    lost.append(loss_item)
-
-            aug = model_augments.get(clean_text(row.scene_id), {})
-            for route in aug.get("closed_routes", []):
+            scene_id = clean_text(row.scene_id)
+            judge_row = model_judgments.get(scene_id, {})
+            for route in judge_row.get("closed_routes", []):
                 close_route(route)
-            lost.extend(list(aug.get("lost_resources", [])))
-            constraints.extend(list(aug.get("new_constraints", [])))
+            lost.extend(list(judge_row.get("lost_resources", [])))
+            constraints.extend(list(judge_row.get("new_constraints", [])))
+
+            # Fallback rules: applied only when model misses a field.
+            if not closed:
+                if row.time_pressure >= 4:
+                    close_route("拖延观察")
+                if row.irreversibility >= 4:
+                    close_route("庭外解决")
+                for route, keywords in self._BLOB_ROUTE_RULES:
+                    if contains_any(blob, keywords):
+                        close_route(route)
+                if row.delta_from_previous > 1 and not closed:
+                    close_route("拖延观察")
+
+            if not lost:
+                for loss_item, keywords in self._LOSS_RULES:
+                    if contains_any(blob, keywords):
+                        lost.append(loss_item)
 
             if row.time_pressure >= 3:
                 constraints.append("明确期限压近")

@@ -33,6 +33,9 @@ Step5 的目标：在“因果必然”基础上建立“压力递增”，让�
   - 不可逆程度（Irreversibility）
   - 时间压力（Time Pressure）
   - 波及范围（Impact Scope）
+- 默认“模型优先”：
+  - `SceneIntensityScorer` 先给四维评分与理由
+  - 模型不可用时回退规则评分
 - 生成综合强度与相邻差值（曲线基础）
 
 2. `RetreatContractionMapper`
@@ -41,10 +44,15 @@ Step5 的目标：在“因果必然”基础上建立“压力递增”，让�
   - 损失资源
   - 新增约束
   - 剩余退路
+- 默认“模型优先”：
+  - `SceneRetreatJudge` 先给 closed_routes/lost_resources/new_constraints
+  - 缺失字段时按规则兜底
 
-3. `SceneLossAugmenter`（模型补充层）
-- 在规则层基础上，补充未命中的损失/约束判断
-- 失败自动回退规则层，不阻塞主流程
+3. `PressureRhythmDesigner`
+- 默认“模型优先”：
+  - `PressureRhythmPlanner` 先给三段结构、假高潮/真高潮、缓冲、放大器日志、情绪温度图
+  - 模型不可用时回退规则节奏器
+- 可选补充：`SceneLossAugmenter` 可用于补强损失/约束识别
 
 4. `IrreversibleNodeDesigner`
 - 产出五类关键节点：
@@ -54,15 +62,7 @@ Step5 的目标：在“因果必然”基础上建立“压力递增”，让�
   - 崩塌点
   - 终局选择点
 
-5. `PressureRhythmDesigner`
-- 生成三段式压力结构
-- 自动标记假高潮/真高潮
-- 输出缓冲场景与节奏说明
-- 产出进阶图谱：
-  - 放大器使用记录
-  - 情绪温度图
-
-6. `PressureBlueprintSelfChecker`
+5. `PressureBlueprintSelfChecker`
 - 自检维度：
   - 强度表完整
   - 曲线递进成立

@@ -173,7 +173,10 @@ python scripts/run_step5.py --max-retries 2
 - `scene_matrix_builder`：Step3 场景矩阵构建（压力/选择/代价/逆转/信息/权力变化/升级等级）
 - `causal_hook_generator`：Step4 后果钩子与需求池生成
 - `causal_edge_builder`：Step4 候选因果边构建与三重所以
-- `pressure_loss_inferencer`：Step5 模型补充层（补充未命中的损失/约束判断）
+- `pressure_intensity_scorer`：Step5 强度四维评分（模型优先）
+- `pressure_retreat_judge`：Step5 退路收缩/损失判定（模型优先）
+- `pressure_rhythm_planner`：Step5 节奏规划（假高潮/真高潮/缓冲 + 进阶图谱）
+- `pressure_loss_inferencer`：Step5 可选补充层（补充未命中的损失/约束）
 - `conceptual_designer` / `conceptual_reviewer`
 - `script_generator` / `script_reviewer`
 

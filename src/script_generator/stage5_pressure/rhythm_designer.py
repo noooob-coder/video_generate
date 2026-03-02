@@ -4,7 +4,7 @@ Step 5 (5-7): design pressure rhythm, climax, amplifier log and emotion map.
 
 from __future__ import annotations
 
-from typing import Dict, List, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 from ...models import (
     AmplifierUsageEntry,
@@ -13,15 +13,20 @@ from ...models import (
     SceneIntensityScore,
     SceneMatrixRow,
 )
+from .rhythm_planner import PressureRhythmPlanner
 from .utils import clean_text, contains_any, unique_keep_order
 
 
 class PressureRhythmDesigner:
+    def __init__(self, planner: Optional[PressureRhythmPlanner] = None):
+        self._planner = planner or PressureRhythmPlanner()
+
     def build(
         self,
         *,
         intensity_rows: Sequence[SceneIntensityScore],
         scenes: Sequence[SceneMatrixRow],
+        revision_notes: Optional[Sequence[str]] = None,
     ) -> Tuple[PressureRhythmPlan, List[AmplifierUsageEntry], List[EmotionTemperatureEntry]]:
         if not intensity_rows:
             empty = PressureRhythmPlan(
@@ -36,6 +41,62 @@ class PressureRhythmDesigner:
             return empty, [], []
 
         scene_map: Dict[str, SceneMatrixRow] = {clean_text(s.scene_id): s for s in scenes if clean_text(s.scene_id)}
+        model_plan, model_amp, model_emo = self._build_with_model(
+            intensity_rows=intensity_rows,
+            scene_map=scene_map,
+            revision_notes=revision_notes,
+        )
+        if model_plan and model_amp and model_emo:
+            return model_plan, model_amp, model_emo
+
+        return self._build_with_rules(intensity_rows=intensity_rows, scene_map=scene_map)
+
+    def _build_with_model(
+        self,
+        *,
+        intensity_rows: Sequence[SceneIntensityScore],
+        scene_map: Dict[str, SceneMatrixRow],
+        revision_notes: Optional[Sequence[str]] = None,
+    ) -> Tuple[Optional[PressureRhythmPlan], List[AmplifierUsageEntry], List[EmotionTemperatureEntry]]:
+        scene_payloads = []
+        intensity_payloads = []
+        for row in intensity_rows:
+            sid = clean_text(row.scene_id)
+            scene = scene_map.get(sid)
+            scene_payloads.append(
+                {
+                    "scene_id": sid,
+                    "conflict_axis": clean_text(scene.conflict_axis if scene else ""),
+                    "scene_goal": clean_text(scene.scene_goal if scene else ""),
+                    "time_pressure": clean_text(scene.time_pressure if scene else ""),
+                    "power_shift": clean_text(scene.power_shift if scene else ""),
+                    "info_rearrangement": clean_text(scene.info_rearrangement if scene else ""),
+                }
+            )
+            intensity_payloads.append(
+                {
+                    "scene_id": sid,
+                    "risk_level": row.risk_level,
+                    "irreversibility": row.irreversibility,
+                    "time_pressure": row.time_pressure,
+                    "impact_scope": row.impact_scope,
+                    "combined_score": row.combined_score,
+                    "delta_from_previous": row.delta_from_previous,
+                }
+            )
+
+        return self._planner.plan(
+            scene_payloads=scene_payloads,
+            intensity_payloads=intensity_payloads,
+            revision_notes=revision_notes,
+        )
+
+    def _build_with_rules(
+        self,
+        *,
+        intensity_rows: Sequence[SceneIntensityScore],
+        scene_map: Dict[str, SceneMatrixRow],
+    ) -> Tuple[PressureRhythmPlan, List[AmplifierUsageEntry], List[EmotionTemperatureEntry]]:
         chain = [clean_text(r.scene_id) for r in intensity_rows]
         n = len(chain)
 

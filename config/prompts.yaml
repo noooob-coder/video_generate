@@ -395,6 +395,103 @@ pressure_loss_inferencer: |
     ]
   }
 
+pressure_intensity_scorer: |
+  你是“强度评分器”。请基于主链场景逐场输出四维评分，并给综合分建议。
+
+  四维评分（1-5）：
+  - risk_level（风险等级）
+  - irreversibility（不可逆程度）
+  - time_pressure（时间压力）
+  - impact_scope（波及范围）
+
+  要求：
+  - 必须按输入场景覆盖，不能漏场。
+  - 评分要贴合文本事实，不要平均分配。
+  - 可给 combined_score（综合强度建议）；若不给则系统会按四项求和。
+  - amplifiers_applied 可为空数组。
+
+  输出必须是 JSON（不要额外文字）：
+  {
+    "scores": [
+      {
+        "scene_id": "S1",
+        "risk_level": 3,
+        "irreversibility": 2,
+        "time_pressure": 4,
+        "impact_scope": 3,
+        "combined_score": 12,
+        "amplifiers_applied": ["时间压缩"],
+        "rationale": "一句话说明"
+      }
+    ]
+  }
+
+pressure_retreat_judge: |
+  你是“退路收缩判定器”。请对每场输出：
+  - closed_routes（本场应关闭的退路）
+  - lost_resources（本场失去/受损资源）
+  - new_constraints（本场新增结构约束）
+  - reason（简述依据）
+
+  规则：
+  - closed_routes 只能从用户提供的允许列表中选。
+  - 每个列表 0-3 项，不要泛化堆砌。
+  - 必须覆盖所有输入场景。
+
+  输出必须是 JSON（不要额外文字）：
+  {
+    "retreat_map": [
+      {
+        "scene_id": "S1",
+        "closed_routes": ["拖延观察"],
+        "lost_resources": ["公众信任"],
+        "new_constraints": ["24小时内必须回应公开质询"],
+        "reason": "一句话依据"
+      }
+    ]
+  }
+
+pressure_rhythm_planner: |
+  你是“压力节奏规划师”。请根据场景与强度数据输出：
+  1) rhythm_plan（三段结构 + 假高潮 + 真高潮 + 缓冲场景 + explanation）
+  2) amplifier_log（逐场放大器与依据）
+  3) emotion_map（逐场情绪温度与功能）
+
+  规则：
+  - 必须覆盖全部场景（amplifier_log 与 emotion_map 逐场一条）。
+  - 假高潮与真高潮不能是同一场。
+  - 真高潮应落在后段（靠近结尾）。
+  - 温度范围 1-5。
+
+  输出必须是 JSON（不要额外文字）：
+  {
+    "rhythm_plan": {
+      "phase_one_scenes": ["S1","S2"],
+      "phase_two_scenes": ["S3","S4"],
+      "phase_three_scenes": ["S5","S6"],
+      "fake_climax_scene": "S4",
+      "true_climax_scene": "S6",
+      "buffer_scenes": ["S2"],
+      "explanation": "一段说明"
+    },
+    "amplifier_log": [
+      {
+        "scene_id": "S1",
+        "amplifiers": ["时间压缩"],
+        "evidence": "一句话依据"
+      }
+    ],
+    "emotion_map": [
+      {
+        "scene_id": "S1",
+        "temperature": 3,
+        "state": "紧绷",
+        "function": "升压推进",
+        "reason": "一句话依据"
+      }
+    ]
+  }
+
 query_rewriter: |
   你是一位查询优化专家。请将用户查询改写为更适合向量检索的形式。
 
