@@ -360,3 +360,43 @@ Step7 细化说明见：`docs/step7_emotion_temperature.md`。
 Step8 细化说明见：`docs/step8_coupling_calibration.md`。
 Step9 细化说明见：`docs/step9_expression_system.md`。
 现实容器列数默认 7，可在 `config/config.yaml` 的 `stage1.step1.reality_containers.n` 调整。
+
+## 运行 Step 10（场景写作骨架）
+
+Step 10 将 Step1~Step9 的结构输入压成“逐场骨架卡”，并生成全片串联校验。
+当场景数较多时，Step10 默认按单场生成骨架并自动补齐缺失场景，再汇总生成串联校验，降低大上下文请求失败风险。
+
+直接使用最新 Step9 结果：
+```bash
+python scripts/run_step10.py
+```
+
+显式指定 Step9 trace：
+```bash
+python scripts/run_step10.py --step9-trace tmp/step9/<timestamp>/06_trace.json
+```
+
+从用户输入直跑（自动补齐前序步骤到 Step9）：
+```bash
+python scripts/run_step10.py "你的灵感输入"
+```
+
+可选重试：
+```bash
+python scripts/run_step10.py --max-retries 2
+```
+
+输出目录示例：`tmp/step10/20260303_120000/`
+
+主要产物：
+- `01_scene_skeleton_cards.md`
+- `02_chain_check_report.md`
+- `03_self_check.json`
+- `04_trace.json`
+- `05_retry_report.json`
+
+Step10 细化说明见：`docs/step10_scene_writing.md`
+
+> 阶段顺位补充：
+> - Stage 10：场景写作骨架
+> - Stage 11：剧本生成与审核

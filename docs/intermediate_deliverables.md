@@ -169,3 +169,13 @@ Step9 将前序结构产物转成可重复使用的表达语法，默认产出�
 - `05_self_check.json`：Step9 四项质量检测结果
 - `06_trace.json`：完整结构化追踪数据
 - `07_retry_report.json`：重试记录（建议 + 每轮结果）
+
+## Stage 10 中间产出：《场景写作骨架包》
+Step10 将 Step1-Step9 的结构输入压成“逐场骨架卡”，默认产出以下文件（`scripts/run_step10.py`）：
+执行策略：常规规模默认逐场生成骨架卡并补齐缺失场景，再汇总生成全片串联校验。
+
+- `01_scene_skeleton_cards.md`：逐场骨架卡（固定输入头 + 12步骨架 + 结果链 + 留白标注）
+- `02_chain_check_report.md`：全片串联校验（因果钩子/强度退路/信息负载/情绪节奏）
+- `03_self_check.json`：Step10 五项模型自检结果
+- `04_trace.json`：完整结构化追踪数据
+- `05_retry_report.json`：重试记录（建议 + 每轮结果）

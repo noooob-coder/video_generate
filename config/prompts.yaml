@@ -892,3 +892,109 @@ query_rewriter: |
   要求：
   - 输出 2 条改写查询，每行 1 条（不要编号）
   - 保留核心概念与关键词，去掉冗长叙述
+
+scene_skeleton_builder: |
+  你是影视剧本的场景骨架工程师。请基于 Step1-Step9 的输入，输出 Step10《场景写作骨架》。
+  目标：每场产出一张“骨架卡”，只写结构与可拍动作，不写文艺描述与心理独白。
+
+  你必须输出两个部分：
+  1) scene_skeleton_cards（逐场骨架卡）
+  2) chain_check_report（全片串联校验）
+
+  硬约束：
+  - scene_skeleton_cards 必须覆盖全部输入 scene_id（每场一条）。
+  - 每场必须包含固定输入头：
+    chain_position / previous_consequence / required_need / intensity_level / emotion_temperature / emotion_direction / emotion_target / kip_reference / information_carrier / theme_function / expression_priority
+  - 每场必须包含 12 步核心字段：
+    audience_task / structure_task / entry_state / space_power / a_goal_irreplaceability / b_goal / trigger / action_probe / action_escalation / action_no_return_or_retreat / key_choice / information_presentation
+  - 每场必须包含二选一与代价：option_a / option_b / cost_a / cost_b，且代价不可相同。
+  - 每场必须包含结果链：result / cost / ending_hook / next_scene_mandatory_need。
+  - 每场必须包含留白：blank_point / blank_function（仅可为：增压/增疑/增痛/增荒诞）。
+  - action_probe/action_escalation/action_no_return_or_retreat 必须是可拍动作，不可写“解释/回忆/感受”。
+  - chain_check_report 必须包含四项：
+    causal_hook_check / intensity_retreat_check / information_load_check / emotion_rhythm_check
+  - 输出必须是 JSON，不要任何额外说明。
+
+  输出格式（字段必须齐全）：
+  {
+    "scene_skeleton_cards": [
+      {
+        "scene_id": "S1",
+        "scene_title": "动词短语标题",
+        "chain_position": "...",
+        "previous_consequence": "...",
+        "required_need": "...",
+        "intensity_level": 3,
+        "emotion_temperature": 4,
+        "emotion_direction": "恐惧",
+        "emotion_target": "A",
+        "kip_reference": "K3",
+        "information_carrier": "行动证据",
+        "theme_function": "价值冲突点",
+        "expression_priority": "行动优先",
+        "audience_task": "...",
+        "structure_task": "...",
+        "entry_state": "...",
+        "space_power": "...",
+        "a_goal_irreplaceability": "...",
+        "b_goal": "...",
+        "trigger": "...",
+        "action_probe": "...",
+        "action_escalation": "...",
+        "action_no_return_or_retreat": "...",
+        "key_choice": "A必须在X和Y之间二选一",
+        "option_a": "...",
+        "option_b": "...",
+        "cost_a": "...",
+        "cost_b": "...",
+        "information_presentation": "...",
+        "result": "...",
+        "cost": "...",
+        "ending_hook": "...",
+        "next_scene_mandatory_need": "...",
+        "intensity_up": true,
+        "retreat_down": true,
+        "blank_point": "...",
+        "blank_function": "增疑",
+        "marker_info": "K3/规则",
+        "marker_emotion": "4-恐惧->A",
+        "marker_theme": "秩序vs自由"
+      }
+    ],
+    "chain_check_report": {
+      "causal_hook_check": "...",
+      "intensity_retreat_check": "...",
+      "information_load_check": "...",
+      "emotion_rhythm_check": "...",
+      "key_risks": ["..."],
+      "fix_actions": ["..."]
+    }
+  }
+
+scene_skeleton_self_checker: |
+  你是场景骨架质量评审。请仅基于输入的 Step10 数据进行模型判定，不使用额外规则。
+  你要输出五项布尔值：
+  - has_scene_cards
+  - has_input_headers
+  - has_three_step_actions
+  - has_hard_choices
+  - has_chain_report
+
+  并输出：
+  - passed（综合结论）
+  - notes（简短说明）
+  - retry_suggestions（失败时修改建议）
+
+  输出必须是 JSON，不要额外文本：
+  {
+    "self_check": {
+      "has_scene_cards": true,
+      "has_input_headers": true,
+      "has_three_step_actions": true,
+      "has_hard_choices": true,
+      "has_chain_report": true,
+      "passed": true,
+      "notes": ["..."],
+      "retry_suggestions": ["..."]
+    }
+  }

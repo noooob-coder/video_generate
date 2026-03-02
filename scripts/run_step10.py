@@ -1,0 +1,563 @@
+﻿"""
+Run Stage 10 scene-writing skeleton cards and write artifacts to `tmp/`.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+import sys
+from typing import Iterable, List, Optional
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(PROJECT_ROOT))
+
+from src.models import (
+    AmplifierUsageEntry,
+    CausalChainNodeTable,
+    CausalEdge,
+    CharacterMatrixRole,
+    ClimaxStructureConfirmation,
+    CognitiveObjectEntry,
+    ConflictRealitySliceMatrix,
+    DependencyArrow,
+    EmotionTemperatureCurvePlan,
+    EmotionTemperatureEntry,
+    ExpressionConsistencyReport,
+    GlobalExpressionRules,
+    HighPressureLoadFixEntry,
+    InfoMisalignmentDesignEntry,
+    InformationKIP,
+    InformationReleaseRow,
+    InspirationAnalysis,
+    IrreversibleNodeEntry,
+    KIPQuestionMapRow,
+    MisleadOverturnRow,
+    PeakAlignmentReport,
+    PhilosophicalPropositionCard,
+    PressureRhythmPlan,
+    RetreatContractionEntry,
+    RetreatEmotionSyncEntry,
+    SceneCausalCard,
+    SceneConflictAxis,
+    SceneConsequenceHook,
+    SceneEmotionTemperatureRow,
+    SceneExpressionSheetRow,
+    SceneIntensityScore,
+    SceneMatrixRow,
+    SceneOverviewMatrixRow,
+    SceneSkeletonCard,
+    SceneSkeletonChainReport,
+    SegmentExpressionStrategyRow,
+    SublineReflow,
+    ThemeCouplingNote,
+)
+from src.script_generator import Stage10SceneWritingPipeline, Stage9ExpressionSystemPipeline
+
+from run_step9 import (
+    Step8Bundle,
+    _find_latest_trace,
+    _load_step8_trace,
+    _run_until_step8_from_input,
+)
+
+
+@dataclass
+class Step9Bundle:
+    user_input: str
+    analysis: InspirationAnalysis
+    card: PhilosophicalPropositionCard
+    conflict_matrix: ConflictRealitySliceMatrix
+    character_matrix: List[CharacterMatrixRole]
+    dependency_arrows: List[DependencyArrow]
+    axes: List[SceneConflictAxis]
+    scenes: List[SceneMatrixRow]
+    causal_cards: List[SceneCausalCard]
+    hooks: List[SceneConsequenceHook]
+    candidate_edges: List[CausalEdge]
+    weak_edges: List[CausalEdge]
+    main_chain: List[str]
+    subline_reflows: List[SublineReflow]
+    node_table: CausalChainNodeTable
+    intensity_rows: List[SceneIntensityScore]
+    retreat_map: List[RetreatContractionEntry]
+    irreversible_nodes: List[IrreversibleNodeEntry]
+    rhythm_plan: PressureRhythmPlan
+    amplifier_log: List[AmplifierUsageEntry]
+    emotion_map: List[EmotionTemperatureEntry]
+    cognitive_objects: List[CognitiveObjectEntry]
+    kips: List[InformationKIP]
+    kip_question_map: List[KIPQuestionMapRow]
+    information_release_table: List[InformationReleaseRow]
+    mislead_overturn_map: List[MisleadOverturnRow]
+    emotion_rows: List[SceneEmotionTemperatureRow]
+    curve_plan: EmotionTemperatureCurvePlan
+    scene_overview_matrix: List[SceneOverviewMatrixRow]
+    peak_alignment_report: Optional[PeakAlignmentReport]
+    high_pressure_load_fixes: List[HighPressureLoadFixEntry]
+    retreat_emotion_sync_records: List[RetreatEmotionSyncEntry]
+    info_misalignment_design: List[InfoMisalignmentDesignEntry]
+    theme_coupling_notes: List[ThemeCouplingNote]
+    climax_structure_confirmation: Optional[ClimaxStructureConfirmation]
+    global_expression_rules: Optional[GlobalExpressionRules]
+    segment_expression_strategies: List[SegmentExpressionStrategyRow]
+    scene_expression_sheets: List[SceneExpressionSheetRow]
+    consistency_report: Optional[ExpressionConsistencyReport]
+
+
+def _write_text(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+def _md_safe(text: str) -> str:
+    return str(text or "").replace("|", "\\|").replace("\n", " ").strip()
+
+
+def _render_scene_cards_md(rows: List[SceneSkeletonCard]) -> str:
+    lines = ["# Step10《场景骨架卡》", ""]
+    if not rows:
+        return "\n".join(lines + ["- 未生成有效场景骨架卡。", ""])
+
+    for row in rows:
+        lines.extend(
+            [
+                f"## {row.scene_id} {row.scene_title}",
+                "",
+                "### 输入信息",
+                f"- 因果链位置：{row.chain_position}",
+                f"- 上一场后果：{row.previous_consequence}",
+                f"- 本场需求：{row.required_need}",
+                f"- 强度等级：{row.intensity_level}",
+                f"- 情绪温度：{row.emotion_temperature}（{row.emotion_direction.value} -> {row.emotion_target}）",
+                f"- 信息释放：{row.kip_reference} / {row.information_carrier}",
+                f"- 主题功能：{row.theme_function}",
+                f"- 表达优先：{row.expression_priority}",
+                "",
+                "### 骨架步骤",
+                f"- 观众任务：{row.audience_task}",
+                f"- 结构任务：{row.structure_task}",
+                f"- 进场状态：{row.entry_state}",
+                f"- 空间权力：{row.space_power}",
+                f"- A目标/不可替代性：{row.a_goal_irreplaceability}",
+                f"- B目标：{row.b_goal}",
+                f"- 触发器：{row.trigger}",
+                "- 三步行动：",
+                f"  - 试探：{row.action_probe}",
+                f"  - 越界：{row.action_escalation}",
+                f"  - 不可回头/撤退：{row.action_no_return_or_retreat}",
+                f"- 关键选择：{row.key_choice}",
+                f"  - 选项A：{row.option_a}（代价：{row.cost_a}）",
+                f"  - 选项B：{row.option_b}（代价：{row.cost_b}）",
+                f"- 信息呈现：{row.information_presentation}",
+                f"- 结果：{row.result}",
+                f"- 代价：{row.cost}",
+                f"- 结尾钩子：{row.ending_hook}",
+                f"- 下一场必须处理：{row.next_scene_mandatory_need}",
+                f"- 强度上升：{'是' if row.intensity_up else '否'} / 退路减少：{'是' if row.retreat_down else '否'}",
+                f"- 留白点：{row.blank_point}（功能：{row.blank_function.value}）",
+                f"- 标注：信息={row.marker_info} / 情绪={row.marker_emotion} / 主题={row.marker_theme}",
+                "",
+            ]
+        )
+    return "\n".join(lines)
+
+
+def _render_chain_report_md(report: Optional[SceneSkeletonChainReport]) -> str:
+    lines = ["# Step10《全片串联校验》", ""]
+    if report is None:
+        return "\n".join(lines + ["- 未生成有效全片串联校验报告。", ""])
+
+    lines.extend(
+        [
+            "## A. 因果钩子检查",
+            report.causal_hook_check,
+            "",
+            "## B. 强度/退路同步检查",
+            report.intensity_retreat_check,
+            "",
+            "## C. 信息负载检查",
+            report.information_load_check,
+            "",
+            "## D. 情绪节奏检查",
+            report.emotion_rhythm_check,
+            "",
+            "## 关键风险",
+        ]
+    )
+    lines.extend([f"- {x}" for x in report.key_risks] if report.key_risks else ["- 无"])
+    lines.extend(["", "## 修复动作"])
+    lines.extend([f"- {x}" for x in report.fix_actions] if report.fix_actions else ["- 无"])
+    lines.append("")
+    return "\n".join(lines)
+
+
+def _retry_report_payload(attempt_records: List[dict], max_retries: int) -> dict:
+    final = attempt_records[-1] if attempt_records else {}
+    return {
+        "max_retries": max_retries,
+        "attempt_count": len(attempt_records),
+        "final_passed": bool(final.get("passed", False)),
+        "attempts": attempt_records,
+    }
+
+
+def _print_outputs(paths: Iterable[Path]) -> None:
+    print("Wrote outputs:")
+    for p in paths:
+        print(f"- {p}")
+
+
+def _load_step9_trace(path: Path) -> Step9Bundle:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    peak_raw = data.get("peak_alignment_report")
+    climax_raw = data.get("climax_structure_confirmation")
+    global_rules_raw = data.get("global_expression_rules")
+    consistency_raw = data.get("consistency_report")
+    return Step9Bundle(
+        user_input=str(data.get("user_input", "")).strip(),
+        analysis=InspirationAnalysis(**data["analysis"]),
+        card=PhilosophicalPropositionCard(**data["card"]),
+        conflict_matrix=ConflictRealitySliceMatrix(**data.get("conflict_matrix", data.get("matrix", {}))),
+        character_matrix=[CharacterMatrixRole(**x) for x in (data.get("character_matrix") or [])],
+        dependency_arrows=[DependencyArrow(**x) for x in (data.get("dependency_arrows") or [])],
+        axes=[SceneConflictAxis(**x) for x in (data.get("axes") or [])],
+        scenes=[SceneMatrixRow(**x) for x in (data.get("scenes") or [])],
+        causal_cards=[SceneCausalCard(**x) for x in (data.get("causal_cards") or [])],
+        hooks=[SceneConsequenceHook(**x) for x in (data.get("hooks") or [])],
+        candidate_edges=[CausalEdge(**x) for x in (data.get("candidate_edges") or [])],
+        weak_edges=[CausalEdge(**x) for x in (data.get("weak_edges") or [])],
+        main_chain=[str(x) for x in (data.get("main_chain") or []) if str(x).strip()],
+        subline_reflows=[SublineReflow(**x) for x in (data.get("subline_reflows") or [])],
+        node_table=CausalChainNodeTable(**(data.get("node_table") or {})),
+        intensity_rows=[SceneIntensityScore(**x) for x in (data.get("intensity_rows") or [])],
+        retreat_map=[RetreatContractionEntry(**x) for x in (data.get("retreat_map") or [])],
+        irreversible_nodes=[IrreversibleNodeEntry(**x) for x in (data.get("irreversible_nodes") or [])],
+        rhythm_plan=PressureRhythmPlan(**(data.get("rhythm_plan") or {})),
+        amplifier_log=[AmplifierUsageEntry(**x) for x in (data.get("amplifier_log") or [])],
+        emotion_map=[EmotionTemperatureEntry(**x) for x in (data.get("emotion_map") or [])],
+        cognitive_objects=[CognitiveObjectEntry(**x) for x in (data.get("cognitive_objects") or [])],
+        kips=[InformationKIP(**x) for x in (data.get("kips") or [])],
+        kip_question_map=[KIPQuestionMapRow(**x) for x in (data.get("kip_question_map") or [])],
+        information_release_table=[InformationReleaseRow(**x) for x in (data.get("information_release_table") or [])],
+        mislead_overturn_map=[MisleadOverturnRow(**x) for x in (data.get("mislead_overturn_map") or [])],
+        emotion_rows=[SceneEmotionTemperatureRow(**x) for x in (data.get("emotion_rows") or [])],
+        curve_plan=EmotionTemperatureCurvePlan(**(data.get("curve_plan") or {})),
+        scene_overview_matrix=[SceneOverviewMatrixRow(**x) for x in (data.get("scene_overview_matrix") or [])],
+        peak_alignment_report=PeakAlignmentReport(**peak_raw) if isinstance(peak_raw, dict) else None,
+        high_pressure_load_fixes=[HighPressureLoadFixEntry(**x) for x in (data.get("high_pressure_load_fixes") or [])],
+        retreat_emotion_sync_records=[RetreatEmotionSyncEntry(**x) for x in (data.get("retreat_emotion_sync_records") or [])],
+        info_misalignment_design=[InfoMisalignmentDesignEntry(**x) for x in (data.get("info_misalignment_design") or [])],
+        theme_coupling_notes=[ThemeCouplingNote(**x) for x in (data.get("theme_coupling_notes") or [])],
+        climax_structure_confirmation=ClimaxStructureConfirmation(**climax_raw) if isinstance(climax_raw, dict) else None,
+        global_expression_rules=GlobalExpressionRules(**global_rules_raw) if isinstance(global_rules_raw, dict) else None,
+        segment_expression_strategies=[SegmentExpressionStrategyRow(**x) for x in (data.get("segment_expression_strategies") or [])],
+        scene_expression_sheets=[SceneExpressionSheetRow(**x) for x in (data.get("scene_expression_sheets") or [])],
+        consistency_report=ExpressionConsistencyReport(**consistency_raw) if isinstance(consistency_raw, dict) else None,
+    )
+
+
+def _run_step9_from_step8_bundle(bundle: Step8Bundle, *, max_retries: int) -> Step9Bundle:
+    pipeline = Stage9ExpressionSystemPipeline()
+    revision_notes: List[str] = []
+    artifacts = None
+    for _ in range(max(0, int(max_retries)) + 1):
+        artifacts = pipeline.run(
+            bundle.user_input,
+            analysis=bundle.analysis,
+            card=bundle.card,
+            conflict_matrix=bundle.conflict_matrix,
+            character_matrix=bundle.character_matrix,
+            dependency_arrows=bundle.dependency_arrows,
+            axes=bundle.axes,
+            scenes=bundle.scenes,
+            causal_cards=bundle.causal_cards,
+            hooks=bundle.hooks,
+            candidate_edges=bundle.candidate_edges,
+            weak_edges=bundle.weak_edges,
+            main_chain=bundle.main_chain,
+            subline_reflows=bundle.subline_reflows,
+            node_table=bundle.node_table,
+            intensity_rows=bundle.intensity_rows,
+            retreat_map=bundle.retreat_map,
+            irreversible_nodes=bundle.irreversible_nodes,
+            rhythm_plan=bundle.rhythm_plan,
+            amplifier_log=bundle.amplifier_log,
+            emotion_map=bundle.emotion_map,
+            cognitive_objects=bundle.cognitive_objects,
+            kips=bundle.kips,
+            kip_question_map=bundle.kip_question_map,
+            information_release_table=bundle.information_release_table,
+            mislead_overturn_map=bundle.mislead_overturn_map,
+            emotion_rows=bundle.emotion_rows,
+            curve_plan=bundle.curve_plan,
+            scene_overview_matrix=bundle.scene_overview_matrix,
+            peak_alignment_report=bundle.peak_alignment_report,
+            high_pressure_load_fixes=bundle.high_pressure_load_fixes,
+            retreat_emotion_sync_records=bundle.retreat_emotion_sync_records,
+            info_misalignment_design=bundle.info_misalignment_design,
+            theme_coupling_notes=bundle.theme_coupling_notes,
+            climax_structure_confirmation=bundle.climax_structure_confirmation,
+            revision_notes=revision_notes,
+        )
+        if artifacts.self_check.passed:
+            break
+        revision_notes = list(artifacts.self_check.retry_suggestions)
+
+    return Step9Bundle(
+        user_input=artifacts.user_input,
+        analysis=artifacts.analysis,
+        card=artifacts.card,
+        conflict_matrix=artifacts.conflict_matrix,
+        character_matrix=list(artifacts.character_matrix),
+        dependency_arrows=list(artifacts.dependency_arrows),
+        axes=list(artifacts.axes),
+        scenes=list(artifacts.scenes),
+        causal_cards=list(artifacts.causal_cards),
+        hooks=list(artifacts.hooks),
+        candidate_edges=list(artifacts.candidate_edges),
+        weak_edges=list(artifacts.weak_edges),
+        main_chain=list(artifacts.main_chain),
+        subline_reflows=list(artifacts.subline_reflows),
+        node_table=artifacts.node_table,
+        intensity_rows=list(artifacts.intensity_rows),
+        retreat_map=list(artifacts.retreat_map),
+        irreversible_nodes=list(artifacts.irreversible_nodes),
+        rhythm_plan=artifacts.rhythm_plan,
+        amplifier_log=list(artifacts.amplifier_log),
+        emotion_map=list(artifacts.emotion_map),
+        cognitive_objects=list(artifacts.cognitive_objects),
+        kips=list(artifacts.kips),
+        kip_question_map=list(artifacts.kip_question_map),
+        information_release_table=list(artifacts.information_release_table),
+        mislead_overturn_map=list(artifacts.mislead_overturn_map),
+        emotion_rows=list(artifacts.emotion_rows),
+        curve_plan=artifacts.curve_plan,
+        scene_overview_matrix=list(artifacts.scene_overview_matrix),
+        peak_alignment_report=artifacts.peak_alignment_report,
+        high_pressure_load_fixes=list(artifacts.high_pressure_load_fixes),
+        retreat_emotion_sync_records=list(artifacts.retreat_emotion_sync_records),
+        info_misalignment_design=list(artifacts.info_misalignment_design),
+        theme_coupling_notes=list(artifacts.theme_coupling_notes),
+        climax_structure_confirmation=artifacts.climax_structure_confirmation,
+        global_expression_rules=artifacts.global_expression_rules,
+        segment_expression_strategies=list(artifacts.segment_expression_strategies),
+        scene_expression_sheets=list(artifacts.scene_expression_sheets),
+        consistency_report=artifacts.consistency_report,
+    )
+
+
+def _validate_step9_bundle(bundle: Step9Bundle) -> None:
+    missing: List[str] = []
+    if not bundle.scenes:
+        missing.append("scenes")
+    if not bundle.main_chain:
+        missing.append("main_chain")
+    if not bundle.hooks:
+        missing.append("hooks")
+    if not bundle.intensity_rows:
+        missing.append("intensity_rows")
+    if not bundle.information_release_table:
+        missing.append("information_release_table")
+    if not bundle.emotion_rows:
+        missing.append("emotion_rows")
+    if not bundle.scene_overview_matrix:
+        missing.append("scene_overview_matrix")
+    if bundle.global_expression_rules is None:
+        missing.append("global_expression_rules")
+    if not bundle.scene_expression_sheets:
+        missing.append("scene_expression_sheets")
+    if missing:
+        raise SystemExit("step10 inputs missing required fields: " + ", ".join(missing) + ".")
+
+
+def _trace_payload(artifacts) -> dict:
+    return {
+        "user_input": artifacts.user_input,
+        "analysis": artifacts.analysis.model_dump(mode="json"),
+        "card": artifacts.card.model_dump(mode="json"),
+        "conflict_matrix": artifacts.conflict_matrix.model_dump(mode="json"),
+        "character_matrix": [x.model_dump(mode="json") for x in artifacts.character_matrix],
+        "dependency_arrows": [x.model_dump(mode="json") for x in artifacts.dependency_arrows],
+        "axes": [x.model_dump(mode="json") for x in artifacts.axes],
+        "scenes": [x.model_dump(mode="json") for x in artifacts.scenes],
+        "causal_cards": [x.model_dump(mode="json") for x in artifacts.causal_cards],
+        "hooks": [x.model_dump(mode="json") for x in artifacts.hooks],
+        "candidate_edges": [x.model_dump(mode="json") for x in artifacts.candidate_edges],
+        "weak_edges": [x.model_dump(mode="json") for x in artifacts.weak_edges],
+        "main_chain": list(artifacts.main_chain),
+        "subline_reflows": [x.model_dump(mode="json") for x in artifacts.subline_reflows],
+        "node_table": artifacts.node_table.model_dump(mode="json"),
+        "intensity_rows": [x.model_dump(mode="json") for x in artifacts.intensity_rows],
+        "retreat_map": [x.model_dump(mode="json") for x in artifacts.retreat_map],
+        "irreversible_nodes": [x.model_dump(mode="json") for x in artifacts.irreversible_nodes],
+        "rhythm_plan": artifacts.rhythm_plan.model_dump(mode="json"),
+        "amplifier_log": [x.model_dump(mode="json") for x in artifacts.amplifier_log],
+        "emotion_map": [x.model_dump(mode="json") for x in artifacts.emotion_map],
+        "cognitive_objects": [x.model_dump(mode="json") for x in artifacts.cognitive_objects],
+        "kips": [x.model_dump(mode="json") for x in artifacts.kips],
+        "kip_question_map": [x.model_dump(mode="json") for x in artifacts.kip_question_map],
+        "information_release_table": [x.model_dump(mode="json") for x in artifacts.information_release_table],
+        "mislead_overturn_map": [x.model_dump(mode="json") for x in artifacts.mislead_overturn_map],
+        "emotion_rows": [x.model_dump(mode="json") for x in artifacts.emotion_rows],
+        "curve_plan": artifacts.curve_plan.model_dump(mode="json"),
+        "scene_overview_matrix": [x.model_dump(mode="json") for x in artifacts.scene_overview_matrix],
+        "peak_alignment_report": artifacts.peak_alignment_report.model_dump(mode="json") if artifacts.peak_alignment_report else None,
+        "high_pressure_load_fixes": [x.model_dump(mode="json") for x in artifacts.high_pressure_load_fixes],
+        "retreat_emotion_sync_records": [x.model_dump(mode="json") for x in artifacts.retreat_emotion_sync_records],
+        "info_misalignment_design": [x.model_dump(mode="json") for x in artifacts.info_misalignment_design],
+        "theme_coupling_notes": [x.model_dump(mode="json") for x in artifacts.theme_coupling_notes],
+        "climax_structure_confirmation": artifacts.climax_structure_confirmation.model_dump(mode="json") if artifacts.climax_structure_confirmation else None,
+        "global_expression_rules": artifacts.global_expression_rules.model_dump(mode="json") if artifacts.global_expression_rules else None,
+        "segment_expression_strategies": [x.model_dump(mode="json") for x in artifacts.segment_expression_strategies],
+        "scene_expression_sheets": [x.model_dump(mode="json") for x in artifacts.scene_expression_sheets],
+        "consistency_report": artifacts.consistency_report.model_dump(mode="json") if artifacts.consistency_report else None,
+        "scene_skeleton_cards": [x.model_dump(mode="json") for x in artifacts.scene_skeleton_cards],
+        "chain_check_report": artifacts.chain_check_report.model_dump(mode="json") if artifacts.chain_check_report else None,
+        "self_check": artifacts.self_check.model_dump(mode="json"),
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Run Stage 10 scene-writing skeleton cards and write artifacts to tmp/.")
+    parser.add_argument("user_input", nargs="?", help="User prompt. If omitted, load latest Step9 trace.")
+    parser.add_argument("--step8-trace", type=str, default=None, help="Path to Step8 trace (09_trace.json).")
+    parser.add_argument("--step9-trace", type=str, default=None, help="Path to Step9 trace (06_trace.json).")
+    parser.add_argument("--out-root", type=str, default="tmp/step10")
+    parser.add_argument("--max-retries", type=int, default=2)
+    parser.add_argument("--step9-max-retries", type=int, default=1)
+
+    parser.add_argument("--slot-min", type=int, default=6)
+    parser.add_argument("--slot-max", type=int, default=10)
+    parser.add_argument("--step2-max-retries", type=int, default=2)
+    parser.add_argument("--axes-min", type=int, default=6)
+    parser.add_argument("--axes-max", type=int, default=12)
+    parser.add_argument("--scenes-min", type=int, default=8)
+    parser.add_argument("--scenes-max", type=int, default=15)
+    parser.add_argument("--step3-max-retries", type=int, default=2)
+    parser.add_argument("--step4-max-retries", type=int, default=2)
+    parser.add_argument("--step5-max-retries", type=int, default=2)
+    parser.add_argument("--step6-max-retries", type=int, default=2)
+    parser.add_argument("--step7-max-retries", type=int, default=2)
+    parser.add_argument("--step8-max-retries", type=int, default=2)
+    parser.add_argument("--seed-top-files", type=int, default=8)
+    parser.add_argument("--retrieve-top-files", type=int, default=12)
+    parser.add_argument("--containers-n", type=int, default=None)
+    args = parser.parse_args()
+
+    user_input = (args.user_input or "").strip()
+    bundle: Optional[Step9Bundle] = None
+
+    if user_input:
+        step8_bundle = _run_until_step8_from_input(user_input, args)
+        bundle = _run_step9_from_step8_bundle(step8_bundle, max_retries=args.step9_max_retries)
+    else:
+        if args.step9_trace:
+            p9 = Path(args.step9_trace).expanduser().resolve()
+            if not p9.exists():
+                raise SystemExit(f"Step9 trace not found: {p9}")
+            bundle = _load_step9_trace(p9)
+        else:
+            latest9 = _find_latest_trace(Path("tmp/step9"), "06_trace.json")
+            if latest9 is not None:
+                bundle = _load_step9_trace(latest9)
+
+        if bundle is None:
+            if args.step8_trace:
+                p8 = Path(args.step8_trace).expanduser().resolve()
+                if not p8.exists():
+                    raise SystemExit(f"Step8 trace not found: {p8}")
+                step8_bundle = _load_step8_trace(p8)
+            else:
+                latest8 = _find_latest_trace(Path("tmp/step8"), "09_trace.json")
+                if latest8 is None:
+                    raise SystemExit("No Step9/Step8 trace found. Provide user_input or --step9-trace.")
+                step8_bundle = _load_step8_trace(latest8)
+            bundle = _run_step9_from_step8_bundle(step8_bundle, max_retries=args.step9_max_retries)
+
+    _validate_step9_bundle(bundle)
+
+    run_dir = Path(args.out_root) / datetime.now().strftime("%Y%m%d_%H%M%S")
+    run_dir.mkdir(parents=True, exist_ok=True)
+
+    pipeline = Stage10SceneWritingPipeline()
+    revision_notes: List[str] = []
+    attempt_records: List[dict] = []
+    max_retries = max(0, int(args.max_retries))
+    artifacts = None
+    for attempt in range(max_retries + 1):
+        artifacts = pipeline.run(
+            bundle.user_input,
+            analysis=bundle.analysis,
+            card=bundle.card,
+            conflict_matrix=bundle.conflict_matrix,
+            character_matrix=bundle.character_matrix,
+            dependency_arrows=bundle.dependency_arrows,
+            axes=bundle.axes,
+            scenes=bundle.scenes,
+            causal_cards=bundle.causal_cards,
+            hooks=bundle.hooks,
+            candidate_edges=bundle.candidate_edges,
+            weak_edges=bundle.weak_edges,
+            main_chain=bundle.main_chain,
+            subline_reflows=bundle.subline_reflows,
+            node_table=bundle.node_table,
+            intensity_rows=bundle.intensity_rows,
+            retreat_map=bundle.retreat_map,
+            irreversible_nodes=bundle.irreversible_nodes,
+            rhythm_plan=bundle.rhythm_plan,
+            amplifier_log=bundle.amplifier_log,
+            emotion_map=bundle.emotion_map,
+            cognitive_objects=bundle.cognitive_objects,
+            kips=bundle.kips,
+            kip_question_map=bundle.kip_question_map,
+            information_release_table=bundle.information_release_table,
+            mislead_overturn_map=bundle.mislead_overturn_map,
+            emotion_rows=bundle.emotion_rows,
+            curve_plan=bundle.curve_plan,
+            scene_overview_matrix=bundle.scene_overview_matrix,
+            peak_alignment_report=bundle.peak_alignment_report,
+            high_pressure_load_fixes=bundle.high_pressure_load_fixes,
+            retreat_emotion_sync_records=bundle.retreat_emotion_sync_records,
+            info_misalignment_design=bundle.info_misalignment_design,
+            theme_coupling_notes=bundle.theme_coupling_notes,
+            climax_structure_confirmation=bundle.climax_structure_confirmation,
+            global_expression_rules=bundle.global_expression_rules,
+            segment_expression_strategies=bundle.segment_expression_strategies,
+            scene_expression_sheets=bundle.scene_expression_sheets,
+            consistency_report=bundle.consistency_report,
+            revision_notes=revision_notes,
+        )
+        check = artifacts.self_check
+        attempt_records.append(
+            {
+                "attempt": attempt + 1,
+                "passed": check.passed,
+                "notes": list(check.notes),
+                "retry_suggestions": list(check.retry_suggestions),
+            }
+        )
+        if check.passed:
+            break
+        revision_notes = list(check.retry_suggestions)
+
+    out_cards = run_dir / "01_scene_skeleton_cards.md"
+    out_chain = run_dir / "02_chain_check_report.md"
+    out_check = run_dir / "03_self_check.json"
+    out_trace = run_dir / "04_trace.json"
+    out_retry = run_dir / "05_retry_report.json"
+
+    _write_text(out_cards, _render_scene_cards_md(artifacts.scene_skeleton_cards))
+    _write_text(out_chain, _render_chain_report_md(artifacts.chain_check_report))
+    _write_text(out_check, json.dumps(artifacts.self_check.model_dump(mode="json"), ensure_ascii=False, indent=2))
+    _write_text(out_trace, json.dumps(_trace_payload(artifacts), ensure_ascii=False, indent=2))
+    _write_text(out_retry, json.dumps(_retry_report_payload(attempt_records, max_retries), ensure_ascii=False, indent=2))
+
+    _print_outputs([out_cards, out_chain, out_check, out_trace, out_retry])
+
+
+if __name__ == "__main__":
+    main()

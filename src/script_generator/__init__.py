@@ -11,7 +11,8 @@ Stages:
 - Stage 7: emotion-temperature curve construction
 - Stage 8: coupling calibration construction
 - Stage 9: expression-system definition
-- Stage 10: script generation + review
+- Stage 10: scene-writing skeleton cards
+- Stage 11: script generation + review
 """
 
 from .stage1_conceptual import (
@@ -87,6 +88,12 @@ from .stage9_expression_system import (
     Stage9ExpressionSystemPipeline,
     Step9Artifacts,
 )
+from .stage10_scene_writing import (
+    SceneSkeletonBuilder,
+    SceneSkeletonSelfChecker,
+    Stage10SceneWritingPipeline,
+    Step10Artifacts,
+)
 from .stage3_script import ScriptGenerator, ScriptReviewer, ChineseScriptParser
 
 __all__ = [
@@ -145,6 +152,10 @@ __all__ = [
     "ExpressionSystemSelfChecker",
     "Stage9ExpressionSystemPipeline",
     "Step9Artifacts",
+    "SceneSkeletonBuilder",
+    "SceneSkeletonSelfChecker",
+    "Stage10SceneWritingPipeline",
+    "Step10Artifacts",
     "ScriptGenerator",
     "ScriptReviewer",
     "ChineseScriptParser",

@@ -327,7 +327,7 @@ python scripts/run_step9.py --max-retries 2
 - `ConceptualDesigner`：输出 `ConceptualDesign`
 - `ConceptualReviewer`：审核与反馈闭环
 
-## Stage 10：剧本生成与审核（已实现 ✅，默认入口）
+## Stage 11：剧本生成与审核（已实现 ✅，默认入口）
 
 默认入口：`main.py`
 
@@ -342,3 +342,29 @@ python scripts/run_step9.py --max-retries 2
 
 - `config/prompts.yaml`
 - `src/core/prompt_manager.py`（默认值 + 合并覆盖）
+
+## Stage 10：场景写作骨架（已实现 ✅）
+
+目标：
+- 在进入正文剧本前，先把每场压成结构稳定的“骨架卡”。
+- 每场都必须具备：承接压力、三步行动、两难选择、结果代价、下一场钩子。
+
+实现：
+- `src/script_generator/stage10_scene_writing/skeleton_builder.py`（模型构建逐场骨架卡 + 串联校验）
+- `src/script_generator/stage10_scene_writing/self_checker.py`（模型自检）
+- `src/script_generator/stage10_scene_writing/step10_pipeline.py`（整合管线）
+- 运行策略：多场景默认逐场生成并补齐缺失场景，再单独生成链路校验，降低大上下文调用失败概率
+
+固定入口：
+```bash
+python scripts/run_step10.py
+```
+
+可选：显式输入 Step9 trace
+```bash
+python scripts/run_step10.py --step9-trace tmp/step9/<timestamp>/06_trace.json
+```
+
+说明：`run_step10.py` 默认优先使用 `step9-trace`；若仅有 `step8-trace` 或 `user_input`，会先补跑 Step9 再进入 Step10。
+
+对应说明：`docs/step10_scene_writing.md`
