@@ -6,7 +6,8 @@ Stages:
 - Stage 2: character matrix construction
 - Stage 3: scene matrix construction
 - Stage 4: causal chain construction
-- Stage 5: script generation + review
+- Stage 5: pressure blueprint construction
+- Stage 6: script generation + review
 """
 
 from .stage1_conceptual import (
@@ -43,6 +44,16 @@ from .stage4_causality import (
     Stage4CausalityPipeline,
     Step4Artifacts,
 )
+from .stage5_pressure import (
+    PressureCurveBuilder,
+    SceneLossAugmenter,
+    RetreatContractionMapper,
+    IrreversibleNodeDesigner,
+    PressureRhythmDesigner,
+    PressureBlueprintSelfChecker,
+    Stage5PressurePipeline,
+    Step5Artifacts,
+)
 from .stage3_script import ScriptGenerator, ScriptReviewer, ChineseScriptParser
 
 __all__ = [
@@ -72,6 +83,14 @@ __all__ = [
     "CausalChainSelfChecker",
     "Stage4CausalityPipeline",
     "Step4Artifacts",
+    "PressureCurveBuilder",
+    "SceneLossAugmenter",
+    "RetreatContractionMapper",
+    "IrreversibleNodeDesigner",
+    "PressureRhythmDesigner",
+    "PressureBlueprintSelfChecker",
+    "Stage5PressurePipeline",
+    "Step5Artifacts",
     "ScriptGenerator",
     "ScriptReviewer",
     "ChineseScriptParser",

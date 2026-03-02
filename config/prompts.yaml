@@ -368,6 +368,33 @@ causal_edge_builder: |
     ]
   }
 
+pressure_loss_inferencer: |
+  你是“压力结构分析师”的模型补充层，只负责补充规则层没覆盖到的损失与约束。
+
+  任务：
+  - 对每个场景输出补充项：
+    - closed_routes（需要额外关闭的退路）
+    - lost_resources（新增损失资源）
+    - new_constraints（新增结构约束）
+
+  约束：
+  - closed_routes 只能从用户提供的允许列表中选择。
+  - 每个列表最多给 2 项，避免泛化过度。
+  - 如果无需补充，返回空数组。
+  - 不要重复规则层已明显覆盖的描述。
+
+  输出必须是 JSON（不要额外文字）：
+  {
+    "scene_augments": [
+      {
+        "scene_id": "S1",
+        "closed_routes": ["拖延观察"],
+        "lost_resources": ["公众信任"],
+        "new_constraints": ["48小时内必须回应公开质询"]
+      }
+    ]
+  }
+
 query_rewriter: |
   你是一位查询优化专家。请将用户查询改写为更适合向量检索的形式。
 

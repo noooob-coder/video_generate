@@ -318,3 +318,83 @@ class Step4SelfCheck(BaseModel):
     passed: bool = Field(..., description="是否通过 Step4 自检")
     notes: List[str] = Field(default_factory=list, description="自检说明")
     retry_suggestions: List[str] = Field(default_factory=list, description="未通过时的修改建议")
+
+
+class SceneIntensityScore(BaseModel):
+    """Step 5 intensity scoring row for one scene."""
+
+    scene_id: str = Field(..., description="场景编号")
+    risk_level: int = Field(..., ge=1, le=5, description="风险等级（Loss Scale）")
+    irreversibility: int = Field(..., ge=1, le=5, description="不可逆程度")
+    time_pressure: int = Field(..., ge=1, le=5, description="时间压力")
+    impact_scope: int = Field(..., ge=1, le=5, description="波及范围")
+    raw_score: int = Field(..., description="原始强度分（四项相加）")
+    combined_score: int = Field(..., description="综合强度分（用于曲线）")
+    delta_from_previous: int = Field(..., description="与前一场差值")
+    amplifiers_applied: List[str] = Field(default_factory=list, description="本场应用的强度放大器")
+    rationale: str = Field(..., description="评分依据简述")
+
+
+class RetreatContractionEntry(BaseModel):
+    """Step 5 retreat-shrink map row."""
+
+    scene_id: str = Field(..., description="场景编号")
+    closed_routes: List[str] = Field(default_factory=list, description="本场关闭的退路")
+    lost_resources: List[str] = Field(default_factory=list, description="本场损失的资源")
+    new_constraints: List[str] = Field(default_factory=list, description="本场新增结构约束")
+    remaining_routes: List[str] = Field(default_factory=list, description="场后剩余退路")
+    remaining_route_count: int = Field(..., ge=0, description="场后剩余退路数量")
+
+
+class IrreversibleNodeEntry(BaseModel):
+    """Step 5 key irreversible node."""
+
+    node_type: str = Field(..., description="节点类型（第一次重大代价/中段不可逆等）")
+    scene_id: str = Field(..., description="对应场景编号")
+    why_irreversible: str = Field(..., description="不可逆原因")
+    impact_scope_note: str = Field(..., description="影响范围说明")
+    matrix_change_note: str = Field(..., description="人物矩阵变化说明")
+
+
+class PressureRhythmPlan(BaseModel):
+    """Step 5 rhythm plan with fake/true climax and buffers."""
+
+    phase_one_scenes: List[str] = Field(default_factory=list, description="第一阶段场景（风险显性化）")
+    phase_two_scenes: List[str] = Field(default_factory=list, description="第二阶段场景（退路收缩）")
+    phase_three_scenes: List[str] = Field(default_factory=list, description="第三阶段场景（不可逆）")
+    fake_climax_scene: str = Field(..., description="假高潮场景")
+    true_climax_scene: str = Field(..., description="真高潮场景")
+    buffer_scenes: List[str] = Field(default_factory=list, description="缓冲场景")
+    explanation: str = Field(..., description="压力节奏说明")
+
+
+class AmplifierUsageEntry(BaseModel):
+    """Step 5 amplifier usage record row."""
+
+    scene_id: str = Field(..., description="场景编号")
+    amplifiers: List[str] = Field(default_factory=list, description="使用的强度放大器")
+    evidence: str = Field(..., description="使用依据")
+
+
+class EmotionTemperatureEntry(BaseModel):
+    """Step 5 emotional temperature map row."""
+
+    scene_id: str = Field(..., description="场景编号")
+    temperature: int = Field(..., ge=1, le=5, description="情绪温度")
+    state: str = Field(..., description="温度状态")
+    function: str = Field(..., description="节奏功能（升压/缓冲/高潮）")
+    reason: str = Field(..., description="判定依据")
+
+
+class Step5SelfCheck(BaseModel):
+    """Step 5 pressure blueprint validation result."""
+
+    has_intensity_table: bool = Field(..., description="是否形成完整强度评分表")
+    has_curve_progression: bool = Field(..., description="强度曲线是否形成前缓后陡的整体递进")
+    has_retreat_contraction: bool = Field(..., description="是否形成退路持续收缩")
+    has_irreversible_nodes: bool = Field(..., description="关键不可逆节点是否齐备")
+    has_climax_design: bool = Field(..., description="是否形成假高潮+真高潮+缓冲设计")
+    has_advanced_outputs: bool = Field(..., description="是否产出进阶图谱（放大器/情绪温度）")
+    passed: bool = Field(..., description="是否通过 Step5 自检")
+    notes: List[str] = Field(default_factory=list, description="自检说明")
+    retry_suggestions: List[str] = Field(default_factory=list, description="未通过时的修改建议")

@@ -150,6 +150,16 @@ class PromptManager:
             "\"delete_test_pass\":true,\"replace_test_pass\":true,\"delay_test_pass\":true,"
             "\"no_action_test_pass\":true,\"matrix_test_pass\":true,\"repair_action\":\"...\"}] }\n"
         ),
+        "pressure_loss_inferencer": (
+            "你是压力结构分析师的模型补充层。\n"
+            "请基于场景数据补充 closed_routes/lost_resources/new_constraints，"
+            "用于覆盖规则层未识别的损失类型。\n"
+            "closed_routes 只能从用户给出的允许列表中选择；每个字段最多2项；"
+            "若无需补充返回空数组。\n\n"
+            "输出 JSON：\n"
+            "{ \"scene_augments\": [{\"scene_id\":\"S1\",\"closed_routes\":[\"...\"],"
+            "\"lost_resources\":[\"...\"],\"new_constraints\":[\"...\"]}] }\n"
+        ),
     }
 
     def __new__(cls) -> "PromptManager":

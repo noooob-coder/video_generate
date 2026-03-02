@@ -1,6 +1,6 @@
 # 剧本构建工作流（当前仓库）
 
-本仓库当前仅保留“文本剧本构建”：灵感 → 概念冲突 → 人物系统 → 场景矩阵 → 因果链 → 剧本生成/审核。
+本仓库当前仅保留“文本剧本构建”：灵感 → 概念冲突 → 人物系统 → 场景矩阵 → 因果链 → 压力结构蓝图 → 剧本生成/审核。
 
 ## Stage 1 Step 1：灵感来源分析（已实现 ✅）
 
@@ -140,12 +140,50 @@ python scripts/run_step4.py --max-retries 2
 
 对应说明：`docs/step4_causal_chain.md`
 
+## Stage 5：压力结构蓝图（已实现 ✅）
+
+目标：
+- 对主因果链逐场做强度分解（风险/不可逆/时压/波及）
+- 产出可量化强度曲线、退路收缩图、不可逆节点说明
+- 完成假高潮/真高潮/缓冲场景设计，并输出进阶图谱（放大器、情绪温度）
+
+实现：
+- `src/script_generator/stage5_pressure/intensity_builder.py`（强度评分与曲线基础）
+- `src/script_generator/stage5_pressure/retreat_mapper.py`（退路收缩图）
+- `src/script_generator/stage5_pressure/loss_augmenter.py`（模型补充层：损失/约束补充）
+- `src/script_generator/stage5_pressure/node_designer.py`（不可逆节点说明）
+- `src/script_generator/stage5_pressure/rhythm_designer.py`（高潮与缓冲节奏 + 进阶图谱）
+- `src/script_generator/stage5_pressure/self_checker.py`（自检与重试建议）
+- `src/script_generator/stage5_pressure/step5_pipeline.py`（整合管线）
+
+固化入口：
+
+```bash
+python scripts/run_step5.py
+```
+
+可选：显式输入前序步骤产物
+
+```bash
+python scripts/run_step5.py --step1-trace tmp/step1/<timestamp>/04_trace.json --step2-trace tmp/step2/<timestamp>/06_trace.json --step3-trace tmp/step3/<timestamp>/04_trace.json --step4-trace tmp/step4/<timestamp>/09_trace.json
+```
+
+说明：`run_step5.py` 会校验 `step4-trace` 中是否包含 `analysis/card/conflict_matrix/character_matrix/dependency_arrows/axes/scenes/causal_cards/hooks/candidate_edges/main_chain/node_table`。
+
+可选：自检失败按建议自动重试
+
+```bash
+python scripts/run_step5.py --max-retries 2
+```
+
+对应说明：`docs/step5_pressure_blueprint.md`
+
 ## Stage 1：概念设计（已实现 ✅）
 
 - `ConceptualDesigner`：输出 `ConceptualDesign`
 - `ConceptualReviewer`：审核与反馈闭环
 
-## Stage 5：剧本生成与审核（已实现 ✅，默认入口）
+## Stage 6：剧本生成与审核（已实现 ✅，默认入口）
 
 默认入口：`main.py`
 

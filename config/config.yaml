@@ -134,6 +134,13 @@ modules:
     temperature: 0.5
     max_tokens: 3200
 
+  # Stage 5: 压力结构蓝图（模型补充层）
+  pressure_loss_inferencer:
+    source: "openai"
+    model: "gpt-5.2"
+    temperature: 0.2
+    max_tokens: 1800
+
 # ===========================================
 # 路径配置
 # ===========================================

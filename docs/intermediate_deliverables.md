@@ -101,3 +101,18 @@ Step4 将场景矩阵转为可执行因果链，默认产出以下文件（`scri
 - `08_self_check.json`：Step4 自检结果
 - `09_trace.json`：完整结构化追踪数据
 - `10_retry_report.json`：重试记录（建议 + 每轮结果）
+
+## Stage 5 中间产出：《压力结构蓝图包》
+
+Step5 将因果链转为压力递增结构，默认产出以下文件（`scripts/run_step5.py`）：
+
+- `01_scene_intensity_scores.md`：场景强度评分表（风险/不可逆/时间压力/波及范围/综合分/差值）
+- `02_intensity_curve.json`：强度曲线数据（含三段结构、假高潮、真高潮、缓冲场景）
+- `03_retreat_contraction_map.md`：退路收缩清单（关闭退路/损失资源/新增约束/剩余退路）
+- `04_irreversible_nodes.md`：不可逆节点说明书（五类关键节点）
+- `05_pressure_rhythm.md`：压力节奏说明（为什么这样放缓冲、假高潮、真高潮）
+- `06_amplifier_log.md`：强度放大器使用记录（时间压缩/不可逆机制/范围扩大等）
+- `07_emotion_temperature_map.md`：情绪温度图（冷/热分布与功能）
+- `08_self_check.json`：Step5 自检结果
+- `09_trace.json`：完整结构化追踪数据
+- `10_retry_report.json`：重试记录（建议 + 每轮结果）
