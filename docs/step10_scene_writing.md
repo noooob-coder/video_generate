@@ -66,7 +66,7 @@ Step10 在骨架之后，强制重跑四条曲线：
 
 ## 自检机制
 
-Step10 使用模型直判（无规则兜底），包含两层：
+Step10 自检包含两层模型判定 + 一层硬门槛拦截：
 
 骨架层自检：
 
@@ -84,6 +84,13 @@ Step10 使用模型直判（无规则兜底），包含两层：
 - has_theme_retest
 
 两层都输出 passed / notes / retry_suggestions，且在运行脚本中按“双通过”判定本轮成功。
+另外，压力层存在三项零容忍硬门槛（程序级强制）：
+
+- has_high_pressure_info_overload 必须为 false
+- has_duplicate_revelations 必须为 false
+- has_preachy_dialogue 必须为 false
+
+任一为 true 即强制将压力层 passed 置为 false，并追加定向修复建议（优先回到 Step6/Step9 收敛）。
 默认行为是：任一层未通过时，先生成“步骤级修复计划”（明确在哪一步改、怎么改），再自动重跑对应上游步骤（Step5~Step9，必要时按依赖链级联重跑），最后回到 Step10 重跑；即使某轮上游修复未通过，也会继续下一轮，直到双通过或达到 `--max-retries`。
 
 ## 运行方式

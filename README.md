@@ -400,6 +400,7 @@ Step9 细化说明见：`docs/step9_expression_system.md`。
 Step 10 将 Step1~Step9 的结构输入压成“逐场骨架卡”，并生成全片串联校验。
 随后会执行结构压力测试（重跑强度/情绪/信息/主题四条曲线），确保文本表达没有破坏结构。
 Step10 统一按逐场生成骨架并自动补齐缺失场景，再汇总生成校验与压力测试结果，降低大上下文请求失败风险。
+另外有三项零容忍硬门槛：`has_high_pressure_info_overload` / `has_duplicate_revelations` / `has_preachy_dialogue` 任一为 `true`，Step10 一律判失败并进入自动修复重跑。
 
 直接使用最新 Step9 结果：
 ```bash

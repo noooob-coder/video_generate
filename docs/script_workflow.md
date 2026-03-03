@@ -373,6 +373,7 @@ python scripts/run_step10.py --step9-trace tmp/<tmp_id>/step9/06_trace.json
 
 说明：`run_step10.py` 默认优先使用 `step9-trace`；若仅有 `step8-trace` 或 `user_input`，会先补跑 Step9 再进入 Step10。
 重试判定：骨架自检与压力测试自检均通过才结束本轮。
+零容忍硬门槛：`has_high_pressure_info_overload` / `has_duplicate_revelations` / `has_preachy_dialogue` 任一为 `true` 时，压力层会被程序强制判失败并触发修复重跑。
 默认会在任一自检未通过时，先生成步骤级修改建议（明确“在哪一步改、改什么”），再定向重跑 Step5~Step9（必要时按依赖级联），最后重跑 Step10；若某轮上游修复仍未通过，会继续下一轮修复与重评（直到通过或达到 `--max-retries`）。可用 `--disable-auto-revise` 关闭自动修订，仅执行一轮。
 
 对应说明：`docs/step10_scene_writing.md`

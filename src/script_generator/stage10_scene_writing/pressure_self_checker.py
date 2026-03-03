@@ -60,7 +60,11 @@ class ScenePressureSelfChecker:
         if not isinstance(response, str):
             response = str(response)
         payload = parse_json_object(response)
-        return self._parse(payload.get("self_check"))
+        parsed = self._parse(payload.get("self_check"))
+        return self._enforce_hard_gates(
+            parsed=parsed,
+            pressure_test_report=pressure_test_report,
+        )
 
     @staticmethod
     def _parse(raw: object) -> Step10PressureSelfCheck:
@@ -102,6 +106,45 @@ class ScenePressureSelfChecker:
             has_information_retest=to_bool(raw.get("has_information_retest")),
             has_theme_retest=to_bool(raw.get("has_theme_retest")),
             passed=to_bool(raw.get("passed")),
+            notes=notes,
+            retry_suggestions=retry_suggestions,
+        )
+
+    @staticmethod
+    def _enforce_hard_gates(
+        *,
+        parsed: Step10PressureSelfCheck,
+        pressure_test_report: Step10PressureTestReport,
+    ) -> Step10PressureSelfCheck:
+        """Hard constraints: these risks are not allowed to pass Step10."""
+        blockers: list[str] = []
+        if pressure_test_report.has_high_pressure_info_overload:
+            blockers.append("存在高压信息超载（has_high_pressure_info_overload=true）")
+        if pressure_test_report.has_duplicate_revelations:
+            blockers.append("存在重复揭示（has_duplicate_revelations=true）")
+        if pressure_test_report.has_preachy_dialogue:
+            blockers.append("存在说教风险（has_preachy_dialogue=true）")
+
+        if not blockers:
+            return parsed
+
+        notes = list(parsed.notes)
+        notes.append("触发 Step10 硬门槛：信息超载 / 重复揭示 / 说教风险 任一存在即判定失败。")
+        notes.extend(blockers)
+        retry_suggestions = list(parsed.retry_suggestions)
+        retry_suggestions.extend(
+            [
+                "必须将 has_high_pressure_info_overload 降为 false（优先重跑 Step6 信息释放表并收敛单场单主证据）。",
+                "必须将 has_duplicate_revelations 降为 false（重排 KIP 与场景信息功能，避免同结论重复揭露）。",
+                "必须将 has_preachy_dialogue 降为 false（优先重跑 Step9 表达系统，把主题改为动作与代价呈现）。",
+            ]
+        )
+        return Step10PressureSelfCheck(
+            has_intensity_retest=parsed.has_intensity_retest,
+            has_emotion_retest=parsed.has_emotion_retest,
+            has_information_retest=parsed.has_information_retest,
+            has_theme_retest=parsed.has_theme_retest,
+            passed=False,
             notes=notes,
             retry_suggestions=retry_suggestions,
         )
