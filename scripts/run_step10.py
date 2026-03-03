@@ -1476,7 +1476,7 @@ def main() -> None:
         )
         if combined_passed:
             break
-        if args.disable_auto_revise or upstream_rerun_failed:
+        if args.disable_auto_revise:
             break
 
     out_cards = run_dir / "01_scene_skeleton_cards.md"
