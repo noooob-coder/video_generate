@@ -419,6 +419,10 @@ information_release_builder: |
   约束：
   - 优先使用行动证据、代价落地、第三方宣判，不要连续两行都用口述说明。
   - post_release_change 必须是结构变化，不能只写情绪变化。
+  - 与 Step10 判定对齐：强度5行禁止使用口述说明承载核心信息。
+  - 与 Step10 判定对齐：每行只允许一个主结论，禁止在 audience_cognitive_state/post_release_change 中并发堆叠多结论。
+  - 与 Step10 判定对齐：不允许两行出现同一认知结论（audience_cognitive_state + post_release_change 语义相同视为重复揭示）。
+  - 与 Step10 判定对齐：不同 KIP 的 audience_question 不能完全重复。
 
   输出必须是 JSON（不要额外文字）：
   {
@@ -680,6 +684,10 @@ expression_system_builder: |
   - 每场必须给三段行动骨架：action_probe / action_escalation / action_point_of_no_return。
   - 对白策略必须以施压/交换/伪装为目标，避免解释背景与主题说教。
   - consistency_report 必须给出 key_risks 与 fix_actions。
+  - 与 Step10 判定对齐：高压场（risk_level>=4 或 combined_score>=16）禁止“口述说明”作为主信息载体。
+  - 与 Step10 判定对齐：同一 kip_reference 不得在多场以同一 information_carrier 重复揭示同结论。
+  - 与 Step10 判定对齐：dialogue_rule 必须明确“禁止解释背景/禁止价值宣讲/禁止主题说教”。
+  - 与 Step10 判定对齐：consistency_report 必须显式评估并修复三类风险（信息超载/重复揭示/说教风险）。
 
   输出必须是 JSON（不要额外文字）：
   {
@@ -748,6 +756,10 @@ expression_system_self_checker: |
   - passed（综合结论）
   - notes（简短说明）
   - retry_suggestions（失败时修改建议）
+
+  对齐 Step10 要求：
+  - 若发现高压信息超载、重复揭示、说教风险任一存在，passed 必须为 false。
+  - retry_suggestions 需明确给出回改动作，优先指向 Step6（信息收敛）与 Step9（对白去说教）。
 
   输出必须是 JSON（不要额外文字）：
   {

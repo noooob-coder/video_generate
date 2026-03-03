@@ -43,6 +43,10 @@ Step9 的目标：把前序结构产物（因果、强度、信息、情绪、�
   - has_scene_expression_sheets
   - has_consistency_report
 - 输出 `passed / notes / retry_suggestions`
+- Step10 对齐前置门槛（程序级）：
+  - 高压信息超载风险（高压场仍用解释型承载）
+  - 重复揭示风险（同 KIP/同结论重复宣告）
+  - 说教风险（对白规则或主题说明转为观点宣讲）
 
 3. `Stage9ExpressionSystemPipeline`
 - 串联 builder + self-check

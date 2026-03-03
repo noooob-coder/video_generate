@@ -191,11 +191,12 @@ python scripts/run_step5.py --max-retries 2
 - 提取认知对象（事实/动机/规则/关系）与关键认知点（KIP）
 - 生成完整信息释放表（知情模式/封锁机制/释放载体/误导推翻/释放后结构变化）
 - 用三项观众视角自检保证“问题链连续、载体不口述堆叠、释放后改变结构”
+- 前置对齐 Step10：提前收敛“高压信息超载/重复揭示”风险，降低后段返工
 
 实现：
 - `src/script_generator/stage6_information_release/kip_extractor.py`（认知对象 + KIP 提取）
 - `src/script_generator/stage6_information_release/info_table_builder.py`（信息释放表构建）
-- `src/script_generator/stage6_information_release/self_checker.py`（三项质量检测）
+- `src/script_generator/stage6_information_release/self_checker.py`（质量检测 + Step10 对齐前置门槛）
 - `src/script_generator/stage6_information_release/step6_pipeline.py`（整合管线）
 
 固化入口：
@@ -296,10 +297,11 @@ python scripts/run_step8.py --max-retries 2
 - 将“结构层”翻译为可执行的表达语法系统（全局规则/分段策略/逐场说明）
 - 明确观众如何通过行动、空间、留白与有限对白接收信息与情绪
 - 形成表达一致性自检闭环，避免口述解释和主题说教
+- 前置对齐 Step10：在 Step9 即拦截“说教风险”，并联动检查高压信息超载/重复揭示
 
 实现：
 - `src/script_generator/stage9_expression_system/expression_builder.py`（模型构建四项产物）
-- `src/script_generator/stage9_expression_system/self_checker.py`（模型自检）
+- `src/script_generator/stage9_expression_system/self_checker.py`（模型自检 + Step10 对齐前置门槛）
 - `src/script_generator/stage9_expression_system/step9_pipeline.py`（整合管线）
 
 固化入口：

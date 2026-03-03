@@ -172,6 +172,8 @@ class Stage9ExpressionSystemPipeline:
             segment_strategies=segment_rows,
             scene_expression_sheets=scene_rows,
             consistency_report=consistency_report,
+            intensity_rows=intensity_rows,
+            information_release_table=information_release_table,
         )
 
         return Step9Artifacts(
@@ -216,4 +218,3 @@ class Stage9ExpressionSystemPipeline:
             consistency_report=consistency_report,
             self_check=self_check,
         )
-

@@ -25,14 +25,30 @@ class InformationReleaseSelfChecker:
         if not has_structural_change_after_release:
             notes.append("信息释放后未明显改变选择空间/风险/关系/权力。")
 
-        passed = has_continuous_question_chain and has_non_exposition_carriers and has_structural_change_after_release
+        has_no_high_pressure_overload = self._has_no_high_pressure_overload(rows)
+        if not has_no_high_pressure_overload:
+            notes.append("存在高压信息超载风险：强度5信息点出现口述承载或多结论并发。")
+
+        has_no_duplicate_revelations = self._has_no_duplicate_revelations(rows)
+        if not has_no_duplicate_revelations:
+            notes.append("存在重复揭示风险：多个 KIP 在同一认知结论上重复宣告。")
+
+        passed = (
+            has_continuous_question_chain
+            and has_non_exposition_carriers
+            and has_structural_change_after_release
+            and has_no_high_pressure_overload
+            and has_no_duplicate_revelations
+        )
         retry_suggestions = self._build_retry_suggestions(
             has_continuous_question_chain=has_continuous_question_chain,
             has_non_exposition_carriers=has_non_exposition_carriers,
             has_structural_change_after_release=has_structural_change_after_release,
+            has_no_high_pressure_overload=has_no_high_pressure_overload,
+            has_no_duplicate_revelations=has_no_duplicate_revelations,
         )
         if passed:
-            notes.append("信息释放表通过三项质量检测。")
+            notes.append("信息释放表通过质量检测，且满足 Step10 对齐约束。")
 
         return Step6SelfCheck(
             has_continuous_question_chain=has_continuous_question_chain,
@@ -82,12 +98,64 @@ class InformationReleaseSelfChecker:
                 matched += 1
         return matched >= max(1, len(rows) // 2)
 
+    @classmethod
+    def _has_no_high_pressure_overload(cls, rows: Sequence[InformationReleaseRow]) -> bool:
+        if not rows:
+            return False
+        for row in rows:
+            intensity = row.intensity_position.strip()
+            if "5" not in intensity:
+                continue
+            if row.release_carrier.strip() == "口述说明":
+                return False
+            if cls._looks_multi_claim(row.audience_cognitive_state) or cls._looks_multi_claim(row.post_release_change):
+                return False
+        return True
+
+    @classmethod
+    def _has_no_duplicate_revelations(cls, rows: Sequence[InformationReleaseRow]) -> bool:
+        if not rows:
+            return False
+        reveal_keys = set()
+        question_keys = set()
+        for row in rows:
+            question_key = cls._normalize_text(row.audience_question)
+            if question_key in question_keys:
+                return False
+            question_keys.add(question_key)
+
+            reveal_key = (
+                f"{cls._normalize_text(row.audience_cognitive_state)}|"
+                f"{cls._normalize_text(row.post_release_change)}"
+            )
+            if reveal_key in reveal_keys:
+                return False
+            reveal_keys.add(reveal_key)
+        return True
+
+    @staticmethod
+    def _looks_multi_claim(text: str) -> bool:
+        signal = str(text or "").strip()
+        if not signal:
+            return False
+        markers = ("并且", "同时", "以及", "另外", "；", ";", "、")
+        return any(marker in signal for marker in markers)
+
+    @staticmethod
+    def _normalize_text(text: str) -> str:
+        normalized = str(text or "").strip().lower()
+        for token in (" ", "，", ",", "。", ".", "：", ":", "！", "!", "？", "?", "；", ";", "、"):
+            normalized = normalized.replace(token, "")
+        return normalized
+
     @staticmethod
     def _build_retry_suggestions(
         *,
         has_continuous_question_chain: bool,
         has_non_exposition_carriers: bool,
         has_structural_change_after_release: bool,
+        has_no_high_pressure_overload: bool,
+        has_no_duplicate_revelations: bool,
     ) -> list[str]:
         suggestions: list[str] = []
         if not has_continuous_question_chain:
@@ -96,7 +164,10 @@ class InformationReleaseSelfChecker:
             suggestions.append("将连续口述说明改为行动证据、代价落地或第三方宣判。")
         if not has_structural_change_after_release:
             suggestions.append("每条信息释放后补写结构变化：明确哪条退路关闭、风险升级或关系重排。")
+        if not has_no_high_pressure_overload:
+            suggestions.append("对强度5信息点执行“单行单结论、单主载体”裁剪，禁止口述说明承载关键信息。")
+        if not has_no_duplicate_revelations:
+            suggestions.append("去重重复揭示：将同结论行改为‘前置提示/后置推翻’递进关系，避免重复宣告。")
         if not suggestions:
             suggestions.append("无需重试，信息释放表已通过自检。")
         return suggestions
-

@@ -174,6 +174,7 @@ python scripts/run_step5.py --max-retries 2
 ## 运行 Step 6（信息释放表）
 
 Step 6 把 Step5 的压力结构转成“观众认知工程”，输出认知对象清单、KIP 列表、KIP-观众问题映射、信息释放表与误导-推翻对照表。
+Step6 自检已前置对齐 Step10 标准：提前拦截“高压信息超载/重复揭示”风险，避免问题后置到 Step10 才暴露。
 
 Step 6 输入应包含前序步骤产物（Step1~Step5）：
 - 可显式传入：`--step1-trace --step2-trace --step3-trace --step4-trace --step5-trace`
@@ -267,6 +268,7 @@ Step 9 将 Step3~Step8 的结构产物翻译成可重复的“表达语法”，
 - 分段表达策略（每段目的/配比/禁忌/母题动作）
 - 逐场表达说明书（观众目标/信息载体/情绪执行/权力语法/行动骨架/留白/钩子）
 - 表达一致性自检报告
+Step9 自检已前置对齐 Step10 标准：提前拦截“说教风险”，并联动检查高压信息承载与重复揭示风险。
 
 Step 9 输入应包含前序步骤产物（Step1~Step8）：
 - 可显式传入：`--step1-trace --step2-trace --step3-trace --step4-trace --step5-trace --step6-trace --step7-trace --step8-trace`
