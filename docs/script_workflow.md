@@ -357,6 +357,7 @@ python scripts/run_step9.py --max-retries 2
 - `src/script_generator/stage10_scene_writing/self_checker.py`（模型自检）
 - `src/script_generator/stage10_scene_writing/pressure_tester.py`（结构压力测试）
 - `src/script_generator/stage10_scene_writing/pressure_self_checker.py`（压力测试自检）
+- `src/script_generator/stage10_scene_writing/remediation_agent.py`（Step5~Step9 Skill 注册与 Agent 调度重试）
 - `src/script_generator/stage10_scene_writing/step10_pipeline.py`（整合管线）
 - 运行策略：统一逐场生成并补齐缺失场景，再单独生成链路校验，降低大上下文调用失败概率
 

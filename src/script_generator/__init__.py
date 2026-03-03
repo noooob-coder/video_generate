@@ -89,10 +89,12 @@ from .stage9_expression_system import (
     Step9Artifacts,
 )
 from .stage10_scene_writing import (
+    RemediationSkill,
     ScenePressureSelfChecker,
     ScenePressureTester,
     SceneSkeletonBuilder,
     SceneSkeletonSelfChecker,
+    Step10RemediationAgent,
     Stage10SceneWritingPipeline,
     Step10Artifacts,
 )
@@ -158,6 +160,8 @@ __all__ = [
     "ScenePressureSelfChecker",
     "SceneSkeletonBuilder",
     "SceneSkeletonSelfChecker",
+    "RemediationSkill",
+    "Step10RemediationAgent",
     "Stage10SceneWritingPipeline",
     "Step10Artifacts",
     "ScriptGenerator",

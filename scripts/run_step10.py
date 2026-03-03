@@ -56,12 +56,14 @@ from src.models import (
     ThemeCouplingNote,
 )
 from src.script_generator import (
+    RemediationSkill,
     Stage10SceneWritingPipeline,
     Stage5PressurePipeline,
     Stage6InformationReleasePipeline,
     Stage7EmotionTemperaturePipeline,
     Stage8CouplingCalibrationPipeline,
     Stage9ExpressionSystemPipeline,
+    Step10RemediationAgent,
 )
 
 from run_step9 import (
@@ -1125,90 +1127,74 @@ def _build_next_step10_revision_notes(
     return _unique_strings(notes)
 
 
+def _build_step10_remediation_agent(args) -> Step10RemediationAgent:
+    return Step10RemediationAgent(
+        skills={
+            5: RemediationSkill(
+                step=5,
+                name=STEP_NAME_MAP[5],
+                max_retries=max(0, int(args.step5_max_retries)),
+                runner=lambda bundle, notes, retries: _run_step5_with_retries(
+                    bundle,
+                    seed_notes=notes,
+                    max_retries=retries,
+                ),
+            ),
+            6: RemediationSkill(
+                step=6,
+                name=STEP_NAME_MAP[6],
+                max_retries=max(0, int(args.step6_max_retries)),
+                runner=lambda bundle, notes, retries: _run_step6_with_retries(
+                    bundle,
+                    seed_notes=notes,
+                    max_retries=retries,
+                ),
+            ),
+            7: RemediationSkill(
+                step=7,
+                name=STEP_NAME_MAP[7],
+                max_retries=max(0, int(args.step7_max_retries)),
+                runner=lambda bundle, notes, retries: _run_step7_with_retries(
+                    bundle,
+                    seed_notes=notes,
+                    max_retries=retries,
+                ),
+            ),
+            8: RemediationSkill(
+                step=8,
+                name=STEP_NAME_MAP[8],
+                max_retries=max(0, int(args.step8_max_retries)),
+                runner=lambda bundle, notes, retries: _run_step8_with_retries(
+                    bundle,
+                    seed_notes=notes,
+                    max_retries=retries,
+                ),
+            ),
+            9: RemediationSkill(
+                step=9,
+                name=STEP_NAME_MAP[9],
+                max_retries=max(0, int(args.step9_max_retries)),
+                runner=lambda bundle, notes, retries: _run_step9_with_retries(
+                    bundle,
+                    seed_notes=notes,
+                    max_retries=retries,
+                ),
+            ),
+        }
+    )
+
+
 def _execute_targeted_reruns(
     *,
     bundle: Step9Bundle,
     step_revision_notes: Dict[int, List[str]],
     args,
 ) -> tuple[Step9Bundle, List[dict]]:
-    if not step_revision_notes:
-        return bundle, []
-
-    run_order_start = min(step_revision_notes.keys())
-    run_order = list(range(run_order_start, 10))
-    records: List[dict] = []
-    current_bundle = bundle
-
-    for step in run_order:
-        requested = step in step_revision_notes
-        notes = list(step_revision_notes.get(step, []))
-        if not notes and step > run_order_start:
-            notes = [f"承接 Step{step - 1} 修复结果，重建 Step{step} 以保持链路一致。"]
-
-        try:
-            if step == 5:
-                current_bundle, attempts = _run_step5_with_retries(
-                    current_bundle,
-                    seed_notes=notes,
-                    max_retries=args.step5_max_retries,
-                )
-            elif step == 6:
-                current_bundle, attempts = _run_step6_with_retries(
-                    current_bundle,
-                    seed_notes=notes,
-                    max_retries=args.step6_max_retries,
-                )
-            elif step == 7:
-                current_bundle, attempts = _run_step7_with_retries(
-                    current_bundle,
-                    seed_notes=notes,
-                    max_retries=args.step7_max_retries,
-                )
-            elif step == 8:
-                current_bundle, attempts = _run_step8_with_retries(
-                    current_bundle,
-                    seed_notes=notes,
-                    max_retries=args.step8_max_retries,
-                )
-            elif step == 9:
-                current_bundle, attempts = _run_step9_with_retries(
-                    current_bundle,
-                    seed_notes=notes,
-                    max_retries=args.step9_max_retries,
-                )
-            else:
-                continue
-
-            final_passed = bool(attempts[-1]["passed"]) if attempts else False
-            records.append(
-                {
-                    "step": step,
-                    "step_name": STEP_NAME_MAP.get(step, f"Step{step}"),
-                    "requested_by_plan": requested,
-                    "triggered_by_dependency": not requested,
-                    "revision_notes": notes,
-                    "attempts": attempts,
-                    "final_passed": final_passed,
-                }
-            )
-            if not final_passed:
-                break
-        except Exception as exc:
-            records.append(
-                {
-                    "step": step,
-                    "step_name": STEP_NAME_MAP.get(step, f"Step{step}"),
-                    "requested_by_plan": requested,
-                    "triggered_by_dependency": not requested,
-                    "revision_notes": notes,
-                    "attempts": [],
-                    "final_passed": False,
-                    "error": f"{type(exc).__name__}: {exc}",
-                }
-            )
-            break
-
-    return current_bundle, records
+    agent = _build_step10_remediation_agent(args)
+    return agent.execute(
+        bundle=bundle,
+        step_revision_notes=step_revision_notes,
+    )
 
 
 def _remediation_plan_payload(attempt_records: List[dict]) -> dict:
