@@ -6,10 +6,10 @@ from __future__ import annotations
 
 import argparse
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 import sys
-from typing import Iterable, List, Optional
+from typing import Dict, Iterable, List, Optional
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
@@ -55,7 +55,14 @@ from src.models import (
     SublineReflow,
     ThemeCouplingNote,
 )
-from src.script_generator import Stage10SceneWritingPipeline, Stage9ExpressionSystemPipeline
+from src.script_generator import (
+    Stage10SceneWritingPipeline,
+    Stage5PressurePipeline,
+    Stage6InformationReleasePipeline,
+    Stage7EmotionTemperaturePipeline,
+    Stage8CouplingCalibrationPipeline,
+    Stage9ExpressionSystemPipeline,
+)
 
 from run_step9 import (
     Step8Bundle,
@@ -107,6 +114,319 @@ class Step9Bundle:
     segment_expression_strategies: List[SegmentExpressionStrategyRow]
     scene_expression_sheets: List[SceneExpressionSheetRow]
     consistency_report: Optional[ExpressionConsistencyReport]
+
+
+STEP_NAME_MAP: Dict[int, str] = {
+    5: "Step5 压力结构蓝图",
+    6: "Step6 信息释放表",
+    7: "Step7 情绪温度曲线",
+    8: "Step8 场景耦合校准",
+    9: "Step9 表达系统定义",
+    10: "Step10 场景骨架与压力测试",
+}
+
+
+def _unique_strings(values: Iterable[str]) -> List[str]:
+    seen: Dict[str, bool] = {}
+    result: List[str] = []
+    for raw in values:
+        value = str(raw or "").strip()
+        if not value or value in seen:
+            continue
+        seen[value] = True
+        result.append(value)
+    return result
+
+
+def _scene_ids(rows: Iterable[object], *, flag_attr: str) -> List[str]:
+    scene_ids: List[str] = []
+    for row in rows:
+        if not bool(getattr(row, flag_attr, False)):
+            continue
+        scene_id = str(getattr(row, "scene_id", "")).strip()
+        if scene_id:
+            scene_ids.append(scene_id)
+    return _unique_strings(scene_ids)
+
+
+def _scene_scope_hint(scene_ids: List[str], *, fallback: str) -> str:
+    return f"重点场景：{', '.join(scene_ids)}" if scene_ids else fallback
+
+
+def _infer_target_step_from_text(text: str) -> int:
+    normalized = str(text or "").strip().lower()
+    if not normalized:
+        return 10
+
+    explicit_markers = [
+        (10, ["step10", "step 10"]),
+        (9, ["step9", "step 9"]),
+        (8, ["step8", "step 8"]),
+        (7, ["step7", "step 7"]),
+        (6, ["step6", "step 6"]),
+        (5, ["step5", "step 5"]),
+    ]
+    for step, markers in explicit_markers:
+        if any(marker in normalized for marker in markers):
+            return step
+
+    keywords = [
+        (5, ["强度", "不可逆", "退路", "高潮", "aftershock", "collapse", "climax"]),
+        (6, ["信息", "解释", "揭露", "证据", "kip", "expository", "overload", "duplicate"]),
+        (7, ["情绪", "高温", "麻木", "共情", "温度", "dilution", "empathy", "numb"]),
+        (8, ["峰值", "耦合", "同步", "总览", "假高潮", "peak", "calibration", "alignment"]),
+        (9, ["说教", "对白", "表达", "载体", "留白", "theme action", "preachy"]),
+        (10, ["输入头", "三步行动", "硬选择", "骨架", "chain report"]),
+    ]
+    for step, words in keywords:
+        if any(word in normalized for word in words):
+            return step
+    return 10
+
+
+def _append_remediation_action(
+    actions: List[dict],
+    *,
+    issue_key: str,
+    trigger: str,
+    target_step: int,
+    modification: str,
+    source: str,
+) -> None:
+    key = (target_step, issue_key, modification.strip())
+    if not modification.strip():
+        return
+    for action in actions:
+        if (action["target_step"], action["issue_key"], action["modification"]) == key:
+            return
+    actions.append(
+        {
+            "issue_key": issue_key,
+            "trigger": trigger,
+            "target_step": target_step,
+            "target_step_name": STEP_NAME_MAP.get(target_step, f"Step{target_step}"),
+            "modification": modification.strip(),
+            "source": source,
+        }
+    )
+
+
+def _build_remediation_plan(
+    *,
+    skeleton_check,
+    pressure_check,
+    pressure_report: Optional[Step10PressureTestReport],
+) -> List[dict]:
+    actions: List[dict] = []
+
+    if pressure_report is not None:
+        info_overload_scenes = _scene_ids(
+            pressure_report.information_rows, flag_attr="high_pressure_overload"
+        )
+        duplicate_reveal_scenes = _scene_ids(
+            pressure_report.information_rows, flag_attr="duplicate_reveal"
+        )
+        expository_scenes = _scene_ids(
+            pressure_report.information_rows, flag_attr="has_expository_block"
+        )
+        dialogue_dilution_scenes = _scene_ids(
+            pressure_report.emotion_rows, flag_attr="dialogue_dilution_risk"
+        )
+        numbness_scenes = _scene_ids(
+            pressure_report.emotion_rows, flag_attr="numbness_risk"
+        )
+        preachy_scenes = _scene_ids(
+            pressure_report.theme_rows, flag_attr="preachy_dialogue_risk"
+        )
+        weak_theme_action_scenes = [
+            str(row.scene_id).strip()
+            for row in pressure_report.theme_rows
+            if not bool(row.action_expressed_theme) and str(row.scene_id).strip()
+        ]
+        weak_theme_action_scenes = _unique_strings(weak_theme_action_scenes)
+
+        if pressure_report.has_mid_section_collapse:
+            _append_remediation_action(
+                actions,
+                issue_key="mid_section_collapse",
+                trigger="pressure_report.has_mid_section_collapse=true",
+                target_step=5,
+                modification=(
+                    "在 Step5 重算中段场景强度与退路收缩，补一个“资源/制度不可逆节点”，"
+                    "确保中段不回落并在曲线图中连续上升。"
+                ),
+                source="pressure_report",
+            )
+        if pressure_report.has_early_climax:
+            _append_remediation_action(
+                actions,
+                issue_key="early_climax",
+                trigger="pressure_report.has_early_climax=true",
+                target_step=5,
+                modification=(
+                    "在 Step5 调整峰值位置：将当前峰值前置场景降级为“假高潮”，把终局峰值推迟到末段，"
+                    "同步提高后段不可逆代价。"
+                ),
+                source="pressure_report",
+            )
+        if pressure_report.has_post_climax_no_aftershock:
+            _append_remediation_action(
+                actions,
+                issue_key="post_climax_no_aftershock",
+                trigger="pressure_report.has_post_climax_no_aftershock=true",
+                target_step=5,
+                modification=(
+                    "在 Step5 增加高潮后余震节点（债务追偿/制度执行/关系断裂），"
+                    "避免高潮后立即泄压。"
+                ),
+                source="pressure_report",
+            )
+        if pressure_report.has_expository_segments:
+            _append_remediation_action(
+                actions,
+                issue_key="expository_segments",
+                trigger="pressure_report.has_expository_segments=true",
+                target_step=6,
+                modification=(
+                    "在 Step6 将解释段改为行动证据或代价落地；"
+                    f"{_scene_scope_hint(expository_scenes, fallback='重点场景：高压解释段')} 每场最多保留一个解释锚点。"
+                ),
+                source="pressure_report",
+            )
+        if pressure_report.has_high_pressure_info_overload:
+            _append_remediation_action(
+                actions,
+                issue_key="high_pressure_info_overload",
+                trigger="pressure_report.has_high_pressure_info_overload=true",
+                target_step=6,
+                modification=(
+                    "在 Step6 对高压场执行“单场单主证据”裁剪，拆掉并发说明；"
+                    f"{_scene_scope_hint(info_overload_scenes, fallback='重点场景：主链高压场')} 仅保留一条会改变选择空间的信息。"
+                ),
+                source="pressure_report",
+            )
+        if pressure_report.has_duplicate_revelations:
+            _append_remediation_action(
+                actions,
+                issue_key="duplicate_revelations",
+                trigger="pressure_report.has_duplicate_revelations=true",
+                target_step=6,
+                modification=(
+                    "在 Step6 重排 KIP：重复揭露改为“前置提示 + 后置推翻”两段式，"
+                    f"{_scene_scope_hint(duplicate_reveal_scenes, fallback='重点场景：重复揭露段')} 每场信息功能必须不同。"
+                ),
+                source="pressure_report",
+            )
+        if pressure_report.has_dialogue_dilution:
+            _append_remediation_action(
+                actions,
+                issue_key="dialogue_dilution",
+                trigger="pressure_report.has_dialogue_dilution=true",
+                target_step=7,
+                modification=(
+                    "在 Step7 降低对白承载比例，改用停顿、空间压迫和动作升级表达情绪；"
+                    f"{_scene_scope_hint(dialogue_dilution_scenes, fallback='重点场景：对白冲淡段')} 需补“动作化情绪证据”。"
+                ),
+                source="pressure_report",
+            )
+        if pressure_report.has_continuous_high_temp_numbness:
+            _append_remediation_action(
+                actions,
+                issue_key="continuous_high_temp_numbness",
+                trigger="pressure_report.has_continuous_high_temp_numbness=true",
+                target_step=7,
+                modification=(
+                    "在 Step7 对连续高温段插入冷缓冲并标注释放目标，"
+                    f"{_scene_scope_hint(numbness_scenes, fallback='重点场景：高温连续段')} 至少插入一场低温高同理停顿。"
+                ),
+                source="pressure_report",
+            )
+        if not pressure_report.empathy_peak_holdable:
+            _append_remediation_action(
+                actions,
+                issue_key="empathy_peak_not_holdable",
+                trigger="pressure_report.empathy_peak_holdable=false",
+                target_step=7,
+                modification=(
+                    "在 Step7 重写共情峰值场景的停驻设计（删解释、加脆弱动作、延长留白），"
+                    "确保峰值后观众情绪不被信息打断。"
+                ),
+                source="pressure_report",
+            )
+        if not pressure_report.theme_action_expression_ok:
+            _append_remediation_action(
+                actions,
+                issue_key="theme_action_expression_not_ok",
+                trigger="pressure_report.theme_action_expression_ok=false",
+                target_step=9,
+                modification=(
+                    "在 Step9 把主题表达改为“动作+代价”语法，移除观点口播，"
+                    f"{_scene_scope_hint(weak_theme_action_scenes, fallback='重点场景：主题表达薄弱段')} 必须给出可见代价。"
+                ),
+                source="pressure_report",
+            )
+        if pressure_report.has_preachy_dialogue:
+            _append_remediation_action(
+                actions,
+                issue_key="preachy_dialogue",
+                trigger="pressure_report.has_preachy_dialogue=true",
+                target_step=9,
+                modification=(
+                    "在 Step9 清理说教句，改成命令式短语+镜头动作表达；"
+                    f"{_scene_scope_hint(preachy_scenes, fallback='重点场景：说教对白段')} 对白仅保留施压/交换/伪装功能。"
+                ),
+                source="pressure_report",
+            )
+        if not pressure_report.ending_rewrites_opening:
+            _append_remediation_action(
+                actions,
+                issue_key="ending_not_rewriting_opening",
+                trigger="pressure_report.ending_rewrites_opening=false",
+                target_step=8,
+                modification=(
+                    "在 Step8 重新校准闭环节点，明确“开场假设 -> 终局重写”的回声关系，"
+                    "并把闭环差异落到场景总览矩阵的主题列。"
+                ),
+                source="pressure_report",
+            )
+
+        for idx, note in enumerate(pressure_report.mandatory_fix_actions or [], start=1):
+            target_step = _infer_target_step_from_text(note)
+            _append_remediation_action(
+                actions,
+                issue_key=f"mandatory_fix_{idx}",
+                trigger="pressure_report.mandatory_fix_actions",
+                target_step=target_step,
+                modification=f"在 {STEP_NAME_MAP.get(target_step, f'Step{target_step}')} 执行：{str(note).strip()}",
+                source="pressure_report.mandatory_fix_actions",
+            )
+
+    for idx, note in enumerate(getattr(pressure_check, "retry_suggestions", []) or [], start=1):
+        target_step = _infer_target_step_from_text(note)
+        _append_remediation_action(
+            actions,
+            issue_key=f"pressure_retry_{idx}",
+            trigger="pressure_self_check.retry_suggestions",
+            target_step=target_step,
+            modification=f"在 {STEP_NAME_MAP.get(target_step, f'Step{target_step}')} 执行：{str(note).strip()}",
+            source="pressure_self_check.retry_suggestions",
+        )
+
+    for idx, note in enumerate(getattr(skeleton_check, "retry_suggestions", []) or [], start=1):
+        target_step = _infer_target_step_from_text(note)
+        _append_remediation_action(
+            actions,
+            issue_key=f"skeleton_retry_{idx}",
+            trigger="self_check.retry_suggestions",
+            target_step=target_step,
+            modification=f"在 {STEP_NAME_MAP.get(target_step, f'Step{target_step}')} 执行：{str(note).strip()}",
+            source="self_check.retry_suggestions",
+        )
+
+    ordered_actions = sorted(actions, key=lambda x: (int(x["target_step"]), str(x["issue_key"])))
+    for idx, action in enumerate(ordered_actions, start=1):
+        action["action_id"] = f"A{idx:02d}"
+    return ordered_actions
 
 
 def _write_text(path: Path, text: str) -> None:
@@ -390,6 +710,10 @@ def _run_step9_from_step8_bundle(bundle: Step8Bundle, *, max_retries: int) -> St
             break
         revision_notes = list(artifacts.self_check.retry_suggestions)
 
+    return _bundle_from_step9_artifacts(artifacts)
+
+
+def _bundle_from_step9_artifacts(artifacts) -> Step9Bundle:
     return Step9Bundle(
         user_input=artifacts.user_input,
         analysis=artifacts.analysis,
@@ -431,6 +755,475 @@ def _run_step9_from_step8_bundle(bundle: Step8Bundle, *, max_retries: int) -> St
         scene_expression_sheets=list(artifacts.scene_expression_sheets),
         consistency_report=artifacts.consistency_report,
     )
+
+
+def _run_step5_with_retries(
+    bundle: Step9Bundle,
+    *,
+    seed_notes: List[str],
+    max_retries: int,
+):
+    pipeline = Stage5PressurePipeline()
+    revision_notes = _unique_strings(seed_notes)
+    attempts: List[dict] = []
+    artifacts = None
+
+    for attempt in range(max(0, int(max_retries)) + 1):
+        used_notes = list(revision_notes)
+        artifacts = pipeline.run(
+            bundle.user_input,
+            analysis=bundle.analysis,
+            card=bundle.card,
+            conflict_matrix=bundle.conflict_matrix,
+            character_matrix=bundle.character_matrix,
+            dependency_arrows=bundle.dependency_arrows,
+            axes=bundle.axes,
+            scenes=bundle.scenes,
+            causal_cards=bundle.causal_cards,
+            hooks=bundle.hooks,
+            candidate_edges=bundle.candidate_edges,
+            weak_edges=bundle.weak_edges,
+            main_chain=bundle.main_chain,
+            subline_reflows=bundle.subline_reflows,
+            node_table=bundle.node_table,
+            revision_notes=used_notes,
+        )
+        check = artifacts.self_check
+        attempts.append(
+            {
+                "attempt": attempt + 1,
+                "passed": bool(check.passed),
+                "revision_notes_used": used_notes,
+                "notes": list(check.notes),
+                "retry_suggestions": list(check.retry_suggestions),
+            }
+        )
+        if check.passed:
+            break
+        revision_notes = _unique_strings(check.retry_suggestions)
+
+    updated_bundle = replace(
+        bundle,
+        intensity_rows=list(artifacts.intensity_rows),
+        retreat_map=list(artifacts.retreat_map),
+        irreversible_nodes=list(artifacts.irreversible_nodes),
+        rhythm_plan=artifacts.rhythm_plan,
+        amplifier_log=list(artifacts.amplifier_log),
+        emotion_map=list(artifacts.emotion_map),
+    )
+    return updated_bundle, attempts
+
+
+def _run_step6_with_retries(
+    bundle: Step9Bundle,
+    *,
+    seed_notes: List[str],
+    max_retries: int,
+):
+    pipeline = Stage6InformationReleasePipeline()
+    revision_notes = _unique_strings(seed_notes)
+    attempts: List[dict] = []
+    artifacts = None
+
+    for attempt in range(max(0, int(max_retries)) + 1):
+        used_notes = list(revision_notes)
+        artifacts = pipeline.run(
+            bundle.user_input,
+            analysis=bundle.analysis,
+            card=bundle.card,
+            conflict_matrix=bundle.conflict_matrix,
+            character_matrix=bundle.character_matrix,
+            dependency_arrows=bundle.dependency_arrows,
+            axes=bundle.axes,
+            scenes=bundle.scenes,
+            causal_cards=bundle.causal_cards,
+            hooks=bundle.hooks,
+            candidate_edges=bundle.candidate_edges,
+            weak_edges=bundle.weak_edges,
+            main_chain=bundle.main_chain,
+            subline_reflows=bundle.subline_reflows,
+            node_table=bundle.node_table,
+            intensity_rows=bundle.intensity_rows,
+            retreat_map=bundle.retreat_map,
+            irreversible_nodes=bundle.irreversible_nodes,
+            rhythm_plan=bundle.rhythm_plan,
+            amplifier_log=bundle.amplifier_log,
+            emotion_map=bundle.emotion_map,
+            revision_notes=used_notes,
+        )
+        check = artifacts.self_check
+        attempts.append(
+            {
+                "attempt": attempt + 1,
+                "passed": bool(check.passed),
+                "revision_notes_used": used_notes,
+                "notes": list(check.notes),
+                "retry_suggestions": list(check.retry_suggestions),
+            }
+        )
+        if check.passed:
+            break
+        revision_notes = _unique_strings(check.retry_suggestions)
+
+    updated_bundle = replace(
+        bundle,
+        cognitive_objects=list(artifacts.cognitive_objects),
+        kips=list(artifacts.kips),
+        kip_question_map=list(artifacts.kip_question_map),
+        information_release_table=list(artifacts.information_release_table),
+        mislead_overturn_map=list(artifacts.mislead_overturn_map),
+    )
+    return updated_bundle, attempts
+
+
+def _run_step7_with_retries(
+    bundle: Step9Bundle,
+    *,
+    seed_notes: List[str],
+    max_retries: int,
+):
+    pipeline = Stage7EmotionTemperaturePipeline()
+    revision_notes = _unique_strings(seed_notes)
+    attempts: List[dict] = []
+    artifacts = None
+
+    for attempt in range(max(0, int(max_retries)) + 1):
+        used_notes = list(revision_notes)
+        artifacts = pipeline.run(
+            bundle.user_input,
+            analysis=bundle.analysis,
+            card=bundle.card,
+            conflict_matrix=bundle.conflict_matrix,
+            character_matrix=bundle.character_matrix,
+            dependency_arrows=bundle.dependency_arrows,
+            axes=bundle.axes,
+            scenes=bundle.scenes,
+            causal_cards=bundle.causal_cards,
+            hooks=bundle.hooks,
+            candidate_edges=bundle.candidate_edges,
+            weak_edges=bundle.weak_edges,
+            main_chain=bundle.main_chain,
+            subline_reflows=bundle.subline_reflows,
+            node_table=bundle.node_table,
+            intensity_rows=bundle.intensity_rows,
+            retreat_map=bundle.retreat_map,
+            irreversible_nodes=bundle.irreversible_nodes,
+            rhythm_plan=bundle.rhythm_plan,
+            amplifier_log=bundle.amplifier_log,
+            emotion_map=bundle.emotion_map,
+            cognitive_objects=bundle.cognitive_objects,
+            kips=bundle.kips,
+            kip_question_map=bundle.kip_question_map,
+            information_release_table=bundle.information_release_table,
+            mislead_overturn_map=bundle.mislead_overturn_map,
+            revision_notes=used_notes,
+        )
+        check = artifacts.self_check
+        attempts.append(
+            {
+                "attempt": attempt + 1,
+                "passed": bool(check.passed),
+                "revision_notes_used": used_notes,
+                "notes": list(check.notes),
+                "retry_suggestions": list(check.retry_suggestions),
+            }
+        )
+        if check.passed:
+            break
+        revision_notes = _unique_strings(check.retry_suggestions)
+
+    updated_bundle = replace(
+        bundle,
+        emotion_rows=list(artifacts.emotion_rows),
+        curve_plan=artifacts.curve_plan,
+    )
+    return updated_bundle, attempts
+
+
+def _run_step8_with_retries(
+    bundle: Step9Bundle,
+    *,
+    seed_notes: List[str],
+    max_retries: int,
+):
+    pipeline = Stage8CouplingCalibrationPipeline()
+    revision_notes = _unique_strings(seed_notes)
+    attempts: List[dict] = []
+    artifacts = None
+
+    for attempt in range(max(0, int(max_retries)) + 1):
+        used_notes = list(revision_notes)
+        artifacts = pipeline.run(
+            bundle.user_input,
+            analysis=bundle.analysis,
+            card=bundle.card,
+            conflict_matrix=bundle.conflict_matrix,
+            character_matrix=bundle.character_matrix,
+            dependency_arrows=bundle.dependency_arrows,
+            axes=bundle.axes,
+            scenes=bundle.scenes,
+            causal_cards=bundle.causal_cards,
+            hooks=bundle.hooks,
+            candidate_edges=bundle.candidate_edges,
+            weak_edges=bundle.weak_edges,
+            main_chain=bundle.main_chain,
+            subline_reflows=bundle.subline_reflows,
+            node_table=bundle.node_table,
+            intensity_rows=bundle.intensity_rows,
+            retreat_map=bundle.retreat_map,
+            irreversible_nodes=bundle.irreversible_nodes,
+            rhythm_plan=bundle.rhythm_plan,
+            amplifier_log=bundle.amplifier_log,
+            emotion_map=bundle.emotion_map,
+            cognitive_objects=bundle.cognitive_objects,
+            kips=bundle.kips,
+            kip_question_map=bundle.kip_question_map,
+            information_release_table=bundle.information_release_table,
+            mislead_overturn_map=bundle.mislead_overturn_map,
+            emotion_rows=bundle.emotion_rows,
+            curve_plan=bundle.curve_plan,
+            revision_notes=used_notes,
+        )
+        check = artifacts.self_check
+        attempts.append(
+            {
+                "attempt": attempt + 1,
+                "passed": bool(check.passed),
+                "revision_notes_used": used_notes,
+                "notes": list(check.notes),
+                "retry_suggestions": list(check.retry_suggestions),
+            }
+        )
+        if check.passed:
+            break
+        revision_notes = _unique_strings(check.retry_suggestions)
+
+    updated_bundle = replace(
+        bundle,
+        scene_overview_matrix=list(artifacts.scene_overview_matrix),
+        peak_alignment_report=artifacts.peak_alignment_report,
+        high_pressure_load_fixes=list(artifacts.high_pressure_load_fixes),
+        retreat_emotion_sync_records=list(artifacts.retreat_emotion_sync_records),
+        info_misalignment_design=list(artifacts.info_misalignment_design),
+        theme_coupling_notes=list(artifacts.theme_coupling_notes),
+        climax_structure_confirmation=artifacts.climax_structure_confirmation,
+    )
+    return updated_bundle, attempts
+
+
+def _run_step9_with_retries(
+    bundle: Step9Bundle,
+    *,
+    seed_notes: List[str],
+    max_retries: int,
+):
+    pipeline = Stage9ExpressionSystemPipeline()
+    revision_notes = _unique_strings(seed_notes)
+    attempts: List[dict] = []
+    artifacts = None
+
+    for attempt in range(max(0, int(max_retries)) + 1):
+        used_notes = list(revision_notes)
+        artifacts = pipeline.run(
+            bundle.user_input,
+            analysis=bundle.analysis,
+            card=bundle.card,
+            conflict_matrix=bundle.conflict_matrix,
+            character_matrix=bundle.character_matrix,
+            dependency_arrows=bundle.dependency_arrows,
+            axes=bundle.axes,
+            scenes=bundle.scenes,
+            causal_cards=bundle.causal_cards,
+            hooks=bundle.hooks,
+            candidate_edges=bundle.candidate_edges,
+            weak_edges=bundle.weak_edges,
+            main_chain=bundle.main_chain,
+            subline_reflows=bundle.subline_reflows,
+            node_table=bundle.node_table,
+            intensity_rows=bundle.intensity_rows,
+            retreat_map=bundle.retreat_map,
+            irreversible_nodes=bundle.irreversible_nodes,
+            rhythm_plan=bundle.rhythm_plan,
+            amplifier_log=bundle.amplifier_log,
+            emotion_map=bundle.emotion_map,
+            cognitive_objects=bundle.cognitive_objects,
+            kips=bundle.kips,
+            kip_question_map=bundle.kip_question_map,
+            information_release_table=bundle.information_release_table,
+            mislead_overturn_map=bundle.mislead_overturn_map,
+            emotion_rows=bundle.emotion_rows,
+            curve_plan=bundle.curve_plan,
+            scene_overview_matrix=bundle.scene_overview_matrix,
+            peak_alignment_report=bundle.peak_alignment_report,
+            high_pressure_load_fixes=bundle.high_pressure_load_fixes,
+            retreat_emotion_sync_records=bundle.retreat_emotion_sync_records,
+            info_misalignment_design=bundle.info_misalignment_design,
+            theme_coupling_notes=bundle.theme_coupling_notes,
+            climax_structure_confirmation=bundle.climax_structure_confirmation,
+            revision_notes=used_notes,
+        )
+        check = artifacts.self_check
+        attempts.append(
+            {
+                "attempt": attempt + 1,
+                "passed": bool(check.passed),
+                "revision_notes_used": used_notes,
+                "notes": list(check.notes),
+                "retry_suggestions": list(check.retry_suggestions),
+            }
+        )
+        if check.passed:
+            break
+        revision_notes = _unique_strings(check.retry_suggestions)
+
+    return _bundle_from_step9_artifacts(artifacts), attempts
+
+
+def _step_revision_notes_from_plan(remediation_plan: List[dict]) -> Dict[int, List[str]]:
+    grouped: Dict[int, List[str]] = {}
+    for action in remediation_plan:
+        step = int(action.get("target_step", 10))
+        if step < 5 or step > 9:
+            continue
+        grouped.setdefault(step, [])
+        grouped[step].append(str(action.get("modification", "")).strip())
+
+    return {step: _unique_strings(notes) for step, notes in grouped.items()}
+
+
+def _build_next_step10_revision_notes(
+    *,
+    combined_retry_suggestions: List[str],
+    remediation_plan: List[dict],
+    executed_step_reruns: List[dict],
+) -> List[str]:
+    step10_action_notes = [
+        str(action.get("modification", "")).strip()
+        for action in remediation_plan
+        if int(action.get("target_step", 10)) == 10
+    ]
+    upstream_steps = [
+        f"Step{int(item.get('step'))}"
+        for item in executed_step_reruns
+        if bool(item.get("final_passed", False))
+    ]
+    notes: List[str] = []
+    if upstream_steps:
+        notes.append(
+            "已按修复建议重跑上游步骤："
+            + " -> ".join(_unique_strings(upstream_steps))
+            + "，请基于新产物重新生成 Step10。"
+        )
+    notes.extend(step10_action_notes)
+
+    inferred_step10 = [
+        s for s in combined_retry_suggestions if _infer_target_step_from_text(s) == 10
+    ]
+    notes.extend(inferred_step10)
+    if not notes:
+        notes.extend(combined_retry_suggestions)
+    return _unique_strings(notes)
+
+
+def _execute_targeted_reruns(
+    *,
+    bundle: Step9Bundle,
+    step_revision_notes: Dict[int, List[str]],
+    args,
+) -> tuple[Step9Bundle, List[dict]]:
+    if not step_revision_notes:
+        return bundle, []
+
+    run_order_start = min(step_revision_notes.keys())
+    run_order = list(range(run_order_start, 10))
+    records: List[dict] = []
+    current_bundle = bundle
+
+    for step in run_order:
+        requested = step in step_revision_notes
+        notes = list(step_revision_notes.get(step, []))
+        if not notes and step > run_order_start:
+            notes = [f"承接 Step{step - 1} 修复结果，重建 Step{step} 以保持链路一致。"]
+
+        try:
+            if step == 5:
+                current_bundle, attempts = _run_step5_with_retries(
+                    current_bundle,
+                    seed_notes=notes,
+                    max_retries=args.step5_max_retries,
+                )
+            elif step == 6:
+                current_bundle, attempts = _run_step6_with_retries(
+                    current_bundle,
+                    seed_notes=notes,
+                    max_retries=args.step6_max_retries,
+                )
+            elif step == 7:
+                current_bundle, attempts = _run_step7_with_retries(
+                    current_bundle,
+                    seed_notes=notes,
+                    max_retries=args.step7_max_retries,
+                )
+            elif step == 8:
+                current_bundle, attempts = _run_step8_with_retries(
+                    current_bundle,
+                    seed_notes=notes,
+                    max_retries=args.step8_max_retries,
+                )
+            elif step == 9:
+                current_bundle, attempts = _run_step9_with_retries(
+                    current_bundle,
+                    seed_notes=notes,
+                    max_retries=args.step9_max_retries,
+                )
+            else:
+                continue
+
+            final_passed = bool(attempts[-1]["passed"]) if attempts else False
+            records.append(
+                {
+                    "step": step,
+                    "step_name": STEP_NAME_MAP.get(step, f"Step{step}"),
+                    "requested_by_plan": requested,
+                    "triggered_by_dependency": not requested,
+                    "revision_notes": notes,
+                    "attempts": attempts,
+                    "final_passed": final_passed,
+                }
+            )
+            if not final_passed:
+                break
+        except Exception as exc:
+            records.append(
+                {
+                    "step": step,
+                    "step_name": STEP_NAME_MAP.get(step, f"Step{step}"),
+                    "requested_by_plan": requested,
+                    "triggered_by_dependency": not requested,
+                    "revision_notes": notes,
+                    "attempts": [],
+                    "final_passed": False,
+                    "error": f"{type(exc).__name__}: {exc}",
+                }
+            )
+            break
+
+    return current_bundle, records
+
+
+def _remediation_plan_payload(attempt_records: List[dict]) -> dict:
+    attempts: List[dict] = []
+    for record in attempt_records:
+        attempts.append(
+            {
+                "attempt": record.get("attempt"),
+                "passed": record.get("passed"),
+                "remediation_plan": record.get("remediation_plan", []),
+                "executed_step_reruns": record.get("executed_step_reruns", []),
+                "bundle_updated": bool(record.get("bundle_updated", False)),
+            }
+        )
+    return {"attempts": attempts}
 
 
 def _validate_step9_bundle(bundle: Step9Bundle) -> None:
@@ -631,7 +1424,41 @@ def main() -> None:
         pressure_check = artifacts.pressure_self_check
         combined_passed = bool(skeleton_check.passed and pressure_check.passed)
         combined_notes = list(skeleton_check.notes) + list(pressure_check.notes)
-        combined_retry_suggestions = list(dict.fromkeys(list(skeleton_check.retry_suggestions) + list(pressure_check.retry_suggestions)))
+        combined_retry_suggestions = _unique_strings(
+            list(skeleton_check.retry_suggestions) + list(pressure_check.retry_suggestions)
+        )
+
+        remediation_plan: List[dict] = []
+        executed_step_reruns: List[dict] = []
+        bundle_updated = False
+        upstream_rerun_failed = False
+
+        if (not combined_passed) and (not args.disable_auto_revise):
+            remediation_plan = _build_remediation_plan(
+                skeleton_check=skeleton_check,
+                pressure_check=pressure_check,
+                pressure_report=artifacts.pressure_test_report,
+            )
+            step_revision_notes = _step_revision_notes_from_plan(remediation_plan)
+            if step_revision_notes:
+                bundle, executed_step_reruns = _execute_targeted_reruns(
+                    bundle=bundle,
+                    step_revision_notes=step_revision_notes,
+                    args=args,
+                )
+                bundle_updated = bool(executed_step_reruns)
+                upstream_rerun_failed = any(
+                    not bool(item.get("final_passed", False)) for item in executed_step_reruns
+                )
+                if bundle_updated and not upstream_rerun_failed:
+                    _validate_step9_bundle(bundle)
+
+            revision_notes = _build_next_step10_revision_notes(
+                combined_retry_suggestions=combined_retry_suggestions,
+                remediation_plan=remediation_plan,
+                executed_step_reruns=executed_step_reruns,
+            )
+
         attempt_records.append(
             {
                 "attempt": attempt + 1,
@@ -641,13 +1468,16 @@ def main() -> None:
                 "auto_revise_enabled": not args.disable_auto_revise,
                 "notes": combined_notes,
                 "retry_suggestions": combined_retry_suggestions,
+                "remediation_plan": remediation_plan,
+                "executed_step_reruns": executed_step_reruns,
+                "bundle_updated": bundle_updated,
+                "upstream_rerun_failed": upstream_rerun_failed,
             }
         )
         if combined_passed:
             break
-        if args.disable_auto_revise:
+        if args.disable_auto_revise or upstream_rerun_failed:
             break
-        revision_notes = combined_retry_suggestions
 
     out_cards = run_dir / "01_scene_skeleton_cards.md"
     out_chain = run_dir / "02_chain_check_report.md"
@@ -656,6 +1486,7 @@ def main() -> None:
     out_retry = run_dir / "05_retry_report.json"
     out_pressure = run_dir / "06_pressure_test_report.md"
     out_pressure_check = run_dir / "07_pressure_self_check.json"
+    out_remediation = run_dir / "08_remediation_plan.json"
 
     _write_text(out_cards, _render_scene_cards_md(artifacts.scene_skeleton_cards))
     _write_text(out_chain, _render_chain_report_md(artifacts.chain_check_report))
@@ -664,9 +1495,10 @@ def main() -> None:
     _write_text(out_retry, json.dumps(_retry_report_payload(attempt_records, max_retries), ensure_ascii=False, indent=2))
     _write_text(out_pressure, _render_pressure_test_report_md(artifacts.pressure_test_report))
     _write_text(out_pressure_check, json.dumps(artifacts.pressure_self_check.model_dump(mode="json"), ensure_ascii=False, indent=2))
+    _write_text(out_remediation, json.dumps(_remediation_plan_payload(attempt_records), ensure_ascii=False, indent=2))
 
     print(f"tmp_id: {tmp_id}")
-    _print_outputs([out_cards, out_chain, out_check, out_trace, out_retry, out_pressure, out_pressure_check])
+    _print_outputs([out_cards, out_chain, out_check, out_trace, out_retry, out_pressure, out_pressure_check, out_remediation])
 
 
 if __name__ == "__main__":

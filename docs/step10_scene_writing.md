@@ -83,7 +83,7 @@ Step10 使用模型直判（无规则兜底），包含两层：
 - has_theme_retest
 
 两层都输出 passed / notes / retry_suggestions，且在运行脚本中按“双通过”判定本轮成功。
-默认行为是：任一层未通过时，会把 `retry_suggestions` 作为修订输入自动重跑，直到双通过或达到 `--max-retries`。
+默认行为是：任一层未通过时，先生成“步骤级修复计划”（明确在哪一步改、怎么改），再自动重跑对应上游步骤（Step5~Step9，必要时按依赖链级联重跑），最后回到 Step10 重跑；直到双通过或达到 `--max-retries`。
 
 ## 运行方式
 
@@ -130,3 +130,4 @@ python scripts/run_step10.py --disable-auto-revise
 - `05_retry_report.json`
 - `06_pressure_test_report.md`
 - `07_pressure_self_check.json`
+- `08_remediation_plan.json`（每轮未通过项的步骤级修改建议与重跑执行记录）

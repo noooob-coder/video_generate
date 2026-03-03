@@ -421,7 +421,12 @@ python scripts/run_step10.py "你的灵感输入"
 python scripts/run_step10.py --max-retries 2
 ```
 
-Step10 默认会在任一自检未通过时，按 `retry_suggestions` 自动修订并重跑（直到双自检通过或达到 `--max-retries`）。
+Step10 默认会在任一自检未通过时执行“分步修复闭环”：
+- 先生成按步骤归因的修改建议（明确“在哪一步改、改什么”）
+- 再按建议定向重跑 Step5~Step9（必要时按依赖链顺序级联重跑）
+- 最后基于更新后的上游产物重跑 Step10
+
+直到双自检通过或达到 `--max-retries`。
 如需只跑一轮并关闭自动修订：
 
 ```bash
@@ -438,6 +443,7 @@ python scripts/run_step10.py --disable-auto-revise
 - `05_retry_report.json`
 - `06_pressure_test_report.md`
 - `07_pressure_self_check.json`
+- `08_remediation_plan.json`（未通过时的“修复建议 -> 对应 step 重跑记录”）
 
 Step10 细化说明见：`docs/step10_scene_writing.md`
 
