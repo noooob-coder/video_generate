@@ -7,7 +7,6 @@ from __future__ import annotations
 import argparse
 import json
 from dataclasses import dataclass
-from datetime import datetime
 from pathlib import Path
 import sys
 from typing import Iterable, List, Optional
@@ -64,6 +63,7 @@ from run_step9 import (
     _load_step8_trace,
     _run_until_step8_from_input,
 )
+from tmp_run_layout import build_step_run_dir, extract_tmp_id_from_path
 
 
 @dataclass
@@ -512,6 +512,7 @@ def main() -> None:
     parser.add_argument("--step8-trace", type=str, default=None, help="Path to Step8 trace (09_trace.json).")
     parser.add_argument("--step9-trace", type=str, default=None, help="Path to Step9 trace (06_trace.json).")
     parser.add_argument("--out-root", type=str, default="tmp/step10")
+    parser.add_argument("--tmp-id", type=str, default=None, help="26-char mixed-case alphanumeric tmp id.")
     parser.add_argument("--max-retries", type=int, default=2)
     parser.add_argument("--step9-max-retries", type=int, default=1)
     parser.add_argument("--disable-auto-revise", action="store_true", help="Disable automatic revision-and-rerun when self-check fails.")
@@ -536,6 +537,7 @@ def main() -> None:
 
     user_input = (args.user_input or "").strip()
     bundle: Optional[Step9Bundle] = None
+    tmp_id_hint = None
 
     if user_input:
         step8_bundle = _run_until_step8_from_input(user_input, args)
@@ -545,10 +547,12 @@ def main() -> None:
             p9 = Path(args.step9_trace).expanduser().resolve()
             if not p9.exists():
                 raise SystemExit(f"Step9 trace not found: {p9}")
+            tmp_id_hint = tmp_id_hint or extract_tmp_id_from_path(p9)
             bundle = _load_step9_trace(p9)
         else:
             latest9 = _find_latest_trace(Path("tmp/step9"), "06_trace.json")
             if latest9 is not None:
+                tmp_id_hint = tmp_id_hint or extract_tmp_id_from_path(latest9)
                 bundle = _load_step9_trace(latest9)
 
         if bundle is None:
@@ -556,18 +560,24 @@ def main() -> None:
                 p8 = Path(args.step8_trace).expanduser().resolve()
                 if not p8.exists():
                     raise SystemExit(f"Step8 trace not found: {p8}")
+                tmp_id_hint = tmp_id_hint or extract_tmp_id_from_path(p8)
                 step8_bundle = _load_step8_trace(p8)
             else:
                 latest8 = _find_latest_trace(Path("tmp/step8"), "09_trace.json")
                 if latest8 is None:
                     raise SystemExit("No Step9/Step8 trace found. Provide user_input or --step9-trace.")
+                tmp_id_hint = tmp_id_hint or extract_tmp_id_from_path(latest8)
                 step8_bundle = _load_step8_trace(latest8)
             bundle = _run_step9_from_step8_bundle(step8_bundle, max_retries=args.step9_max_retries)
 
     _validate_step9_bundle(bundle)
 
-    run_dir = Path(args.out_root) / datetime.now().strftime("%Y%m%d_%H%M%S")
-    run_dir.mkdir(parents=True, exist_ok=True)
+    run_dir, tmp_id = build_step_run_dir(
+        out_root=args.out_root,
+        step_name="step10",
+        tmp_id=args.tmp_id,
+        tmp_id_hint=tmp_id_hint,
+    )
 
     pipeline = Stage10SceneWritingPipeline()
     revision_notes: List[str] = []
@@ -655,6 +665,7 @@ def main() -> None:
     _write_text(out_pressure, _render_pressure_test_report_md(artifacts.pressure_test_report))
     _write_text(out_pressure_check, json.dumps(artifacts.pressure_self_check.model_dump(mode="json"), ensure_ascii=False, indent=2))
 
+    print(f"tmp_id: {tmp_id}")
     _print_outputs([out_cards, out_chain, out_check, out_trace, out_retry, out_pressure, out_pressure_check])
 
 

@@ -2,6 +2,8 @@
 
 本仓库当前仅保留“文本剧本构建”：灵感 → 概念冲突 → 人物系统 → 场景矩阵 → 因果链 → 压力结构蓝图 → 信息释放表 → 情绪温度曲线 → 场景耦合校准 → 表达系统定义 → 剧本生成/审核。
 
+`tmp` 输出统一为：`tmp/<tmp_id>/stepN/`。`tmp_id` 为 26 位数字+字母（区分大小写），默认自动生成；如果命令通过 trace 承接上一步，会自动继承该 `tmp_id`。
+
 ## Stage 1 Step 1：灵感来源分析（已实现 ✅）
 
 目标：
@@ -64,7 +66,7 @@ python scripts/run_step2.py --max-retries 2
 如果希望指定 Step1 产物：
 
 ```bash
-python scripts/run_step2.py --step1-trace tmp/step1/<timestamp>/04_trace.json
+python scripts/run_step2.py --step1-trace tmp/<tmp_id>/step1/04_trace.json
 ```
 
 对应说明：`docs/step2_character_matrix.md`
@@ -97,7 +99,7 @@ python scripts/run_step3.py --max-retries 2
 如果希望指定 Step2 产物：
 
 ```bash
-python scripts/run_step3.py --step2-trace tmp/step2/<timestamp>/06_trace.json
+python scripts/run_step3.py --step2-trace tmp/<tmp_id>/step2/06_trace.json
 ```
 
 对应说明：`docs/step3_scene_matrix.md`
@@ -127,7 +129,7 @@ python scripts/run_step4.py
 可选：显式输入前序步骤产物
 
 ```bash
-python scripts/run_step4.py --step1-trace tmp/step1/<timestamp>/04_trace.json --step2-trace tmp/step2/<timestamp>/06_trace.json --step3-trace tmp/step3/<timestamp>/04_trace.json
+python scripts/run_step4.py --step1-trace tmp/<tmp_id>/step1/04_trace.json --step2-trace tmp/<tmp_id>/step2/06_trace.json --step3-trace tmp/<tmp_id>/step3/04_trace.json
 ```
 
 说明：`run_step4.py` 会校验 `step3-trace` 中是否包含 `analysis/card/conflict_matrix/character_matrix/dependency_arrows/axes/scenes`。
@@ -169,7 +171,7 @@ python scripts/run_step5.py
 可选：显式输入前序步骤产物
 
 ```bash
-python scripts/run_step5.py --step1-trace tmp/step1/<timestamp>/04_trace.json --step2-trace tmp/step2/<timestamp>/06_trace.json --step3-trace tmp/step3/<timestamp>/04_trace.json --step4-trace tmp/step4/<timestamp>/09_trace.json
+python scripts/run_step5.py --step1-trace tmp/<tmp_id>/step1/04_trace.json --step2-trace tmp/<tmp_id>/step2/06_trace.json --step3-trace tmp/<tmp_id>/step3/04_trace.json --step4-trace tmp/<tmp_id>/step4/09_trace.json
 ```
 
 说明：`run_step5.py` 会校验 `step4-trace` 中是否包含 `analysis/card/conflict_matrix/character_matrix/dependency_arrows/axes/scenes/causal_cards/hooks/candidate_edges/main_chain/node_table`。
@@ -205,7 +207,7 @@ python scripts/run_step6.py
 可选：显式输入前序步骤产物
 
 ```bash
-python scripts/run_step6.py --step1-trace tmp/step1/<timestamp>/04_trace.json --step2-trace tmp/step2/<timestamp>/06_trace.json --step3-trace tmp/step3/<timestamp>/04_trace.json --step4-trace tmp/step4/<timestamp>/09_trace.json --step5-trace tmp/step5/<timestamp>/09_trace.json
+python scripts/run_step6.py --step1-trace tmp/<tmp_id>/step1/04_trace.json --step2-trace tmp/<tmp_id>/step2/06_trace.json --step3-trace tmp/<tmp_id>/step3/04_trace.json --step4-trace tmp/<tmp_id>/step4/09_trace.json --step5-trace tmp/<tmp_id>/step5/09_trace.json
 ```
 
 说明：`run_step6.py` 会校验 `step5-trace` 中是否包含 `analysis/card/conflict_matrix/character_matrix/dependency_arrows/axes/scenes/causal_cards/hooks/candidate_edges/main_chain/node_table/intensity_rows/retreat_map/irreversible_nodes/rhythm_plan/amplifier_log/emotion_map`。
@@ -241,7 +243,7 @@ python scripts/run_step7.py
 可选：显式输入前序步骤产物
 
 ```bash
-python scripts/run_step7.py --step1-trace tmp/step1/<timestamp>/04_trace.json --step2-trace tmp/step2/<timestamp>/06_trace.json --step3-trace tmp/step3/<timestamp>/04_trace.json --step4-trace tmp/step4/<timestamp>/09_trace.json --step5-trace tmp/step5/<timestamp>/09_trace.json --step6-trace tmp/step6/<timestamp>/07_trace.json
+python scripts/run_step7.py --step1-trace tmp/<tmp_id>/step1/04_trace.json --step2-trace tmp/<tmp_id>/step2/06_trace.json --step3-trace tmp/<tmp_id>/step3/04_trace.json --step4-trace tmp/<tmp_id>/step4/09_trace.json --step5-trace tmp/<tmp_id>/step5/09_trace.json --step6-trace tmp/<tmp_id>/step6/07_trace.json
 ```
 
 说明：`run_step7.py` 默认优先使用 `step6-trace`；若只有 `step5-trace`，会先自动补跑 Step6 再进入 Step7。
@@ -275,7 +277,7 @@ python scripts/run_step8.py
 可选：显式输入前序步骤产物
 
 ```bash
-python scripts/run_step8.py --step1-trace tmp/step1/<timestamp>/04_trace.json --step2-trace tmp/step2/<timestamp>/06_trace.json --step3-trace tmp/step3/<timestamp>/04_trace.json --step4-trace tmp/step4/<timestamp>/09_trace.json --step5-trace tmp/step5/<timestamp>/09_trace.json --step6-trace tmp/step6/<timestamp>/07_trace.json --step7-trace tmp/step7/<timestamp>/07_trace.json
+python scripts/run_step8.py --step1-trace tmp/<tmp_id>/step1/04_trace.json --step2-trace tmp/<tmp_id>/step2/06_trace.json --step3-trace tmp/<tmp_id>/step3/04_trace.json --step4-trace tmp/<tmp_id>/step4/09_trace.json --step5-trace tmp/<tmp_id>/step5/09_trace.json --step6-trace tmp/<tmp_id>/step6/07_trace.json --step7-trace tmp/<tmp_id>/step7/07_trace.json
 ```
 
 说明：`run_step8.py` 默认优先使用 `step7-trace`；若仅有 `step5/step6`，会自动补跑到 Step7 再进入 Step8。
@@ -309,7 +311,7 @@ python scripts/run_step9.py
 可选：显式输入前序步骤产物
 
 ```bash
-python scripts/run_step9.py --step1-trace tmp/step1/<timestamp>/04_trace.json --step2-trace tmp/step2/<timestamp>/06_trace.json --step3-trace tmp/step3/<timestamp>/04_trace.json --step4-trace tmp/step4/<timestamp>/09_trace.json --step5-trace tmp/step5/<timestamp>/09_trace.json --step6-trace tmp/step6/<timestamp>/07_trace.json --step7-trace tmp/step7/<timestamp>/07_trace.json --step8-trace tmp/step8/<timestamp>/09_trace.json
+python scripts/run_step9.py --step1-trace tmp/<tmp_id>/step1/04_trace.json --step2-trace tmp/<tmp_id>/step2/06_trace.json --step3-trace tmp/<tmp_id>/step3/04_trace.json --step4-trace tmp/<tmp_id>/step4/09_trace.json --step5-trace tmp/<tmp_id>/step5/09_trace.json --step6-trace tmp/<tmp_id>/step6/07_trace.json --step7-trace tmp/<tmp_id>/step7/07_trace.json --step8-trace tmp/<tmp_id>/step8/09_trace.json
 ```
 
 说明：`run_step9.py` 默认优先使用 `step8-trace`；若仅有 `step5/step6/step7`，会自动补跑到 Step8 再进入 Step9。
@@ -365,7 +367,7 @@ python scripts/run_step10.py
 
 可选：显式输入 Step9 trace
 ```bash
-python scripts/run_step10.py --step9-trace tmp/step9/<timestamp>/06_trace.json
+python scripts/run_step10.py --step9-trace tmp/<tmp_id>/step9/06_trace.json
 ```
 
 说明：`run_step10.py` 默认优先使用 `step9-trace`；若仅有 `step8-trace` 或 `user_input`，会先补跑 Step9 再进入 Step10。

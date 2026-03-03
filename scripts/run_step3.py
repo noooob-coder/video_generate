@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import argparse
 import json
-from datetime import datetime
 from pathlib import Path
 import sys
 from typing import Iterable, List, Tuple
@@ -39,6 +38,7 @@ from src.script_generator import (  # noqa: E402
     Stage2CharacterPipeline,
     Stage3SceneMatrixPipeline,
 )
+from tmp_run_layout import build_step_run_dir, extract_tmp_id_from_path, find_latest_trace  # noqa: E402
 
 
 def _write_text(path: Path, text: str) -> None:
@@ -142,14 +142,7 @@ def _print_outputs(paths: Iterable[Path]) -> None:
 
 
 def _find_latest_step2_trace(step2_root: Path) -> Path | None:
-    if not step2_root.exists():
-        return None
-    candidates = sorted([d for d in step2_root.iterdir() if d.is_dir()], key=lambda d: d.name, reverse=True)
-    for directory in candidates:
-        trace_path = directory / "06_trace.json"
-        if trace_path.exists():
-            return trace_path
-    return None
+    return find_latest_trace(step2_root, "06_trace.json")
 
 
 def _load_from_step2_trace(
@@ -214,7 +207,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Run Stage 3 scene matrix and write artifacts to tmp/.")
     parser.add_argument("user_input", nargs="?", help="User prompt. If omitted, load latest Step2 trace.")
     parser.add_argument("--step2-trace", type=str, default=None, help="Path to Step2 06_trace.json")
-    parser.add_argument("--out-root", type=str, default="tmp/step3", help="Root output dir (timestamped subdir).")
+    parser.add_argument("--out-root", type=str, default="tmp/step3", help="Tmp root or step root.")
+    parser.add_argument("--tmp-id", type=str, default=None, help="26-char mixed-case alphanumeric tmp id.")
     parser.add_argument("--axes-min", type=int, default=6, help="Minimum conflict axes.")
     parser.add_argument("--axes-max", type=int, default=12, help="Maximum conflict axes.")
     parser.add_argument("--scenes-min", type=int, default=8, help="Minimum core scenes.")
@@ -235,11 +229,13 @@ def main() -> None:
     conflict_matrix = None
     character_matrix = None
     dependency_arrows = None
+    tmp_id_hint = None
 
     if args.step2_trace:
         trace_path = Path(args.step2_trace).expanduser().resolve()
         if not trace_path.exists():
             raise SystemExit(f"Step2 trace not found: {trace_path}")
+        tmp_id_hint = extract_tmp_id_from_path(trace_path)
         user_input, analysis, card, conflict_matrix, character_matrix, dependency_arrows = _load_from_step2_trace(trace_path)
     elif user_input:
         analysis, card, conflict_matrix, character_matrix, dependency_arrows = _ensure_step2_from_input(
@@ -255,10 +251,15 @@ def main() -> None:
         latest = _find_latest_step2_trace(Path("tmp/step2"))
         if latest is None:
             raise SystemExit("No Step2 trace found. Provide user_input or --step2-trace.")
+        tmp_id_hint = extract_tmp_id_from_path(latest)
         user_input, analysis, card, conflict_matrix, character_matrix, dependency_arrows = _load_from_step2_trace(latest)
 
-    run_dir = Path(args.out_root) / datetime.now().strftime("%Y%m%d_%H%M%S")
-    run_dir.mkdir(parents=True, exist_ok=True)
+    run_dir, tmp_id = build_step_run_dir(
+        out_root=args.out_root,
+        step_name="step3",
+        tmp_id=args.tmp_id,
+        tmp_id_hint=tmp_id_hint,
+    )
 
     pipeline = Stage3SceneMatrixPipeline()
     max_retries = max(0, int(args.max_retries))
@@ -312,9 +313,9 @@ def main() -> None:
     _write_text(out_trace, trace_json)
     _write_text(out_retry, retry_report_json)
 
+    print(f"tmp_id: {tmp_id}")
     _print_outputs([out_axes, out_scenes, out_check, out_trace, out_retry])
 
 
 if __name__ == "__main__":
     main()
-

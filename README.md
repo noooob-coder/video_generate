@@ -51,11 +51,16 @@ python main.py
 
 Step 1 会生成两份规范化中间文档（命题卡/冲突矩阵），并写入 `tmp/`（默认不提交）。
 
+`tmp` 目录采用统一结构：`tmp/<tmp_id>/stepN/`。
+- `tmp_id` 为 26 位数字+字母（区分大小写）的随机 ID。
+- 未显式指定时，脚本会自动生成；若读取前序 trace，会自动继承该 trace 的 `tmp_id`。
+- 可通过 `--tmp-id <26位ID>` 显式指定，让多次命令写入同一条链路目录。
+
 ```bash
 python scripts/run_step1.py "一个程序员为了生活去跑外卖，逐渐失去自我价值感。"
 ```
 
-输出目录示例：`tmp/step1/20260206_000658/`
+输出目录示例：`tmp/<tmp_id>/step1/`
 
 ## 运行 Step 2（人物矩阵）
 
@@ -70,7 +75,7 @@ python scripts/run_step2.py
 或者显式指定 Step1 trace：
 
 ```bash
-python scripts/run_step2.py --step1-trace tmp/step1/20260301_143106/04_trace.json
+python scripts/run_step2.py --step1-trace tmp/<tmp_id>/step1/04_trace.json
 ```
 
 如需启用“未通过自检自动重试”（根据修改建议重试），可设置重试次数：
@@ -79,7 +84,7 @@ python scripts/run_step2.py --step1-trace tmp/step1/20260301_143106/04_trace.jso
 python scripts/run_step2.py --max-retries 2
 ```
 
-输出目录示例：`tmp/step2/20260301_160000/`
+输出目录示例：`tmp/<tmp_id>/step2/`
 
 ## 运行 Step 3（场景矩阵）
 
@@ -94,7 +99,7 @@ python scripts/run_step3.py
 或者显式指定 Step2 trace：
 
 ```bash
-python scripts/run_step3.py --step2-trace tmp/step2/20260301_160654/06_trace.json
+python scripts/run_step3.py --step2-trace tmp/<tmp_id>/step2/06_trace.json
 ```
 
 如需启用“未通过自检自动重试”（根据修改建议重试），可设置重试次数：
@@ -103,7 +108,7 @@ python scripts/run_step3.py --step2-trace tmp/step2/20260301_160654/06_trace.jso
 python scripts/run_step3.py --max-retries 2
 ```
 
-输出目录示例：`tmp/step3/20260301_170000/`
+输出目录示例：`tmp/<tmp_id>/step3/`
 
 ## 运行 Step 4（因果链）
 
@@ -123,7 +128,7 @@ python scripts/run_step4.py
 显式传入前序产物：
 
 ```bash
-python scripts/run_step4.py --step1-trace tmp/step1/20260301_143106/04_trace.json --step2-trace tmp/step2/20260301_160654/06_trace.json --step3-trace tmp/step3/20260301_164608/04_trace.json
+python scripts/run_step4.py --step1-trace tmp/<tmp_id>/step1/04_trace.json --step2-trace tmp/<tmp_id>/step2/06_trace.json --step3-trace tmp/<tmp_id>/step3/04_trace.json
 ```
 
 如需启用“未通过自检自动重试”：
@@ -132,7 +137,7 @@ python scripts/run_step4.py --step1-trace tmp/step1/20260301_143106/04_trace.jso
 python scripts/run_step4.py --max-retries 2
 ```
 
-输出目录示例：`tmp/step4/20260301_180000/`
+输出目录示例：`tmp/<tmp_id>/step4/`
 
 ## 运行 Step 5（压力结构蓝图）
 
@@ -155,7 +160,7 @@ python scripts/run_step5.py
 显式传入前序产物：
 
 ```bash
-python scripts/run_step5.py --step1-trace tmp/step1/20260301_143106/04_trace.json --step2-trace tmp/step2/20260301_160654/06_trace.json --step3-trace tmp/step3/20260301_164608/04_trace.json --step4-trace tmp/step4/20260301_173759/09_trace.json
+python scripts/run_step5.py --step1-trace tmp/<tmp_id>/step1/04_trace.json --step2-trace tmp/<tmp_id>/step2/06_trace.json --step3-trace tmp/<tmp_id>/step3/04_trace.json --step4-trace tmp/<tmp_id>/step4/09_trace.json
 ```
 
 如需启用“未通过自检自动重试”：
@@ -164,7 +169,7 @@ python scripts/run_step5.py --step1-trace tmp/step1/20260301_143106/04_trace.jso
 python scripts/run_step5.py --max-retries 2
 ```
 
-输出目录示例：`tmp/step5/20260302_120000/`
+输出目录示例：`tmp/<tmp_id>/step5/`
 
 ## 运行 Step 6（信息释放表）
 
@@ -184,7 +189,7 @@ python scripts/run_step6.py
 显式传入前序产物：
 
 ```bash
-python scripts/run_step6.py --step1-trace tmp/step1/20260301_143106/04_trace.json --step2-trace tmp/step2/20260301_160654/06_trace.json --step3-trace tmp/step3/20260301_164608/04_trace.json --step4-trace tmp/step4/20260301_173759/09_trace.json --step5-trace tmp/step5/20260302_145030/09_trace.json
+python scripts/run_step6.py --step1-trace tmp/<tmp_id>/step1/04_trace.json --step2-trace tmp/<tmp_id>/step2/06_trace.json --step3-trace tmp/<tmp_id>/step3/04_trace.json --step4-trace tmp/<tmp_id>/step4/09_trace.json --step5-trace tmp/<tmp_id>/step5/09_trace.json
 ```
 
 如需启用“未通过自检自动重试”：
@@ -193,7 +198,7 @@ python scripts/run_step6.py --step1-trace tmp/step1/20260301_143106/04_trace.jso
 python scripts/run_step6.py --max-retries 2
 ```
 
-输出目录示例：`tmp/step6/20260302_152456/`
+输出目录示例：`tmp/<tmp_id>/step6/`
 
 ## 运行 Step 7（情绪温度曲线）
 
@@ -214,7 +219,7 @@ python scripts/run_step7.py
 显式传入前序产物：
 
 ```bash
-python scripts/run_step7.py --step1-trace tmp/step1/20260301_143106/04_trace.json --step2-trace tmp/step2/20260301_160654/06_trace.json --step3-trace tmp/step3/20260301_164608/04_trace.json --step4-trace tmp/step4/20260301_173759/09_trace.json --step5-trace tmp/step5/20260302_145030/09_trace.json --step6-trace tmp/step6/20260302_153315/07_trace.json
+python scripts/run_step7.py --step1-trace tmp/<tmp_id>/step1/04_trace.json --step2-trace tmp/<tmp_id>/step2/06_trace.json --step3-trace tmp/<tmp_id>/step3/04_trace.json --step4-trace tmp/<tmp_id>/step4/09_trace.json --step5-trace tmp/<tmp_id>/step5/09_trace.json --step6-trace tmp/<tmp_id>/step6/07_trace.json
 ```
 
 如需启用“未通过自检自动重试”：
@@ -223,7 +228,7 @@ python scripts/run_step7.py --step1-trace tmp/step1/20260301_143106/04_trace.jso
 python scripts/run_step7.py --max-retries 2
 ```
 
-输出目录示例：`tmp/step7/20260302_160000/`
+输出目录示例：`tmp/<tmp_id>/step7/`
 
 ## 运行 Step 8（场景总览矩阵与耦合校准）
 
@@ -244,7 +249,7 @@ python scripts/run_step8.py
 显式传入前序产物：
 
 ```bash
-python scripts/run_step8.py --step1-trace tmp/step1/20260301_143106/04_trace.json --step2-trace tmp/step2/20260301_160654/06_trace.json --step3-trace tmp/step3/20260301_164608/04_trace.json --step4-trace tmp/step4/20260301_173759/09_trace.json --step5-trace tmp/step5/20260302_145030/09_trace.json --step6-trace tmp/step6/20260302_153315/07_trace.json --step7-trace tmp/step7/20260302_164543/07_trace.json
+python scripts/run_step8.py --step1-trace tmp/<tmp_id>/step1/04_trace.json --step2-trace tmp/<tmp_id>/step2/06_trace.json --step3-trace tmp/<tmp_id>/step3/04_trace.json --step4-trace tmp/<tmp_id>/step4/09_trace.json --step5-trace tmp/<tmp_id>/step5/09_trace.json --step6-trace tmp/<tmp_id>/step6/07_trace.json --step7-trace tmp/<tmp_id>/step7/07_trace.json
 ```
 
 如需启用“未通过自检自动重试”：
@@ -253,7 +258,7 @@ python scripts/run_step8.py --step1-trace tmp/step1/20260301_143106/04_trace.jso
 python scripts/run_step8.py --max-retries 2
 ```
 
-输出目录示例：`tmp/step8/20260302_190000/`
+输出目录示例：`tmp/<tmp_id>/step8/`
 
 ## 运行 Step 9（表达系统定义）
 
@@ -277,7 +282,7 @@ python scripts/run_step9.py
 显式传入前序产物：
 
 ```bash
-python scripts/run_step9.py --step1-trace tmp/step1/20260301_143106/04_trace.json --step2-trace tmp/step2/20260301_160654/06_trace.json --step3-trace tmp/step3/20260301_164608/04_trace.json --step4-trace tmp/step4/20260301_173759/09_trace.json --step5-trace tmp/step5/20260302_145030/09_trace.json --step6-trace tmp/step6/20260302_153315/07_trace.json --step7-trace tmp/step7/20260302_164543/07_trace.json --step8-trace tmp/step8/20260302_172443/09_trace.json
+python scripts/run_step9.py --step1-trace tmp/<tmp_id>/step1/04_trace.json --step2-trace tmp/<tmp_id>/step2/06_trace.json --step3-trace tmp/<tmp_id>/step3/04_trace.json --step4-trace tmp/<tmp_id>/step4/09_trace.json --step5-trace tmp/<tmp_id>/step5/09_trace.json --step6-trace tmp/<tmp_id>/step6/07_trace.json --step7-trace tmp/<tmp_id>/step7/07_trace.json --step8-trace tmp/<tmp_id>/step8/09_trace.json
 ```
 
 如需启用“未通过自检自动重试”：
@@ -286,7 +291,7 @@ python scripts/run_step9.py --step1-trace tmp/step1/20260301_143106/04_trace.jso
 python scripts/run_step9.py --max-retries 2
 ```
 
-输出目录示例：`tmp/step9/20260302_200000/`
+输出目录示例：`tmp/<tmp_id>/step9/`
 
 ## 提示词入口（Prompt Entry）
 
@@ -403,7 +408,7 @@ python scripts/run_step10.py
 
 显式指定 Step9 trace：
 ```bash
-python scripts/run_step10.py --step9-trace tmp/step9/<timestamp>/06_trace.json
+python scripts/run_step10.py --step9-trace tmp/<tmp_id>/step9/06_trace.json
 ```
 
 从用户输入直跑（自动补齐前序步骤到 Step9）：
@@ -423,7 +428,7 @@ Step10 默认会在任一自检未通过时，按 `retry_suggestions` 自动修�
 python scripts/run_step10.py --disable-auto-revise
 ```
 
-输出目录示例：`tmp/step10/20260303_120000/`
+输出目录示例：`tmp/<tmp_id>/step10/`
 
 主要产物：
 - `01_scene_skeleton_cards.md`

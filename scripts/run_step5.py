@@ -24,7 +24,6 @@ from __future__ import annotations
 
 import argparse
 import json
-from datetime import datetime
 from pathlib import Path
 import sys
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
@@ -60,6 +59,7 @@ from src.script_generator import (  # noqa: E402
     Stage4CausalityPipeline,
     Stage5PressurePipeline,
 )
+from tmp_run_layout import build_step_run_dir, extract_tmp_id_from_path, find_latest_trace  # noqa: E402
 
 
 def _write_text(path: Path, text: str) -> None:
@@ -259,14 +259,7 @@ def _print_outputs(paths: Iterable[Path]) -> None:
 
 
 def _find_latest_trace(root: Path, trace_name: str) -> Optional[Path]:
-    if not root.exists():
-        return None
-    dirs = sorted([d for d in root.iterdir() if d.is_dir()], key=lambda d: d.name, reverse=True)
-    for d in dirs:
-        t = d / trace_name
-        if t.exists():
-            return t
-    return None
+    return find_latest_trace(root, trace_name)
 
 
 def _load_step1_trace(path: Path) -> Tuple[str, InspirationAnalysis, PhilosophicalPropositionCard, ConflictRealitySliceMatrix]:
@@ -627,7 +620,8 @@ def main() -> None:
         default=None,
         help="Path to Step4 trace (09_trace.json, must include Step1~Step4 fields).",
     )
-    parser.add_argument("--out-root", type=str, default="tmp/step5", help="Root output dir (timestamped subdir).")
+    parser.add_argument("--out-root", type=str, default="tmp/step5", help="Tmp root or step root.")
+    parser.add_argument("--tmp-id", type=str, default=None, help="26-char mixed-case alphanumeric tmp id.")
     parser.add_argument("--max-retries", type=int, default=2, help="Step5 retries when self-check fails.")
 
     parser.add_argument("--slot-min", type=int, default=6, help="Used only when Step2 is run from input.")
@@ -659,6 +653,7 @@ def main() -> None:
     main_chain = None
     subline_reflows = None
     node_table = None
+    tmp_id_hint = None
 
     if user_input:
         (
@@ -701,29 +696,34 @@ def main() -> None:
             p1 = Path(args.step1_trace).expanduser().resolve()
             if not p1.exists():
                 raise SystemExit(f"Step1 trace not found: {p1}")
+            tmp_id_hint = tmp_id_hint or extract_tmp_id_from_path(p1)
             step1_payload = _load_step1_trace(p1)
 
         if args.step2_trace:
             p2 = Path(args.step2_trace).expanduser().resolve()
             if not p2.exists():
                 raise SystemExit(f"Step2 trace not found: {p2}")
+            tmp_id_hint = tmp_id_hint or extract_tmp_id_from_path(p2)
             step2_payload = _load_step2_trace(p2)
 
         if args.step3_trace:
             p3 = Path(args.step3_trace).expanduser().resolve()
             if not p3.exists():
                 raise SystemExit(f"Step3 trace not found: {p3}")
+            tmp_id_hint = tmp_id_hint or extract_tmp_id_from_path(p3)
             step3_payload = _load_step3_trace(p3)
 
         if args.step4_trace:
             p4 = Path(args.step4_trace).expanduser().resolve()
             if not p4.exists():
                 raise SystemExit(f"Step4 trace not found: {p4}")
+            tmp_id_hint = tmp_id_hint or extract_tmp_id_from_path(p4)
             step4_payload = _load_step4_trace(p4)
         else:
             latest = _find_latest_trace(Path("tmp/step4"), "09_trace.json")
             if latest is None:
                 raise SystemExit("No Step4 trace found. Provide user_input or --step4-trace.")
+            tmp_id_hint = tmp_id_hint or extract_tmp_id_from_path(latest)
             step4_payload = _load_step4_trace(latest)
 
         merged = _merge_previous_outputs(
@@ -750,8 +750,12 @@ def main() -> None:
             node_table,
         ) = merged
 
-    run_dir = Path(args.out_root) / datetime.now().strftime("%Y%m%d_%H%M%S")
-    run_dir.mkdir(parents=True, exist_ok=True)
+    run_dir, tmp_id = build_step_run_dir(
+        out_root=args.out_root,
+        step_name="step5",
+        tmp_id=args.tmp_id,
+        tmp_id_hint=tmp_id_hint,
+    )
 
     pipeline = Stage5PressurePipeline()
     max_retries = max(0, int(args.max_retries))
@@ -814,6 +818,7 @@ def main() -> None:
     _write_text(out_trace, json.dumps(_trace_payload(artifacts), ensure_ascii=False, indent=2))
     _write_text(out_retry, json.dumps(_retry_report_payload(attempt_records, max_retries), ensure_ascii=False, indent=2))
 
+    print(f"tmp_id: {tmp_id}")
     _print_outputs(
         [
             out_scores,

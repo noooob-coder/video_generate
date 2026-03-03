@@ -20,7 +20,6 @@ from __future__ import annotations
 
 import argparse
 import json
-from datetime import datetime
 from pathlib import Path
 import sys
 from typing import Iterable, List, Tuple
@@ -35,6 +34,7 @@ from src.models import (  # noqa: E402
     PhilosophicalPropositionCard,
 )
 from src.script_generator import Stage1Step1Pipeline, Stage2CharacterPipeline  # noqa: E402
+from tmp_run_layout import build_step_run_dir, extract_tmp_id_from_path, find_latest_trace  # noqa: E402
 
 
 def _write_text(path: Path, text: str) -> None:
@@ -110,14 +110,7 @@ def _render_scenes_md(artifacts) -> str:
 
 
 def _find_latest_step1_trace(step1_root: Path) -> Path | None:
-    if not step1_root.exists():
-        return None
-    candidates = sorted([d for d in step1_root.iterdir() if d.is_dir()], key=lambda d: d.name, reverse=True)
-    for directory in candidates:
-        trace_path = directory / "04_trace.json"
-        if trace_path.exists():
-            return trace_path
-    return None
+    return find_latest_trace(step1_root, "04_trace.json")
 
 
 def _load_from_trace(trace_path: Path) -> Tuple[str, InspirationAnalysis, PhilosophicalPropositionCard, ConflictRealitySliceMatrix]:
@@ -180,7 +173,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Run Stage 2 (character matrix) and write artifacts to tmp/.")
     parser.add_argument("user_input", nargs="?", help="User prompt. If omitted, load latest Step1 trace.")
     parser.add_argument("--step1-trace", type=str, default=None, help="Path to Step1 04_trace.json")
-    parser.add_argument("--out-root", type=str, default="tmp/step2", help="Root output dir (timestamped subdir).")
+    parser.add_argument("--out-root", type=str, default="tmp/step2", help="Tmp root or step root.")
+    parser.add_argument("--tmp-id", type=str, default=None, help="26-char mixed-case alphanumeric tmp id.")
     parser.add_argument("--slot-min", type=int, default=6, help="Minimum slot count.")
     parser.add_argument("--slot-max", type=int, default=10, help="Maximum slot count.")
     parser.add_argument("--seed-top-files", type=int, default=8, help="Used only when Step1 is run from input.")
@@ -193,11 +187,13 @@ def main() -> None:
     analysis = None
     card = None
     matrix = None
+    tmp_id_hint = None
 
     if args.step1_trace:
         trace_path = Path(args.step1_trace).expanduser().resolve()
         if not trace_path.exists():
             raise SystemExit(f"Step1 trace not found: {trace_path}")
+        tmp_id_hint = extract_tmp_id_from_path(trace_path)
         user_input, analysis, card, matrix = _load_from_trace(trace_path)
     elif user_input:
         analysis, card, matrix = _ensure_step1_from_input(
@@ -210,10 +206,15 @@ def main() -> None:
         latest = _find_latest_step1_trace(Path("tmp/step1"))
         if latest is None:
             raise SystemExit("No Step1 trace found. Provide user_input or --step1-trace.")
+        tmp_id_hint = extract_tmp_id_from_path(latest)
         user_input, analysis, card, matrix = _load_from_trace(latest)
 
-    run_dir = Path(args.out_root) / datetime.now().strftime("%Y%m%d_%H%M%S")
-    run_dir.mkdir(parents=True, exist_ok=True)
+    run_dir, tmp_id = build_step_run_dir(
+        out_root=args.out_root,
+        step_name="step2",
+        tmp_id=args.tmp_id,
+        tmp_id_hint=tmp_id_hint,
+    )
 
     pipeline = Stage2CharacterPipeline()
     max_retries = max(0, int(args.max_retries))
@@ -269,6 +270,7 @@ def main() -> None:
     _write_text(out_trace, trace_json)
     _write_text(out_retry, retry_report_json)
 
+    print(f"tmp_id: {tmp_id}")
     _print_outputs([out_slot, out_matrix, out_dependency, out_scenes, out_check, out_trace, out_retry])
 
 

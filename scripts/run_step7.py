@@ -13,7 +13,6 @@ from __future__ import annotations
 import argparse
 import json
 from dataclasses import dataclass
-from datetime import datetime
 from pathlib import Path
 import sys
 from typing import Iterable, List, Optional
@@ -64,6 +63,7 @@ from run_step6 import (  # noqa: E402
     _merge_previous_outputs as _merge_step5_outputs,
     _run_until_step5_from_input,
 )
+from tmp_run_layout import build_step_run_dir, extract_tmp_id_from_path  # noqa: E402
 
 
 @dataclass
@@ -491,7 +491,8 @@ def main() -> None:
     parser.add_argument("--step4-trace", type=str, default=None, help="Path to Step4 trace (09_trace.json).")
     parser.add_argument("--step5-trace", type=str, default=None, help="Path to Step5 trace (09_trace.json).")
     parser.add_argument("--step6-trace", type=str, default=None, help="Path to Step6 trace (07_trace.json).")
-    parser.add_argument("--out-root", type=str, default="tmp/step7", help="Root output dir (timestamped subdir).")
+    parser.add_argument("--out-root", type=str, default="tmp/step7", help="Tmp root or step root.")
+    parser.add_argument("--tmp-id", type=str, default=None, help="26-char mixed-case alphanumeric tmp id.")
     parser.add_argument("--max-retries", type=int, default=2, help="Step7 retries when self-check fails.")
 
     parser.add_argument("--slot-min", type=int, default=6, help="Used only when Step2 is run from input.")
@@ -512,6 +513,7 @@ def main() -> None:
 
     user_input = (args.user_input or "").strip()
     bundle: Optional[Step6Bundle] = None
+    tmp_id_hint = None
 
     if user_input:
         bundle = _run_until_step6_from_input(
@@ -543,40 +545,47 @@ def main() -> None:
             p1 = Path(args.step1_trace).expanduser().resolve()
             if not p1.exists():
                 raise SystemExit(f"Step1 trace not found: {p1}")
+            tmp_id_hint = tmp_id_hint or extract_tmp_id_from_path(p1)
             step1_payload = _load_step1_trace(p1)
 
         if args.step2_trace:
             p2 = Path(args.step2_trace).expanduser().resolve()
             if not p2.exists():
                 raise SystemExit(f"Step2 trace not found: {p2}")
+            tmp_id_hint = tmp_id_hint or extract_tmp_id_from_path(p2)
             step2_payload = _load_step2_trace(p2)
 
         if args.step3_trace:
             p3 = Path(args.step3_trace).expanduser().resolve()
             if not p3.exists():
                 raise SystemExit(f"Step3 trace not found: {p3}")
+            tmp_id_hint = tmp_id_hint or extract_tmp_id_from_path(p3)
             step3_payload = _load_step3_trace(p3)
 
         if args.step4_trace:
             p4 = Path(args.step4_trace).expanduser().resolve()
             if not p4.exists():
                 raise SystemExit(f"Step4 trace not found: {p4}")
+            tmp_id_hint = tmp_id_hint or extract_tmp_id_from_path(p4)
             step4_payload = _load_step4_trace(p4)
 
         if args.step5_trace:
             p5 = Path(args.step5_trace).expanduser().resolve()
             if not p5.exists():
                 raise SystemExit(f"Step5 trace not found: {p5}")
+            tmp_id_hint = tmp_id_hint or extract_tmp_id_from_path(p5)
             step5_payload = _load_step5_trace(p5)
 
         if args.step6_trace:
             p6 = Path(args.step6_trace).expanduser().resolve()
             if not p6.exists():
                 raise SystemExit(f"Step6 trace not found: {p6}")
+            tmp_id_hint = tmp_id_hint or extract_tmp_id_from_path(p6)
             step6_payload = _load_step6_trace(p6)
         else:
             latest6 = _find_latest_trace(Path("tmp/step6"), "07_trace.json")
             if latest6 is not None:
+                tmp_id_hint = tmp_id_hint or extract_tmp_id_from_path(latest6)
                 step6_payload = _load_step6_trace(latest6)
 
         if step6_payload is None:
@@ -584,6 +593,7 @@ def main() -> None:
                 latest5 = _find_latest_trace(Path("tmp/step5"), "09_trace.json")
                 if latest5 is None:
                     raise SystemExit("No Step6/Step5 trace found. Provide user_input or --step6-trace.")
+                tmp_id_hint = tmp_id_hint or extract_tmp_id_from_path(latest5)
                 step5_payload = _load_step5_trace(latest5)
 
             merged_step5 = _merge_step5_outputs(
@@ -600,8 +610,12 @@ def main() -> None:
 
     _validate_step6_bundle(bundle)
 
-    run_dir = Path(args.out_root) / datetime.now().strftime("%Y%m%d_%H%M%S")
-    run_dir.mkdir(parents=True, exist_ok=True)
+    run_dir, tmp_id = build_step_run_dir(
+        out_root=args.out_root,
+        step_name="step7",
+        tmp_id=args.tmp_id,
+        tmp_id_hint=tmp_id_hint,
+    )
 
     pipeline = Stage7EmotionTemperaturePipeline()
     max_retries = max(0, int(args.max_retries))
@@ -671,6 +685,7 @@ def main() -> None:
     _write_text(out_trace, json.dumps(_trace_payload(artifacts), ensure_ascii=False, indent=2))
     _write_text(out_retry, json.dumps(_retry_report_payload(attempt_records, max_retries), ensure_ascii=False, indent=2))
 
+    print(f"tmp_id: {tmp_id}")
     _print_outputs(
         [
             out_table,

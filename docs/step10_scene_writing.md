@@ -1,4 +1,4 @@
-﻿# Step10：场景写作骨架 + 结构压力测试
+# Step10：场景写作骨架 + 结构压力测试
 
 Step10 的目标：
 在进入正文剧本写作前，先把每一场压成“骨架卡”，再做一轮“结构压力测试（重跑全部曲线）”，确保文本化后结构没有被写散。
@@ -96,7 +96,7 @@ python scripts/run_step10.py
 指定 Step9 trace：
 
 ```bash
-python scripts/run_step10.py --step9-trace tmp/step9/<timestamp>/06_trace.json
+python scripts/run_step10.py --step9-trace tmp/<tmp_id>/step9/06_trace.json
 ```
 
 从用户输入直跑（自动补齐至 Step9 后进入 Step10）：
@@ -119,7 +119,9 @@ python scripts/run_step10.py --disable-auto-revise
 
 ## 产物目录
 
-默认输出：`tmp/step10/<timestamp>/`
+默认输出：`tmp/<tmp_id>/step10/`
+
+说明：`tmp_id` 为 26 位数字+字母（区分大小写）；未显式指定时自动生成，若从 Step9 trace 承接则会自动继承。
 
 - `01_scene_skeleton_cards.md`
 - `02_chain_check_report.md`

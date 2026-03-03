@@ -43,6 +43,13 @@ def _safe_read_text(path: Path) -> str:
 def _classify_artifact(path: Path) -> Tuple[str, str, str]:
     rel = path.resolve().relative_to(PROJECT_ROOT)
     parts = list(rel.parts)
+    # New layout: tmp/<tmp_id>/stepN/<artifact>
+    if len(parts) >= 4 and parts[0] == "tmp" and parts[2].startswith("step"):
+        stage = parts[2]
+        run_id = parts[1]
+        run_path = str(Path(*parts[:3]))
+        return stage, run_id, run_path
+    # Legacy layout: tmp/stepN/<timestamp>/<artifact>
     if len(parts) >= 3 and parts[0] == "tmp" and parts[1].startswith("step"):
         stage = parts[1]
         run_id = parts[2]
