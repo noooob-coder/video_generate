@@ -46,6 +46,7 @@ Step5 的目标：在“因果必然”基础上建立“压力递增”，让�
 
 3. `PressureRhythmDesigner`
 - `PressureRhythmPlanner` 负责三段结构、假高潮/真高潮、缓冲、放大器日志、情绪温度图（模型判定）
+- 节奏约束：需要在说明中显式给出“高潮动作 -> 余震机制 -> 不可逆后果”链路；若真高潮位于终局，需给出同场外部回声证据
 - 可选补充：`SceneLossAugmenter` 可用于补强损失/约束识别
 
 4. `IrreversibleNodeDesigner`
