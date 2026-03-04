@@ -467,6 +467,16 @@ emotion_temperature_scorer: |
   约束：
   - 逐场覆盖，不得漏场。
   - 情绪方向需结合场景事实，不要平均分配。
+  - 避免情绪麻木：不得出现连续3场 emotion_temperature>=4 且 is_buffer=false 且 release_degree<=1。
+  - 高温连续段（emotion_temperature>=4）中，至少每2场必须出现一次“释放/转向”：
+    - is_buffer=true，或
+    - release_degree>=2，或
+    - emotion_direction 相对前场发生变化。
+  - 任何连续3场内，emotion_direction 不能全部相同；emotion_target 不能全部相同。
+  - 优先在中段（强度3-4）安排至少1个“低温蓄压或冷爆点”（is_buffer=true 或 release_degree>=2）。
+  - 必须在全场序列中段（约30%-70%位置）至少出现1行满足：is_buffer=true 且 emotion_temperature<=3 且 release_degree>=2。
+  - 情绪峰值场（emotion_temperature=5）必须出现在该“中段缓冲行”之后，确保形成“缓冲后再升压”。
+  - 输出前先做“模型自检并回改”：若命中上述麻木风险，先重写相关行再输出 JSON。
 
   输出必须是 JSON（不要额外文字）：
   {
@@ -503,6 +513,12 @@ emotion_rhythm_designer: |
   - 至少两次逆转。
   - 明确共情峰值。
   - 解释如何避免连续高温麻木。
+  - 必须给出至少一个可执行的“抗麻木节奏动作”（写入 numb_segment_notes），格式建议：`Sx->Sy：加入___，让观众从___转为___`。
+  - 若检测到连续高温段，numb_segment_notes 不能只写风险描述，必须写对应修复动作与落点场景。
+  - rhythm_explanation 里必须明确“高压-缓冲-再升压”的具体场景顺序，不能只写抽象总结。
+  - opening_emotion / ending_emotion / echo_note / rhythm_explanation 不能为空字符串。
+  - reversal_points 至少2个，且每个场景ID必须来自输入 rows 的 scene_id。
+  - empathy_peak_scene 必须来自输入 rows 的 scene_id。
 
   输出必须是 JSON（不要额外文字）：
   {

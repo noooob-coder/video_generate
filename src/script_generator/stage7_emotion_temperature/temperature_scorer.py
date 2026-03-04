@@ -32,7 +32,17 @@ class SceneEmotionTemperatureScorer:
             return []
 
         system_prompt = self._prompt_manager.get("emotion_temperature_scorer")
-        user_prompt = "场景输入（按主链顺序）：\n" f"{json.dumps(list(scene_payloads), ensure_ascii=False)}\n"
+        user_prompt = (
+            "场景输入（按主链顺序）：\n"
+            "本轮硬约束（必须满足）：\n"
+            "1) 不得出现连续3场 emotion_temperature>=4 且 is_buffer=false 且 release_degree<=1。\n"
+            "2) 高温连续段（emotion_temperature>=4）至少每2场要出现一次释放/转向：is_buffer=true 或 release_degree>=2 或 emotion_direction改变。\n"
+            "3) 任意连续3场 emotion_direction 不能全同，emotion_target 不能全同。\n"
+            "4) 必须在中段（约30%-70%位置）至少放置1行：is_buffer=true 且 emotion_temperature<=3 且 release_degree>=2。\n"
+            "5) emotion_temperature=5 的峰值场必须晚于这条中段缓冲行。\n"
+            "6) 输出前先自行检查并回改不合格行，再输出最终 JSON。\n"
+            f"{json.dumps(list(scene_payloads), ensure_ascii=False)}\n"
+        )
         if revision_notes:
             user_prompt += (
                 "\n上一轮修改建议：\n"

@@ -206,6 +206,8 @@ python scripts/run_step6.py --max-retries 2
 
 Step 7 从“信息释放”切到“观众心理压强轨迹”，输出逐场情绪温度、呼吸结构、逆转点与共情/错位地图。
 Step 7 自检为模型直判（无规则兜底）。
+Step7 提示词已增量强化“抗麻木”约束：生成阶段默认限制连续高温同质段，并强制给出可执行的缓冲/转向动作，降低 `avoids_emotion_numb_segment=false` 概率。
+Step7 进一步要求中段必须出现可见缓冲行（`is_buffer=true` 且低温高释放），并要求峰值晚于缓冲点，避免后段连续高压同质化。
 
 Step 7 输入应包含前序步骤产物（Step1~Step6）：
 - 可显式传入：`--step1-trace --step2-trace --step3-trace --step4-trace --step5-trace --step6-trace`
