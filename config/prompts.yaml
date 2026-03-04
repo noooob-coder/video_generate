@@ -323,10 +323,17 @@ causal_hook_generator: |
       - 最后一场 unresolved_need 必须严格匹配模板前缀：`本场结束后，必须解决的问题是：如何处理`（后接外部后果对象）。
       - 最后一场 unresolved_need 推荐固定模板（优先使用）：`本场结束后，必须解决的问题是：如何处理已经生效的外部后果并承担执行代价。`
   - 每个 unresolved_need 只允许一个主问题，禁止并发堆叠两个以上结论。
+  - 桥接触发锚点约束（与 Step10 overall_deformation_risk 对齐）：
+    - trigger_hook 必须使用“触发条件=...；证据锚=...”格式；证据锚至少包含“对象+时间戳或编号”之一。
+    - 若 world_state_hook/debt_hook 出现“触达/签收/结案/清退/冻结/升级流程”等外溢后果词，trigger_hook 必须明确对应门槛（如逾期、签收状态、回执状态）与触发顺序。
+    - unresolved_need 禁止只写抽象“立刻决断/立刻止损”，必须点名一个具体触发条件对象（谁/哪条规则/哪个编号）。
+    - 倒数第2场与最后一场 unresolved_need 必须形成“决断触发 -> 后果处理”的对象连续性（同一对象词至少复现一次）。
   - 输出前必须做“后段分工自检并回改”（在脑内执行，不输出自检文本）：
     - 检查1：倒数第2场 unresolved_need 含决断词（要不要/是否/必须立刻）。
     - 检查2：最后一场 unresolved_need 以“如何处理/如何承担/如何止损/如何收束”开头，且不含“要不要/是否/选择”。
     - 检查3：最后一场 world_state_hook 含可验证外部回声词（执行/生效/冻结/失效/公开/结案/清退/扣押/停用）。
+    - 检查4：每场 trigger_hook 同时包含“触发条件=”与“证据锚=”。
+    - 检查5：倒数第2场与最后一场 unresolved_need 至少共享一个后果对象词（如家人/账户/工单/权限）。
     - 任一检查不通过，先重写后段 2 场，再输出最终 JSON。
 
   输出必须是 JSON（不要额外文字）：
@@ -381,7 +388,16 @@ causal_edge_builder: |
     - 自检A：从 S1 按“同一起点最高分优先”走 4 跳，是否能到倒数第2或倒数第3场。
     - 自检B：最终场入边是否至少有一条 target_need=余震后果处理 的强边（>=2）。
     - 自检C：是否避免“仅相邻平推 + 最后强拼终局”。
+    - 自检D：所有跨场强边（to_scene-from_scene>=2 且 strength_score>=2）是否同时满足“规则词+证据锚+时间锚”。
     - 任一不通过，重写相关边分数与 target_need 后再输出。
+  - 桥接证据硬约束（与 Step10 overall_deformation_risk 对齐）：
+    - 对所有跨场强边（to_scene-from_scene>=2 且 strength_score>=2）：
+      - hook_used 必须同时包含“触发规则词（逾期/签收/结案/触达/冻结/清退）”与“证据锚（对象+时间戳或编号）”。
+      - target_need 必须写成“处理某条具体触发条件/证据缺口”，不得只写“立刻决定/立刻止损”。
+      - hook_used 与 target_need 必须共享至少一个同一锚点词（同一对象词或同一编号片段）；若无共享锚点，视为桥接断裂。
+      - temporal_so_what 必须包含明确时间锚（deadline/倒计时/时间戳）；否则 delay_test_pass=false。
+    - 若上述任一条不满足，该边强制降级为弱连接（strength_score<=1），replace_test_pass=false，并在 repair_action 明确“补桥接规则锚点（对象+编号/时间）”。
+    - 对“前半段 -> 后段高潮候选场”的强边，external_so_what 必须写清“若不处理，哪个外部对象会被触达/生效”。
 
   因果类型仅可使用：
   ["决策因果","资源因果","信息因果","关系因果","制度因果","生理现实因果"]
@@ -797,6 +813,17 @@ expression_system_builder: |
     - 若输入已有“双重锁定”语义，默认分配为“前一场决断、最终场宣判”。
     - 最终场（宣判场）词汇禁令：action_point_of_no_return / dialogue_rule / scene_end_hook 中不得出现“发送/群发/公开/曝光/举报/对外联系”作为新决断动作词。
     - 最终场 result 必须是“核验结果”而非“选择结果”；若出现“我选择/已发送/决定联系”等表述，必须回改到前一场。
+    - 最终场去重复揭示约束（必须执行）：
+      - information_carrier 的主结论词根（如“结案/固化/冻结/清退”）在同场只能出现一次。
+      - 若 information_carrier 已给出宣判词根，result 必须改写为“角色处境变化”（如：内部通道关闭/转入被动补救/失去申诉窗口），不得重复宣判词根。
+    - scene_end_hook 只保留“状态词+编号/对象+时间锚”的证据串，不得再解释宣判含义。
+  - 同场三字段增量约束（适用于强度4-5场）：
+    - `information_carrier` 负责“结论定义”；`action_point_of_no_return` 负责“不可回头动作”；`scene_end_hook` 负责“新增证据锚点（对象/编号/时间）”。
+    - 三者不得复述同一短语（如“不可撤回处理中/已结案/已固化”）两次以上。
+    - 若 `scene_end_hook` 复用了 `information_carrier` 的结论词根，必须补一个新对象或新编号；否则视为重复揭示并回改。
+  - 通话场压缩约束（与 dialogue_dilution 对齐）：
+    - 若场景包含通话/录音/催收，scene_expression_sheets 的动作链中“口头动作”最多 1 次，其余推进必须由界面证据承载（录音图标/倒计时/弹窗/时间戳/保存提示）。
+    - dialogue_rule 必须明确“允许一句触发 + 一句确认；禁止多轮复述/追问循环”。
   - 反说教硬约束：
     - dialogue_rule 必须采用“允许：...；禁止：...；替代：...”格式。
     - 禁止项至少包含：道德评判、价值宣讲、主题总结、背景讲解。
@@ -1054,15 +1081,38 @@ scene_skeleton_builder: |
     - 若 information_presentation/result/ending_hook 跨字段出现两个词根（如“发送”+“固化”），必须回改：保留一个词根，另一个前移到上一场 previous_consequence 或 next_scene_mandatory_need。
     - 最终场默认采用“宣判场”模式：action_no_return_or_retreat 仅写核验/确认生效；任何“发送/公开/对外联系”动作必须出现在前一场。
     - 最终场 key_choice 仅允许“止损方案A/B”，禁止“是否发送/是否公开/是否反击”。
-    - 最终场词汇禁令（硬门槛）：
+  - 最终场词汇禁令（硬门槛）：
       - `action_no_return_or_retreat` / `result` / `option_a` / `option_b` 禁止出现：发送、群发、公开、曝光、举报、对外联系、转发录屏。
       - 若出现上述词汇，必须把对应动作前移到上一场，并将最终场改写为“核验宣判已生效”的承接动作。
     - 最终场 `result` 固定语义：只能表达“核验到宣判结果已成立（单条）”；不得表达“A决定了什么”。
     - 最终场 `previous_consequence` 必须显式写出“上一场决断已发生”，避免在本场重复做决断。
+  - 最终场去重硬约束（硬门槛）：
+      - `information_presentation`、`result`、`ending_hook` 三字段不得同义复述同一宣判结论。
+      - 若 `information_presentation` 已出现“结案/固化/冻结/清退”任一词根，则 `result` 禁止再出现该词根；`ending_hook` 仅允许“已回执/已生效 + 编号/对象 + 时间锚”证据串。
+      - `ending_hook` 禁止解释性补句（如“因此/意味着/说明”），只保留客观证据文本。
+  - 同场三字段增量硬约束（所有强度4-5场必须执行）：
+    - `information_presentation`：只给“主载体+主结论”。
+    - `result`：必须给“新增世界状态变化”，不得复述 `information_presentation` 的主结论短语。
+    - `ending_hook`：必须给“新增压力锚点（新对象/新编号/新时间锚）”，不得复述 `result` 的状态句。
+    - 同一场中，`information_presentation`/`result`/`ending_hook` 任意两项若共享同一结论词根（如“不可撤回处理中/已结案/已固化/已签收”），必须改写其中一项为新增信息。
   - 强度4-5场的 information_presentation 必须按“主载体=...；主结论=...”格式书写，且只允许一个主结论。
   - 强度4-5场禁止在 information_presentation/result/ending_hook 使用“并且/同时/以及/另外/、”并列多个主事件。
   - 去重复揭示：相邻场不得重复同一主结论；若 S4 与 S6 同时存在，必须执行“门槛记录 vs 法效触发”的锚点分工。
+  - 主链跨场桥接承接约束（与 Step4 强边对齐）：
+    - 若本场 chain_position 显示承接自非相邻主链节点（跨度>=2），previous_consequence 或 trigger 必须显式包含“触发规则词 + 证据锚（对象+时间戳/编号）”。
+    - 跨场主链承接时，previous_consequence 必须写出来源场景ID（如 `由S4...`），并复用来源场景至少一个可核验锚点（工单号/回执号/时间戳/对象称谓其一）。
+    - 若缺少桥接锚点，必须在 information_presentation 首句补全，不得使用“局势升级/压力变大”这类抽象句代替。
+    - 对承接跨场强边的场景，next_scene_mandatory_need 必须延续同一外部对象词（如工单/账户/联系人/权限），避免对象断裂。
+    - 若 previous_consequence 出现明确编号/对象锚（如 TS-xxx、TK-xxx、联系人称谓），则本场 information_presentation 或 ending_hook 必须复用同一锚点，或用“由<上游锚点>触发<当前后果>”句式建立映射。
+  - 主链短链兼容约束（避免“主链口径断裂”）：
+    - 若 scene_id 不在 main_chain，chain_position 必须显式标记“支线蓄压/支线桥接/支线回流 -> 目标主链场景”三者之一。
+    - 非主链场景若 intensity_level>=4，必须在 next_scene_mandatory_need 明确写“回流到某个主链场景”且包含对象锚（工单/账户/联系人/权限之一）与时间锚/编号；否则该场强度降至 <=3。
+    - chain_check_report.causal_hook_check 必须逐条点名非主链场景的回流目标（格式：`Sx -> Sy(主链)`），不得仅写“支线服务主线”。
   - 反说教：禁止在 audience_task/structure_task/key_choice 中出现价值宣讲口吻（如“应该做人/必须有道德/正义是”）。
+  - 全场去重硬约束（不限强度等级）：
+    - 每场 information_presentation/result/ending_hook 必须满足“结论定义 -> 状态变化 -> 新证据锚点”三段增量，不得同义复述。
+    - ending_hook 若未新增外部对象或新增编号/时间锚，视为重复揭示，必须重写。
+    - 对“核算/盘点/确认亏损”类场景，ending_hook 必须外化为外部后果对象（如排班/账户/权限/联系人），不得重复“亏损/为负/不够”等同一结论词根。
   - 每场必须包含固定输入头：
     chain_position / previous_consequence / required_need / intensity_level / emotion_temperature / emotion_direction / emotion_target / kip_reference / information_carrier / theme_function / expression_priority
   - 每场必须包含 12 步核心字段：
@@ -1071,6 +1121,10 @@ scene_skeleton_builder: |
   - 每场必须包含结果链：result / cost / ending_hook / next_scene_mandatory_need。
   - 每场必须包含留白：blank_point / blank_function（仅可为：增压/增疑/增痛/增荒诞）。
   - action_probe/action_escalation/action_no_return_or_retreat 必须是可拍动作，不可写“解释/回忆/感受”。
+  - 通话场动作化约束（与 has_dialogue_dilution 对齐）：
+    - 若 trigger 含“通话/录音/催收”，三步行动里“语言动作”（复述/追问/解释）最多出现 1 次。
+    - 其余推进必须是可拍UI动作（按键/挂断/免提切换/截屏/保存/查看回执/倒计时跳动）。
+    - key_choice/option/cost 禁止写“多轮复述/继续解释”类流程，必须写成动作或状态变化。
   - chain_check_report 必须包含四项：
     causal_hook_check / intensity_retreat_check / information_load_check / emotion_rhythm_check
   - chain_check_report.intensity_retreat_check 必须明确回答：高潮后余震是否成立（成立/不成立 + 对应 scene_id）。
@@ -1079,6 +1133,9 @@ scene_skeleton_builder: |
     - 检查A：任一强度5场是否同时出现“发送/公开/对外联系”与“结案/固化/冻结/清退”。
     - 检查B：最终场是否为“宣判场”且 ending_hook 满足状态词+对象+时间锚。
     - 检查C：最终场 result/option_a/option_b/action_no_return_or_retreat 是否包含“发送/群发/公开/曝光/举报/对外联系”禁词。
+    - 检查D：最终场 information_presentation/result/ending_hook 是否出现同义宣判复述（如“结案”重复出现）。
+    - 检查E：通话场是否出现超过1次语言动作，且是否缺少UI证据推进。
+    - 检查F：所有强度4-5场是否满足“同场三字段增量”（信息定义/状态变化/压力锚点各不相同）。
     - 任一不通过，先重写末两场后再输出。
   - 输出必须是 JSON，不要任何额外说明。
 
@@ -1198,11 +1255,22 @@ scene_pressure_tester: |
   - information_rows[i].duplicate_reveal=true 触发条件：
     - 同一场内 information_presentation/result/ending_hook 出现同义主结论复述，且未新增外部后果对象；
     - 或跨场与前序场景主结论语义等价（需在 note 中点名场景对，如 S4 vs S6）。
+  - 同场重复揭示判定细化：
+    - 若 information_presentation 已给出“宣判主结论”，result 与 ending_hook 仅在“新增对象/新增时间锚/新增状态码”时才算新信息。
+    - 若 result 只是把 information_presentation 同义改写（无新增对象/编号/时间锚），必须判 duplicate_reveal=true。
+    - 若 ending_hook 仅重复 result 的状态句且无新增对象/编号/时间锚，必须判 duplicate_reveal=true。
+    - 若三字段满足“结论定义 -> 状态变化 -> 证据锚点”分工，则 duplicate_reveal 应判 false。
   - has_duplicate_revelations 聚合一致性：
     - 若任一 information_rows.duplicate_reveal=true，则 has_duplicate_revelations 必须=true；
     - 仅当全部 information_rows.duplicate_reveal=false 时，has_duplicate_revelations 才能=false。
   - has_preachy_dialogue=true 仅当：输入文本中出现明确价值宣讲/道德评判语句；仅“风险提示/禁止说教”的规则语句不计入说教。
+  - dialogue_dilution_risk=true 仅当：对白/口头复述成为主要推进手段，且缺少足够UI/动作证据承载。
+  - 若通话场同时包含至少两项可拍UI证据（录音图标、倒计时、弹窗、时间戳、保存提示）且口头复述不超过一次，不应判 dialogue_dilution_risk=true。
   - 若证据不足，默认判 false，并在 note 写“证据不足，需补充可拍文本”。
+  - 主链口径风险判定细化（用于 overall_deformation_risk）：
+    - 仅当“非主链场景强度>=4 且未提供明确回流锚（目标主链场景+对象锚+时间锚/编号）”时，才可判为“主链口径断裂风险”。
+    - 若非主链场景已在 chain_position/cause note 中明确标注“支线回流 -> 主链场景”，且回流证据完整，不得仅因“main_chain较短”直接判结构断裂。
+    - 对“前段强跳边（如 S4->S8）”的风险判定必须引用具体缺失项（缺规则词/缺对象锚/缺时间锚）至少一项，不得笼统写“跳跃风险”。
 
   硬约束：
   - 四个逐场数组必须覆盖全部 scene_id，每场一条。
@@ -1281,7 +1349,14 @@ scene_pressure_self_checker: |
   - retry_suggestions
 
   说明：
-  - passed 由你综合判断，不要求固定逻辑推导。
+  - passed 判定采用固定门槛（必须执行）：
+    - 当且仅当以下条件全部满足时，passed=true：
+      1) has_intensity_retest=true 且 has_emotion_retest=true 且 has_information_retest=true 且 has_theme_retest=true；
+      2) has_high_pressure_info_overload=false；
+      3) has_duplicate_revelations=false；
+      4) has_preachy_dialogue=false。
+    - 其余结构风险（如 main_chain 口径、是否建议补S10、局部对白稀释建议等）可写入 notes/retry_suggestions，但不得单独把 passed 改为 false（除非触发上述硬门槛）。
+  - 若 1)-4) 有任一不满足，passed 必须=false，并在 notes 点名对应字段。
   - retry_suggestions 只写可执行修复动作。
 
   输出 JSON：

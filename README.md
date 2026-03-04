@@ -114,6 +114,8 @@ python scripts/run_step3.py --max-retries 2
 
 Step 4 把场景矩阵转为可执行的因果工程链路，输出场景因果卡、因果类型表、后果钩子、候选因果边、主因果链、副线回流、弱连接修复与自检报告。
 Step4 提示词已增量强化“后段高潮-余震分工”约束：后段必须形成“高潮决断场 -> 余震后果场”的强连接，避免主链退化为“终局即高潮、无余震”。
+Step4 本轮新增“桥接证据锚点”约束：跨场强边（跨度>=2）必须同时包含规则词、对象锚与时间锚；`hook_used` 与 `target_need` 需共享至少一个锚点词，否则强制降级为弱连接并给出修复动作。
+Step4 本轮新增“触发钩子格式”约束：`trigger_hook` 统一为“触发条件=...；证据锚=...”，并要求倒数第2场与最终场在 unresolved_need 上保持同一后果对象连续性，减少主链跳接断档。
 
 Step 4 输入应包含前序步骤产物（Step1/Step2/Step3）：
 - 可显式传入：`--step1-trace --step2-trace --step3-trace`
@@ -285,6 +287,9 @@ Step9 提示词新增硬约束：高压场单主载体单主结论、终局外�
 Step9 进一步强化：最终场 `scene_end_hook` 必须是“状态词+外部对象+时间锚（时间戳/编号）”，且不得与不可回头动作同义复述。
 Step9 继续强化：终局必须“场型二选一”（决断场或宣判场），禁止同场双核；若有“双重锁定”，默认拆为“前场决断 + 终场宣判”。
 Step9 新增终局词汇禁令：宣判场不得再出现发送/群发/公开等新决断动词，结果项只允许“核验宣判已成立”。
+Step9 新增终局去重复约束：宣判词根在终局同场只允许一次；`result` 改写为处境变化，`scene_end_hook` 只保留“状态词+编号/对象+时间锚”证据串。
+Step9 新增通话场压缩约束：对白仅“1句触发+1句确认”，其余推进必须由界面证据与动作承载。
+Step9 新增强度4-5场“三字段增量”约束：信息定义、不可回头动作、结尾证据锚点必须分工，不得同义复述。
 
 Step 9 输入应包含前序步骤产物（Step1~Step8）：
 - 可显式传入：`--step1-trace --step2-trace --step3-trace --step4-trace --step5-trace --step6-trace --step7-trace --step8-trace`
@@ -473,6 +478,11 @@ Step10 压力评审提示词已改为“证据驱动判真”：
 - `has_duplicate_revelations` 新增同场判定与口径一致性：任一场 `duplicate_reveal=true` 时汇总项必须为 true，避免逐行与汇总冲突
 - `has_high_pressure_info_overload` 仅以 `information_presentation/result/ending_hook` 三字段判定；并要求终局强度5场执行“单主结论词根”自检与回改
 - Step10 生成端新增终局硬门槛：最终场 `result/option_a/option_b/action_no_return_or_retreat` 禁止“发送/群发/公开/曝光”等决断词，必须前移到上一场
+- Step10 继续强化：终局 `information_presentation/result/ending_hook` 禁止同义复述；通话场若有2项以上UI证据且复述不超过1次，不应判为对白冲淡
+- Step10 再强化：所有强度4-5场执行“同场三字段增量”自检（结论定义→状态变化→证据锚点），否则回改后再输出
+- Step10 本轮新增“跨场承接锚点”约束：若 `chain_position` 为非相邻主链承接（如 S4->S8），`previous_consequence` 必须显式给来源场景ID并复用上游锚点（编号/对象/时间）或给出映射语句
+- Step10 本轮新增“全场去重”约束：不限强度等级，`information_presentation/result/ending_hook` 必须三段增量；`ending_hook` 若无新增对象/编号/时间锚，视为重复揭示并强制重写
+- Step10 压力自检 `passed` 采用固定硬门槛：四类复测齐全且 `has_high_pressure_info_overload/has_duplicate_revelations/has_preachy_dialogue` 全为 `false` 才可通过；其余改进建议写入 notes 不影响通过判定
 
 Step10 细化说明见：`docs/step10_scene_writing.md`
 
