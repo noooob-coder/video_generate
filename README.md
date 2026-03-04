@@ -146,6 +146,8 @@ Step 5 在因果链基础上构建“压力结构蓝图”，包含：
 - 核心产物：强度评分表、强度曲线、退路收缩清单、不可逆节点说明、压力节奏说明
 - 进阶产物：强度放大器使用记录、情绪温度图
 - 节奏硬约束：真高潮后必须有“余震后果”落地（制度执行/关系断裂/资源追偿至少一类，或在终局同场给出外部回声证据）
+- 新增约束：当主链场景数较长时，优先“倒数第二场为真高潮、最后一场为余震后果场”，避免终局即高潮
+- 新增约束：当场景数>=6且最后一场承担余震，最后一场综合强度不得高于前一场；若给到最高分，必须给出“当场崩塌”证据
 - 判定方式：强度/退路/节奏均由模型直接判断，不使用规则兜底
 
 Step 5 输入应包含前序步骤产物（Step1~Step4）：
@@ -178,6 +180,8 @@ python scripts/run_step5.py --max-retries 2
 Step 6 把 Step5 的压力结构转成“观众认知工程”，输出认知对象清单、KIP 列表、KIP-观众问题映射、信息释放表与误导-推翻对照表。
 Step6 自检已前置对齐 Step10 标准：提前拦截“高压信息超载/重复揭示”风险，避免问题后置到 Step10 才暴露。
 Step6 提示词已增量强化：强度5行默认执行“单行单结论+禁口述主承载”，并强制 `post_release_change` 使用“结构关键词：从X到Y”格式，提升首轮通过率。
+本轮继续强化：KIP 总量随场景数收敛（避免无效扩容），强度5行总量与结构关键词去重受限，减少 `has_high_pressure_info_overload` / `has_duplicate_revelations`。
+本轮继续强化：若存在两条强度5信息行，强制“触发事件 -> 执行后果”分工；后一条必须给出“外部对象+状态词”，避免终局同义重复揭示。
 
 Step 6 输入应包含前序步骤产物（Step1~Step5）：
 - 可显式传入：`--step1-trace --step2-trace --step3-trace --step4-trace --step5-trace`
@@ -276,6 +280,8 @@ Step 9 将 Step3~Step8 的结构产物翻译成可重复的“表达语法”，
 - 表达一致性自检报告
 Step9 自检为“Step9 本体评审”：仅判定四项产物完整性与可用性，不跨步骤判定 Step6/Step10 风险。
 Step9 的 `dialogue_rule` 仅是“对白功能规则”（施压/交换/伪装边界），不生成具体对白台词。
+Step9 提示词新增硬约束：高压场单主载体单主结论、终局外部回声证据落地、`dialogue_rule` 固定“允许/禁止/替代”格式并显式禁说教。
+Step9 进一步强化：最终场 `scene_end_hook` 必须是“状态词+外部对象+时间锚（时间戳/编号）”，且不得与不可回头动作同义复述。
 
 Step 9 输入应包含前序步骤产物（Step1~Step8）：
 - 可显式传入：`--step1-trace --step2-trace --step3-trace --step4-trace --step5-trace --step6-trace --step7-trace --step8-trace`
@@ -456,6 +462,12 @@ python scripts/run_step10.py --disable-auto-revise
 - `06_pressure_test_report.md`
 - `07_pressure_self_check.json`
 - `08_remediation_plan.json`（未通过时的“修复建议 -> 对应 step 重跑记录”）
+
+Step10 压力评审提示词已改为“证据驱动判真”：
+- 风险布尔项必须有输入证据才可判 true（避免“如果发生就算失败”的假设判定）
+- `has_post_climax_no_aftershock` 需同时满足“无承接场 + 无同场外部回声证据”才判 true
+- `has_preachy_dialogue` 仅在出现明确价值宣讲语句时判 true
+- `has_duplicate_revelations` 新增同场判定与口径一致性：任一场 `duplicate_reveal=true` 时汇总项必须为 true，避免逐行与汇总冲突
 
 Step10 细化说明见：`docs/step10_scene_writing.md`
 

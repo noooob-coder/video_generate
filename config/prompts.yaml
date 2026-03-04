@@ -418,6 +418,14 @@ information_kip_extractor: |
     - cognitive_object（事实/动机/规则/关系）
     - function_tag（悬念/谜团/同谋感/反转/确认/误导/升维）
     - audience_question（观众接下来最想知道或最怕发生的问题）
+  - KIP 数量收敛：
+    - 总数优先控制在“场景数 ~ 场景数+3”，且不超过 12。
+    - 禁止为了“看起来丰富”而重复同层结论。
+  - 去重约束（与 Step10 对齐）：
+    - 不允许两个 KIP 共享同一核心 cognition_shift（语义等价视为重复）。
+    - 不允许连续 KIP 只是在复述“被记录/被流程化/被惩罚”同一结论；若必须出现，后一条必须升维到不同对象（如从规则改到关系/权力）。
+    - 强度5相关 KIP 最多 2 条，且两条必须指向不同结构后果。
+  - 输出前先做“模型自检并回改”：若命中重复或过载，先合并/删减后再输出。
 
   输出必须是 JSON（不要额外文字）：
   {
@@ -466,6 +474,17 @@ information_release_builder: |
   - 与 Step10 判定对齐：不允许两行出现同一认知结论（audience_cognitive_state + post_release_change 语义相同视为重复揭示）。
   - 与 Step10 判定对齐：不同 KIP 的 audience_question 不能完全重复。
   - 强度5行额外约束：audience_cognitive_state 与 post_release_change 禁止出现 `并且/同时/以及/另外/；/、`。
+  - 高压收敛约束（与 has_high_pressure_info_overload 对齐）：
+    - 强度5行总数最多 2 行；每行仅允许 1 个主载体 + 1 个主结论。
+    - 若存在两条强度5行，二者必须使用不同 release_carrier，且 post_release_change 的结构关键词不能重复。
+    - blocking_mechanism 只能写一个主封锁机制，禁止并列多个机制。
+  - 强度5双行分工约束（与 has_post_climax_no_aftershock / has_duplicate_revelations 对齐）：
+    - 若存在两条强度5行，前一条定义“触发事件”，后一条定义“执行后果”，禁止两条都写“结论封存”类语义。
+    - 后一条 post_release_change 必须出现“外部后果对象 + 状态词”（如联系人/资金/权限/组织 + 已生效/已执行/已回执/已入账/已冻结/已清退）。
+    - 两条强度5行不得共享同一主结论词根（如“结案/固化/封存/锁死”）。
+  - 重复揭示收敛约束（与 has_duplicate_revelations 对齐）：
+    - 若两行都出现“记录/流程/留痕/判责”语义，后一行必须升级为不同结构变化（例如从“权力”升级到“关系/退路”），否则判为重复并重写。
+    - audience_cognitive_state 开头8字不得与任一前行完全相同。
   - 输出前先做“模型自检并回改”：若任一行不满足以上约束，先重写该行，再输出最终 JSON。
 
   输出必须是 JSON（不要额外文字）：
@@ -763,6 +782,17 @@ expression_system_builder: |
   - 与 Step10 判定对齐：同一 kip_reference 不得在多场以同一 information_carrier 重复揭示同结论。
   - 与 Step10 判定对齐：dialogue_rule 必须是规则级约束（允许/禁止/替代表达），并明确“禁止解释背景/禁止价值宣讲/禁止主题说教”。
   - 与 Step10 判定对齐：consistency_report 必须显式评估并修复三类风险（信息超载/重复揭示/说教风险）。
+  - 高压场执行约束（重点）：
+    - scene_expression_sheets 中强度4-5场必须写成“单主载体、单主结论”；不得在同一场并列两个以上主事件。
+    - 若场景为终局或真高潮场，scene_end_hook 必须落地一个可验证外部回声证据（如：已回执/已生效/已执行/已入账/已冻结/已清退），不能只写“可能会”。
+    - 若场景为最终场，scene_end_hook 必须写成“状态词 + 外部对象 + 时间锚（时间戳或编号）”；且不得与 action_point_of_no_return 语义同指同一结论。
+  - 反说教硬约束：
+    - dialogue_rule 必须采用“允许：...；禁止：...；替代：...”格式。
+    - 禁止项至少包含：道德评判、价值宣讲、主题总结、背景讲解。
+    - dialogue_rule 禁止使用命题化句式（如“应该做人/真正正确的是/必须相信/价值在于”）；必须改为动作、代价或沉默策略。
+  - 去重复揭示硬约束：
+    - 若 S4 与 S6 同时存在，两场的信息锚点必须明确区分（示例：S4=材料清单自动记录+不可撤回处理中；S6=送达/签收触发法效+时间戳回执）。
+    - consistency_report.key_risks / fix_actions 必须分别给出“超载、重复、说教、余震缺失”四项处理。
 
   输出必须是 JSON（不要额外文字）：
   {
@@ -886,6 +916,8 @@ pressure_intensity_scorer: |
   - 评分要贴合文本事实，不要平均分配。
   - 可给 combined_score（综合强度建议）；若不给则系统会按四项求和。
   - amplifiers_applied 可为空数组。
+  - 后段节奏约束：当场景数 >= 6 时，默认倒数第一场为“余震后果场”，其 combined_score 不得高于倒数第二场；除非输入明确出现“生命终止/系统崩塌当场发生”的证据。
+  - 若最后一场仍给出最高分，rationale 必须引用该场“当场不可逆崩塌”证据；无证据则应降分并改写。
 
   输出必须是 JSON（不要额外文字）：
   {
@@ -938,8 +970,13 @@ pressure_rhythm_planner: |
   - 必须覆盖全部场景（amplifier_log 与 emotion_map 逐场一条）。
   - 假高潮与真高潮不能是同一场。
   - 真高潮应落在后段（靠近结尾）。
+  - 若主链场景数 >= 6，真高潮不应放在最后一场；最后一场优先作为“余震后果场”。
   - 必须设计“高潮后余震”机制：真高潮后需出现后果兑现（制度执行/关系断裂/资源追偿至少一类），并在 explanation 明确写出“高潮动作 -> 余震机制 -> 不可逆后果”链路。
   - 若真高潮已在最后一场，explanation 必须说明“同场余震回声”如何落地（外部回执/执行通知/关系断裂证据至少一项）。
+  - explanation 必须写出具体 scene_id 链路（例如：S8高潮动作 -> S9余震回声 -> 不可逆后果）。
+  - 若为同场余震，explanation 必须出现“已生效/已执行/已回执/已入账”至少一个词。
+  - 若 true_climax_scene 不是最后一场，则 emotion_map 中最后一场 temperature 不得高于 true_climax_scene 对应 temperature。
+  - 若最后一场承担余震，explanation 必须出现“外部对象+状态词+时间锚（时间戳/编号）”三要素，禁止只写内部流程结论。
   - 温度范围 1-5。
 
   输出必须是 JSON（不要额外文字）：
@@ -990,6 +1027,21 @@ scene_skeleton_builder: |
   - scene_skeleton_cards 必须覆盖全部输入 scene_id（每场一条）。
   - 本步骤仍是骨架层：禁止输出完整对白台词，只保留对白功能规则或动作化意图。
   - 必须显式处理“高潮后余震”：对主链末段最高强度场（或 escalation_level=5 场）之后，至少一场要以 required_need/result/ending_hook 落实其后果（制度执行/关系断裂/资源追偿其一）；若高潮在最后一场，则必须在同场给出可拍的外部回声证据。
+  - 若高潮在最后一场：该场 result 或 ending_hook 必须包含“已生效/已执行/已回执/已入账/已冻结/已清退”之一，且必须给出一个具体证据对象（账号状态/结算单/回执编号/联系人回复）。
+  - 终局分工硬约束（必须执行）：
+    - 最后一场 information_presentation 只表达“决断触发条件”。
+    - 最后一场 result 只表达“内部判定结果（单条）”。
+    - 最后一场 ending_hook 只表达“外部后果回声（单条）= 状态词 + 证据对象 + 时间锚（时间戳/编号）”。
+    - 最后一场 result 与 ending_hook 语义不得同指（例如都在表达“结案/固化/封存”）。
+  - 若最后一场承担余震后果，intensity_level 不得高于前一场；emotion_temperature 应下降或换向（至少命中一项）。
+  - 终局回改约束（必须执行）：
+    - 若最后一场出现“决断动作 + 平台结论”并发，必须回改为“余震承接场”：把决断动作前移到上一场，最后一场只做后果兑现。
+    - 余震承接场的 action_probe/action_escalation/action_no_return_or_retreat 仅允许“接收/核验/签收/确认生效”类动作，禁止再次做“发送/反击/是否公开”类决断。
+    - 余震承接场的 key_choice 必须是“止损A/B”，禁止“是否做决定”句式。
+  - 强度4-5场的 information_presentation 必须按“主载体=...；主结论=...”格式书写，且只允许一个主结论。
+  - 强度4-5场禁止在 information_presentation/result/ending_hook 使用“并且/同时/以及/另外/、”并列多个主事件。
+  - 去重复揭示：相邻场不得重复同一主结论；若 S4 与 S6 同时存在，必须执行“门槛记录 vs 法效触发”的锚点分工。
+  - 反说教：禁止在 audience_task/structure_task/key_choice 中出现价值宣讲口吻（如“应该做人/必须有道德/正义是”）。
   - 每场必须包含固定输入头：
     chain_position / previous_consequence / required_need / intensity_level / emotion_temperature / emotion_direction / emotion_target / kip_reference / information_carrier / theme_function / expression_priority
   - 每场必须包含 12 步核心字段：
@@ -1108,10 +1160,25 @@ scene_pressure_tester: |
   - 判断 theme_action_expression_ok / has_preachy_dialogue / ending_rewrites_opening
   - preachy_dialogue_risk 判定对象是“表达规则/叙事说明是否转为价值宣讲”，不是对白文采评分；若仅有规则层字段且无价值宣讲语句，不应判为 preachy。
 
+  证据驱动判定硬约束（必须执行）：
+  - 所有布尔风险项必须“有输入证据再判真”，禁止使用“如果/若/一旦...会”这类假设句直接判真。
+  - has_post_climax_no_aftershock=true 仅当：高潮后没有场景承接，且高潮场 result/cost/ending_hook 中也不存在“状态词+外部对象+时间锚（时间戳/编号）”的同场外部回声证据（状态词如：已生效/已执行/已回执/已入账/已冻结/已清退）。
+  - 若最终场 ending_hook 已明确给出“状态词+外部对象+时间锚”，则视为“同场余震成立”，has_post_climax_no_aftershock 必须=false。
+  - has_high_pressure_info_overload=true 仅当：强度4-5场明确出现多主载体或多主结论并发（需在 note 中点名具体场景与并发项）。
+  - “一个决断动作 + 一个后果回声证据”不计为信息超载；只有并发两个可替代主结论时才判 high_pressure_overload=true。
+  - information_rows[i].duplicate_reveal=true 触发条件：
+    - 同一场内 information_presentation/result/ending_hook 出现同义主结论复述，且未新增外部后果对象；
+    - 或跨场与前序场景主结论语义等价（需在 note 中点名场景对，如 S4 vs S6）。
+  - has_duplicate_revelations 聚合一致性：
+    - 若任一 information_rows.duplicate_reveal=true，则 has_duplicate_revelations 必须=true；
+    - 仅当全部 information_rows.duplicate_reveal=false 时，has_duplicate_revelations 才能=false。
+  - has_preachy_dialogue=true 仅当：输入文本中出现明确价值宣讲/道德评判语句；仅“风险提示/禁止说教”的规则语句不计入说教。
+  - 若证据不足，默认判 false，并在 note 写“证据不足，需补充可拍文本”。
+
   硬约束：
   - 四个逐场数组必须覆盖全部 scene_id，每场一条。
   - emotion_direction 仅可使用：恐惧/愤怒/悲伤/荒诞/希望/羞耻/爱。
-  - 所有 note / curve_risk_note 必须是可执行判断，不写空话。
+  - 所有 note / curve_risk_note 必须是可执行判断，不写空话，且必须引用具体场景证据（不写纯假设）。
   - 输出必须是 JSON，不要额外文字。
 
   输出格式：
