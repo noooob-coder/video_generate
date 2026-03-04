@@ -482,6 +482,10 @@ information_release_builder: |
     - 若存在两条强度5行，前一条定义“触发事件”，后一条定义“执行后果”，禁止两条都写“结论封存”类语义。
     - 后一条 post_release_change 必须出现“外部后果对象 + 状态词”（如联系人/资金/权限/组织 + 已生效/已执行/已回执/已入账/已冻结/已清退）。
     - 两条强度5行不得共享同一主结论词根（如“结案/固化/封存/锁死”）。
+  - 终局语义拆分约束（与 Step10 高压超载对齐）：
+    - 强度5行的 audience_question 与 audience_cognitive_state 禁止同时并列“决断动作语义（发送/公开/对外联系）”与“制度宣判语义（结案/固化/冻结/清退）”。
+    - 若必须出现两类语义，必须拆成前后两行：前一行只写决断触发，后一行只写执行后果。
+    - 若场景容量不足无法拆行，优先保留“执行后果”作为主结论；决断动作只能写入 expectation_direction，不得写入 audience_cognitive_state/post_release_change。
   - 重复揭示收敛约束（与 has_duplicate_revelations 对齐）：
     - 若两行都出现“记录/流程/留痕/判责”语义，后一行必须升级为不同结构变化（例如从“权力”升级到“关系/退路”），否则判为重复并重写。
     - audience_cognitive_state 开头8字不得与任一前行完全相同。
@@ -786,6 +790,13 @@ expression_system_builder: |
     - scene_expression_sheets 中强度4-5场必须写成“单主载体、单主结论”；不得在同一场并列两个以上主事件。
     - 若场景为终局或真高潮场，scene_end_hook 必须落地一个可验证外部回声证据（如：已回执/已生效/已执行/已入账/已冻结/已清退），不能只写“可能会”。
     - 若场景为最终场，scene_end_hook 必须写成“状态词 + 外部对象 + 时间锚（时间戳或编号）”；且不得与 action_point_of_no_return 语义同指同一结论。
+    - 终局场型二选一（必须执行）：
+      - `决断场`：action_point_of_no_return 为决断动作；scene_end_hook 只能给“决断已提交回执”，禁止再写制度宣判结论。
+      - `宣判场`：action_point_of_no_return 只能是“核验/签收/确认生效”动作；scene_end_hook 只写制度宣判结论（状态词+外部对象+时间锚）。
+    - 禁止终局同场“双核”：同一最终场不得同时出现“发送/公开/对外联系”与“结案/固化/冻结/清退”两类主结论。
+    - 若输入已有“双重锁定”语义，默认分配为“前一场决断、最终场宣判”。
+    - 最终场（宣判场）词汇禁令：action_point_of_no_return / dialogue_rule / scene_end_hook 中不得出现“发送/群发/公开/曝光/举报/对外联系”作为新决断动作词。
+    - 最终场 result 必须是“核验结果”而非“选择结果”；若出现“我选择/已发送/决定联系”等表述，必须回改到前一场。
   - 反说教硬约束：
     - dialogue_rule 必须采用“允许：...；禁止：...；替代：...”格式。
     - 禁止项至少包含：道德评判、价值宣讲、主题总结、背景讲解。
@@ -1038,6 +1049,16 @@ scene_skeleton_builder: |
     - 若最后一场出现“决断动作 + 平台结论”并发，必须回改为“余震承接场”：把决断动作前移到上一场，最后一场只做后果兑现。
     - 余震承接场的 action_probe/action_escalation/action_no_return_or_retreat 仅允许“接收/核验/签收/确认生效”类动作，禁止再次做“发送/反击/是否公开”类决断。
     - 余震承接场的 key_choice 必须是“止损A/B”，禁止“是否做决定”句式。
+  - 高压超载消歧约束（必须执行）：
+    - 对每个强度5场，只允许一个“结构主结论词根”（例如“发送”或“固化”二选一）。
+    - 若 information_presentation/result/ending_hook 跨字段出现两个词根（如“发送”+“固化”），必须回改：保留一个词根，另一个前移到上一场 previous_consequence 或 next_scene_mandatory_need。
+    - 最终场默认采用“宣判场”模式：action_no_return_or_retreat 仅写核验/确认生效；任何“发送/公开/对外联系”动作必须出现在前一场。
+    - 最终场 key_choice 仅允许“止损方案A/B”，禁止“是否发送/是否公开/是否反击”。
+    - 最终场词汇禁令（硬门槛）：
+      - `action_no_return_or_retreat` / `result` / `option_a` / `option_b` 禁止出现：发送、群发、公开、曝光、举报、对外联系、转发录屏。
+      - 若出现上述词汇，必须把对应动作前移到上一场，并将最终场改写为“核验宣判已生效”的承接动作。
+    - 最终场 `result` 固定语义：只能表达“核验到宣判结果已成立（单条）”；不得表达“A决定了什么”。
+    - 最终场 `previous_consequence` 必须显式写出“上一场决断已发生”，避免在本场重复做决断。
   - 强度4-5场的 information_presentation 必须按“主载体=...；主结论=...”格式书写，且只允许一个主结论。
   - 强度4-5场禁止在 information_presentation/result/ending_hook 使用“并且/同时/以及/另外/、”并列多个主事件。
   - 去重复揭示：相邻场不得重复同一主结论；若 S4 与 S6 同时存在，必须执行“门槛记录 vs 法效触发”的锚点分工。
@@ -1053,6 +1074,12 @@ scene_skeleton_builder: |
   - chain_check_report 必须包含四项：
     causal_hook_check / intensity_retreat_check / information_load_check / emotion_rhythm_check
   - chain_check_report.intensity_retreat_check 必须明确回答：高潮后余震是否成立（成立/不成立 + 对应 scene_id）。
+  - chain_check_report.information_load_check 必须明确回答：是否存在“强度5同场双主结论”（是/否 + 对应 scene_id）。
+  - 输出前必须做“高压超载自检并回改”（在脑内执行，不输出自检文本）：
+    - 检查A：任一强度5场是否同时出现“发送/公开/对外联系”与“结案/固化/冻结/清退”。
+    - 检查B：最终场是否为“宣判场”且 ending_hook 满足状态词+对象+时间锚。
+    - 检查C：最终场 result/option_a/option_b/action_no_return_or_retreat 是否包含“发送/群发/公开/曝光/举报/对外联系”禁词。
+    - 任一不通过，先重写末两场后再输出。
   - 输出必须是 JSON，不要任何额外说明。
 
   输出格式（字段必须齐全）：
@@ -1166,6 +1193,8 @@ scene_pressure_tester: |
   - 若最终场 ending_hook 已明确给出“状态词+外部对象+时间锚”，则视为“同场余震成立”，has_post_climax_no_aftershock 必须=false。
   - has_high_pressure_info_overload=true 仅当：强度4-5场明确出现多主载体或多主结论并发（需在 note 中点名具体场景与并发项）。
   - “一个决断动作 + 一个后果回声证据”不计为信息超载；只有并发两个可替代主结论时才判 high_pressure_overload=true。
+  - high_pressure_overload 判定范围仅限 scene_skeleton_cards 的 information_presentation/result/ending_hook 三字段；不得使用 key_choice/theme_function 作为并发证据。
+  - 若 result 仅表示“已执行某个选择（单条）”，而 ending_hook 给出“状态词+外部对象+时间锚”单条回声，则该场 high_pressure_overload 必须=false。
   - information_rows[i].duplicate_reveal=true 触发条件：
     - 同一场内 information_presentation/result/ending_hook 出现同义主结论复述，且未新增外部后果对象；
     - 或跨场与前序场景主结论语义等价（需在 note 中点名场景对，如 S4 vs S6）。

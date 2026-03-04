@@ -182,6 +182,7 @@ Step6 自检已前置对齐 Step10 标准：提前拦截“高压信息超载/�
 Step6 提示词已增量强化：强度5行默认执行“单行单结论+禁口述主承载”，并强制 `post_release_change` 使用“结构关键词：从X到Y”格式，提升首轮通过率。
 本轮继续强化：KIP 总量随场景数收敛（避免无效扩容），强度5行总量与结构关键词去重受限，减少 `has_high_pressure_info_overload` / `has_duplicate_revelations`。
 本轮继续强化：若存在两条强度5信息行，强制“触发事件 -> 执行后果”分工；后一条必须给出“外部对象+状态词”，避免终局同义重复揭示。
+本轮继续强化：强度5行禁止把“决断动作（发送/公开）+制度宣判（结案/固化）”并列为同一主结论；若容量不足，优先保留“执行后果”为主结论。
 
 Step 6 输入应包含前序步骤产物（Step1~Step5）：
 - 可显式传入：`--step1-trace --step2-trace --step3-trace --step4-trace --step5-trace`
@@ -282,6 +283,8 @@ Step9 自检为“Step9 本体评审”：仅判定四项产物完整性与可�
 Step9 的 `dialogue_rule` 仅是“对白功能规则”（施压/交换/伪装边界），不生成具体对白台词。
 Step9 提示词新增硬约束：高压场单主载体单主结论、终局外部回声证据落地、`dialogue_rule` 固定“允许/禁止/替代”格式并显式禁说教。
 Step9 进一步强化：最终场 `scene_end_hook` 必须是“状态词+外部对象+时间锚（时间戳/编号）”，且不得与不可回头动作同义复述。
+Step9 继续强化：终局必须“场型二选一”（决断场或宣判场），禁止同场双核；若有“双重锁定”，默认拆为“前场决断 + 终场宣判”。
+Step9 新增终局词汇禁令：宣判场不得再出现发送/群发/公开等新决断动词，结果项只允许“核验宣判已成立”。
 
 Step 9 输入应包含前序步骤产物（Step1~Step8）：
 - 可显式传入：`--step1-trace --step2-trace --step3-trace --step4-trace --step5-trace --step6-trace --step7-trace --step8-trace`
@@ -468,6 +471,8 @@ Step10 压力评审提示词已改为“证据驱动判真”：
 - `has_post_climax_no_aftershock` 需同时满足“无承接场 + 无同场外部回声证据”才判 true
 - `has_preachy_dialogue` 仅在出现明确价值宣讲语句时判 true
 - `has_duplicate_revelations` 新增同场判定与口径一致性：任一场 `duplicate_reveal=true` 时汇总项必须为 true，避免逐行与汇总冲突
+- `has_high_pressure_info_overload` 仅以 `information_presentation/result/ending_hook` 三字段判定；并要求终局强度5场执行“单主结论词根”自检与回改
+- Step10 生成端新增终局硬门槛：最终场 `result/option_a/option_b/action_no_return_or_retreat` 禁止“发送/群发/公开/曝光”等决断词，必须前移到上一场
 
 Step10 细化说明见：`docs/step10_scene_writing.md`
 
