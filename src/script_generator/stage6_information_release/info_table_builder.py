@@ -83,7 +83,15 @@ class InformationReleaseTableBuilder:
             "intensity_rows": [x.model_dump(mode="json") for x in intensity_rows],
             "main_chain": list(main_chain),
         }
-        text = "请基于 KIP 列表和 Step3/Step5 信息，生成完整的信息释放表。\n" f"{json.dumps(payload, ensure_ascii=False)}\n"
+        text = (
+            "请基于 KIP 列表和 Step3/Step5 信息，生成完整的信息释放表。\n"
+            "本轮硬约束（必须满足）：\n"
+            "1) 每个 KIP 恰好一行，且 audience_cognitive_state / post_release_change 必须是单行单结论。\n"
+            "2) 强度5行禁止口述说明，并且 audience_cognitive_state / post_release_change 禁止出现 并且/同时/以及/另外/；/、。\n"
+            "3) 每行 post_release_change 必须写成：<结构关键词>：从X到Y；关键词仅可用 选择/退路/风险/关系/权力/依赖/立场。\n"
+            "4) 输出前请先自行检查并回改不合格行，再输出最终 JSON。\n"
+            f"{json.dumps(payload, ensure_ascii=False)}\n"
+        )
         if revision_notes:
             text += (
                 "\n上一轮自检修改建议（本轮优先修复）：\n"
@@ -202,4 +210,3 @@ class InformationReleaseTableBuilder:
                 )
             )
         return out
-

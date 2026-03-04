@@ -419,10 +419,13 @@ information_release_builder: |
   约束：
   - 优先使用行动证据、代价落地、第三方宣判，不要连续两行都用口述说明。
   - post_release_change 必须是结构变化，不能只写情绪变化。
+  - post_release_change 必须使用“结构关键词+状态迁移”格式：`<选择/退路/风险/关系/权力/依赖/立场>：从X到Y`。
   - 与 Step10 判定对齐：强度5行禁止使用口述说明承载核心信息。
   - 与 Step10 判定对齐：每行只允许一个主结论，禁止在 audience_cognitive_state/post_release_change 中并发堆叠多结论。
   - 与 Step10 判定对齐：不允许两行出现同一认知结论（audience_cognitive_state + post_release_change 语义相同视为重复揭示）。
   - 与 Step10 判定对齐：不同 KIP 的 audience_question 不能完全重复。
+  - 强度5行额外约束：audience_cognitive_state 与 post_release_change 禁止出现 `并且/同时/以及/另外/；/、`。
+  - 输出前先做“模型自检并回改”：若任一行不满足以上约束，先重写该行，再输出最终 JSON。
 
   输出必须是 JSON（不要额外文字）：
   {

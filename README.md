@@ -175,6 +175,7 @@ python scripts/run_step5.py --max-retries 2
 
 Step 6 把 Step5 的压力结构转成“观众认知工程”，输出认知对象清单、KIP 列表、KIP-观众问题映射、信息释放表与误导-推翻对照表。
 Step6 自检已前置对齐 Step10 标准：提前拦截“高压信息超载/重复揭示”风险，避免问题后置到 Step10 才暴露。
+Step6 提示词已增量强化：强度5行默认执行“单行单结论+禁口述主承载”，并强制 `post_release_change` 使用“结构关键词：从X到Y”格式，提升首轮通过率。
 
 Step 6 输入应包含前序步骤产物（Step1~Step5）：
 - 可显式传入：`--step1-trace --step2-trace --step3-trace --step4-trace --step5-trace`
