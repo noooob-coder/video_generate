@@ -113,6 +113,7 @@ python scripts/run_step3.py --max-retries 2
 ## 运行 Step 4（因果链）
 
 Step 4 把场景矩阵转为可执行的因果工程链路，输出场景因果卡、因果类型表、后果钩子、候选因果边、主因果链、副线回流、弱连接修复与自检报告。
+Step4 提示词已增量强化“后段高潮-余震分工”约束：后段必须形成“高潮决断场 -> 余震后果场”的强连接，避免主链退化为“终局即高潮、无余震”。
 
 Step 4 输入应包含前序步骤产物（Step1/Step2/Step3）：
 - 可显式传入：`--step1-trace --step2-trace --step3-trace`
@@ -317,7 +318,7 @@ python scripts/run_step9.py --max-retries 2
 - `scene_conflict_axis_extractor`：Step3 冲突轴提取（A要X，B必须阻止）
 - `scene_matrix_builder`：Step3 场景矩阵构建（压力/选择/代价/逆转/信息/权力变化/升级等级）
 - `causal_hook_generator`：Step4 后果钩子与需求池生成
-- `causal_edge_builder`：Step4 候选因果边构建与三重所以
+- `causal_edge_builder`：Step4 候选因果边构建与三重所以（含跨场强边与“高潮->余震”终局约束）
 - `pressure_intensity_scorer`：Step5 强度四维评分（模型优先）
 - `pressure_retreat_judge`：Step5 退路收缩/损失判定（模型优先）
 - `pressure_rhythm_planner`：Step5 节奏规划（假高潮/真高潮/缓冲 + 进阶图谱）
