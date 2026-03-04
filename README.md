@@ -298,6 +298,7 @@ python scripts/run_step9.py --max-retries 2
 ## 提示词入口（Prompt Entry）
 
 提示词统一由 `src/core/prompt_manager.py` 管理，并会覆盖合并 `config/prompts.yaml`。
+从 Step1 开始，`PromptManager` 会对 Step1~Step10 关键构建类 prompt 自动注入“Step10前置对齐约束”（信息超载/重复揭示/说教风险），用于源头降重试。
 
 当前关键 prompt（`config/prompts.yaml`）：
 - `inspiration_analyzer`：灵感来源分析（必须基于用户输入 + 检索结果）

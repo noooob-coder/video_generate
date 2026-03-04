@@ -346,6 +346,7 @@ python scripts/run_step9.py --max-retries 2
 
 - `config/prompts.yaml`
 - `src/core/prompt_manager.py`（默认值 + 合并覆盖）
+- 从 Step1 开始，关键构建类 prompt 会自动注入“Step10前置对齐约束”，统一前置控制信息超载/重复揭示/说教风险。
 
 ## Stage 10：场景写作骨架（已实现 ✅）
 

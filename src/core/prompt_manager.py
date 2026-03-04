@@ -429,6 +429,48 @@ class PromptManager:
         ),
     }
 
+    STEP10_ALIGNMENT_MARKER = "【Step10前置对齐约束】"
+    STEP10_ALIGNMENT_GUARDRAIL = (
+        "1) 禁止信息超载：高压场（强度4-5）只允许 1 个主信息载体 + 1 个主结论，优先行动证据/代价落地，避免口述说明承载核心信息。\n"
+        "2) 禁止重复揭示：同一认知结论不得在多场同型重复；若必须回看，必须升级载体或升级结论层级。\n"
+        "3) 禁止说教风险：主题通过动作/代价/沉默呈现；对白只做施压/交换/伪装，不做价值宣讲。\n"
+        "4) 输出必须可拍、可验证、可被下一步直接复用，并降低 Step10 重试概率。"
+    )
+    STEP10_ALIGNMENT_PROMPTS = {
+        # Step1 / 概念与命题层
+        "inspiration_analyzer",
+        "conceptual_designer",
+        "philosophical_proposition_card",
+        "reality_container_generator",
+        "conflict_reality_matrix",
+        # Step2 人物矩阵
+        "character_slot_translator",
+        "character_matrix_builder",
+        "character_scene_generator",
+        # Step3 场景矩阵
+        "scene_conflict_axis_extractor",
+        "scene_matrix_builder",
+        # Step4 因果链
+        "causal_hook_generator",
+        "causal_edge_builder",
+        # Step5 压力结构
+        "pressure_intensity_scorer",
+        "pressure_retreat_judge",
+        "pressure_rhythm_planner",
+        # Step6 信息释放
+        "information_kip_extractor",
+        "information_release_builder",
+        # Step7 情绪温度
+        "emotion_temperature_scorer",
+        "emotion_rhythm_designer",
+        # Step8 耦合校准
+        "coupling_calibration_builder",
+        # Step9 表达系统
+        "expression_system_builder",
+        # Step10 骨架生成（保持一致）
+        "scene_skeleton_builder",
+    }
+
     def __new__(cls) -> "PromptManager":
         if cls._instance is None:
             cls._instance = super().__new__(cls)
@@ -455,12 +497,13 @@ class PromptManager:
     def get(self, prompt_name: str) -> str:
         if not PromptManager._prompts or prompt_name not in PromptManager._prompts:
             raise KeyError(f"Prompt not found: {prompt_name}")
-        return PromptManager._prompts[prompt_name]
+        return self._apply_step10_alignment_guardrail(prompt_name, PromptManager._prompts[prompt_name])
 
     def get_or_default(self, prompt_name: str, default: str = "") -> str:
         if not PromptManager._prompts:
             return default
-        return PromptManager._prompts.get(prompt_name, default)
+        prompt = PromptManager._prompts.get(prompt_name, default)
+        return self._apply_step10_alignment_guardrail(prompt_name, prompt)
 
     def register(self, prompt_name: str, prompt_content: str) -> None:
         if PromptManager._prompts is None:
@@ -470,3 +513,12 @@ class PromptManager:
     def reload(self) -> None:
         PromptManager._prompts = None
         self._load_prompts()
+
+    @classmethod
+    def _apply_step10_alignment_guardrail(cls, prompt_name: str, prompt: str) -> str:
+        text = str(prompt or "")
+        if prompt_name not in cls.STEP10_ALIGNMENT_PROMPTS:
+            return text
+        if cls.STEP10_ALIGNMENT_MARKER in text:
+            return text
+        return f"{cls.STEP10_ALIGNMENT_MARKER}\n{cls.STEP10_ALIGNMENT_GUARDRAIL}\n\n{text}"
