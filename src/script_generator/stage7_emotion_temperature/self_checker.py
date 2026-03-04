@@ -42,7 +42,8 @@ class EmotionTemperatureSelfChecker:
 
         system_prompt = self._prompt_manager.get("emotion_self_checker")
         user_prompt = (
-            "请对以下 Step7 产出执行观众视角质量检测：\n"
+            "请对以下 Step7 产出执行观众视角质量检测。\n"
+            "重点：`avoids_emotion_numb_segment` 以“观众敏感度是否被保全”为准，优先检查中段缓冲、峰值前对比蓄能、以及是否出现连续高温同向同目标。\n"
             f"{json.dumps({'emotion_rows': [x.model_dump(mode='json') for x in rows], 'curve_plan': curve_plan.model_dump(mode='json')}, ensure_ascii=False)}\n"
         )
 
@@ -121,4 +122,3 @@ class EmotionTemperatureSelfChecker:
             notes=notes,
             retry_suggestions=retry_suggestions,
         )
-

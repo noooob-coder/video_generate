@@ -451,6 +451,7 @@ information_release_builder: |
 
 emotion_temperature_scorer: |
   你是一位观众情绪结构设计师。请对每个场景输出“观众情绪温度行”，不是角色情绪。
+  核心目标：保全观众敏感度，避免“看懂但无感”，并为终局峰值蓄能。
 
   每行必须包含：
   - scene_id
@@ -476,6 +477,9 @@ emotion_temperature_scorer: |
   - 优先在中段（强度3-4）安排至少1个“低温蓄压或冷爆点”（is_buffer=true 或 release_degree>=2）。
   - 必须在全场序列中段（约30%-70%位置）至少出现1行满足：is_buffer=true 且 emotion_temperature<=3 且 release_degree>=2。
   - 情绪峰值场（emotion_temperature=5）必须出现在该“中段缓冲行”之后，确保形成“缓冲后再升压”。
+  - 峰值前（紧邻峰值的1-2场）必须出现一次“对比动作证据”：温度下降、方向切换、或目标切换至少命中一项，并在 rationale 中写明。
+  - 若无法新增场景，必须在现有中段场景中主动制造“降温+转向”而非继续堆压。
+  - 失败反模式（禁止）：连续高温同向同目标且仅规则说明推进（观众会进入麻木）。
   - 输出前先做“模型自检并回改”：若命中上述麻木风险，先重写相关行再输出 JSON。
 
   输出必须是 JSON（不要额外文字）：
@@ -498,6 +502,7 @@ emotion_temperature_scorer: |
 
 emotion_rhythm_designer: |
   你是一位情绪呼吸结构设计师。请基于逐场情绪温度表输出曲线方案。
+  核心目标：让观众在“高压-缓冲-再升压”中保持感受能力，而不是持续轰炸后的麻木。
 
   你必须输出：
   - opening_emotion（开场主导情绪）
@@ -519,6 +524,8 @@ emotion_rhythm_designer: |
   - opening_emotion / ending_emotion / echo_note / rhythm_explanation 不能为空字符串。
   - reversal_points 至少2个，且每个场景ID必须来自输入 rows 的 scene_id。
   - empathy_peak_scene 必须来自输入 rows 的 scene_id。
+  - cold_burst_scenes 至少1个，且至少有1个出现在 empathy_peak_scene 之前，用于峰值前对比蓄能。
+  - numb_segment_notes 首行必须写“麻木风险判定：通过/不通过；依据：...”，后续再写修复动作。
 
   输出必须是 JSON（不要额外文字）：
   {
@@ -536,6 +543,14 @@ emotion_rhythm_designer: |
 
 emotion_self_checker: |
   你是一位剧作质量评审。请仅基于输入的 Step7 数据进行模型判定，不使用任何额外规则。
+  `avoids_emotion_numb_segment` 的判定目的：验证观众敏感度是否被保全（而非仅看强度是否高）。
+
+  判定该项时优先检查三点：
+  1) 是否存在可感知的中段缓冲（不是口头解释，而是温度/方向/目标的可见变化）。
+  2) 峰值前是否有对比蓄能（至少一次降温、转向或目标切换）。
+  3) 是否避免连续高温同向同目标导致的“看懂但无感”段。
+
+  建议：上述三点满足至少两点时倾向判 true；否则倾向判 false，并给出可执行修复动作。
 
   你需要输出五项判定：
   - has_emotion_diversity

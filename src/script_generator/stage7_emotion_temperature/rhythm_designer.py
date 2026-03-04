@@ -35,13 +35,16 @@ class EmotionRhythmDesigner:
         scene_ids = [clean_text(r.scene_id) for r in rows if clean_text(r.scene_id)]
         user_prompt = (
             "情绪温度输入（按场景顺序）：\n"
+            "本轮目标：让观众在高压-缓冲-再升压中保持感受能力，而不是连续轰炸后的麻木。\n"
             "本轮硬约束（必须满足）：\n"
             "1) 若存在连续高温段，numb_segment_notes 必须给出带场景落点的修复动作，不能只写风险描述。\n"
             "2) 至少给出一个可执行的抗麻木动作，建议格式：Sx->Sy：加入___，让观众从___转为___。\n"
             "3) opening_emotion / ending_emotion / echo_note / rhythm_explanation 不能为空字符串。\n"
             "4) reversal_points 至少2个，且都必须来自输入 scene_id；empathy_peak_scene 也必须来自输入 scene_id。\n"
             "5) rhythm_explanation 必须写清高压-缓冲-再升压的场景顺序。\n"
-            "6) 输出前先自行检查并回改不合格项，再输出最终 JSON。\n"
+            "6) cold_burst_scenes 至少1个，且至少有1个在 empathy_peak_scene 之前。\n"
+            "7) numb_segment_notes 首行必须写：麻木风险判定：通过/不通过；依据：...\n"
+            "8) 输出前先自行检查并回改不合格项，再输出最终 JSON。\n"
             f"可用 scene_id：{json.dumps(scene_ids, ensure_ascii=False)}\n"
             f"{json.dumps([r.model_dump(mode='json') for r in rows], ensure_ascii=False)}\n"
         )
