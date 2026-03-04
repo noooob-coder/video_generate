@@ -405,8 +405,6 @@ class PromptManager:
             "你要判断并输出四项布尔值：\n"
             "has_global_rules, has_segment_strategies, has_scene_expression_sheets, has_consistency_report。\n"
             "并给出 passed、notes、retry_suggestions。\n"
-            "若发现高压信息超载/重复揭示/说教风险任一存在，passed 必须为 false。\n"
-            "retry_suggestions 需给出可执行动作，优先指向 Step6 信息收敛与 Step9 对白去说教。\n"
             "说明：passed 由你综合判断，不要求按固定逻辑推导。\n\n"
             "输出 JSON：\n"
             "{ \"self_check\": {\"has_global_rules\": true, \"has_segment_strategies\": true, "

@@ -297,11 +297,11 @@ python scripts/run_step8.py --max-retries 2
 - 将“结构层”翻译为可执行的表达语法系统（全局规则/分段策略/逐场说明）
 - 明确观众如何通过行动、空间、留白与有限对白接收信息与情绪
 - 形成表达一致性自检闭环，避免口述解释和主题说教
-- 前置对齐 Step10：在 Step9 即拦截“说教风险”，并联动检查高压信息超载/重复揭示
+- Step9 自检采用“本体评审”：只评审 Step9 四项产物，不跨步骤判定 Step6/Step10 风险
 
 实现：
 - `src/script_generator/stage9_expression_system/expression_builder.py`（模型构建四项产物）
-- `src/script_generator/stage9_expression_system/self_checker.py`（模型自检 + Step10 对齐前置门槛）
+- `src/script_generator/stage9_expression_system/self_checker.py`（Step9 本体模型自检）
 - `src/script_generator/stage9_expression_system/step9_pipeline.py`（整合管线）
 
 固化入口：

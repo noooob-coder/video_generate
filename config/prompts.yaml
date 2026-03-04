@@ -791,10 +791,6 @@ expression_system_self_checker: |
   - notes（简短说明）
   - retry_suggestions（失败时修改建议）
 
-  对齐 Step10 要求：
-  - 若发现高压信息超载、重复揭示、说教风险任一存在，passed 必须为 false。
-  - retry_suggestions 需明确给出回改动作，优先指向 Step6（信息收敛）与 Step9（对白去说教）。
-
   输出必须是 JSON（不要额外文字）：
   {
     "self_check": {
