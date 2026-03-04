@@ -339,11 +339,11 @@ class PromptManager:
             "- global_expression_rules.lead_type 仅可使用：强度驱动/信息驱动/情绪驱动/主题驱动。\n"
             "- scene_expression_sheets 必须覆盖全部输入 scene_id（每场一行）。\n"
             "- 每场必须包含三段行动骨架：action_probe/action_escalation/action_point_of_no_return。\n"
-            "- 每场对白策略必须遵守“施压/交换/伪装”导向，避免解释背景与主题说教。\n"
+            "- Step9 仅定义对白功能规则，不写具体台词；dialogue_rule 只描述施压/交换/伪装边界，避免解释背景与主题说教。\n"
             "- consistency_report 必须给出 key_risks + fix_actions。\n"
             "与 Step10 判定对齐：高压场（risk_level>=4 或 combined_score>=16）禁止使用口述说明作为主信息载体。\n"
             "与 Step10 判定对齐：同一 kip_reference 不得在多场以同一 information_carrier 重复揭示同结论。\n"
-            "与 Step10 判定对齐：dialogue_rule 必须明确禁止解释背景/价值宣讲/主题说教。\n"
+            "与 Step10 判定对齐：dialogue_rule 必须是规则级约束（允许/禁止/替代表达），并明确禁止解释背景/价值宣讲/主题说教。\n"
             "与 Step10 判定对齐：consistency_report 必须显式评估并修复信息超载/重复揭示/说教风险。\n\n"
             "输出 JSON（不要额外文字）：\n"
             "{\n"
@@ -459,7 +459,7 @@ class PromptManager:
     STEP10_ALIGNMENT_GUARDRAIL = (
         "1) 禁止信息超载：高压场（强度4-5）只允许 1 个主信息载体 + 1 个主结论，优先行动证据/代价落地，避免口述说明承载核心信息。\n"
         "2) 禁止重复揭示：同一认知结论不得在多场同型重复；若必须回看，必须升级载体或升级结论层级。\n"
-        "3) 禁止说教风险：主题通过动作/代价/沉默呈现；对白只做施压/交换/伪装，不做价值宣讲。\n"
+        "3) 禁止说教风险：主题通过动作/代价/沉默呈现；在 Step9/Step10 骨架层，对白仅以功能规则描述（施压/交换/伪装），不做价值宣讲。\n"
         "4) 输出必须可拍、可验证、可被下一步直接复用，并降低 Step10 重试概率。"
     )
     STEP10_ALIGNMENT_PROMPTS = {

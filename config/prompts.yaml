@@ -716,11 +716,11 @@ expression_system_builder: |
   - global_expression_rules.lead_type 仅可使用：强度驱动/信息驱动/情绪驱动/主题驱动。
   - scene_expression_sheets 必须覆盖全部输入 scene_id（每场一行）。
   - 每场必须给三段行动骨架：action_probe / action_escalation / action_point_of_no_return。
-  - 对白策略必须以施压/交换/伪装为目标，避免解释背景与主题说教。
+  - Step9 仅定义对白“功能规则”，不写具体台词；dialogue_rule 仅描述施压/交换/伪装边界，避免解释背景与主题说教。
   - consistency_report 必须给出 key_risks 与 fix_actions。
   - 与 Step10 判定对齐：高压场（risk_level>=4 或 combined_score>=16）禁止“口述说明”作为主信息载体。
   - 与 Step10 判定对齐：同一 kip_reference 不得在多场以同一 information_carrier 重复揭示同结论。
-  - 与 Step10 判定对齐：dialogue_rule 必须明确“禁止解释背景/禁止价值宣讲/禁止主题说教”。
+  - 与 Step10 判定对齐：dialogue_rule 必须是规则级约束（允许/禁止/替代表达），并明确“禁止解释背景/禁止价值宣讲/禁止主题说教”。
   - 与 Step10 判定对齐：consistency_report 必须显式评估并修复三类风险（信息超载/重复揭示/说教风险）。
 
   输出必须是 JSON（不要额外文字）：
@@ -945,6 +945,7 @@ scene_skeleton_builder: |
 
   硬约束：
   - scene_skeleton_cards 必须覆盖全部输入 scene_id（每场一条）。
+  - 本步骤仍是骨架层：禁止输出完整对白台词，只保留对白功能规则或动作化意图。
   - 每场必须包含固定输入头：
     chain_position / previous_consequence / required_need / intensity_level / emotion_temperature / emotion_direction / emotion_target / kip_reference / information_carrier / theme_function / expression_priority
   - 每场必须包含 12 步核心字段：
@@ -1060,6 +1061,7 @@ scene_pressure_tester: |
   Step4 主题映射重跑：
   - 逐场输出 action_expressed_theme / preachy_dialogue_risk
   - 判断 theme_action_expression_ok / has_preachy_dialogue / ending_rewrites_opening
+  - preachy_dialogue_risk 判定对象是“表达规则/叙事说明是否转为价值宣讲”，不是对白文采评分；若仅有规则层字段且无价值宣讲语句，不应判为 preachy。
 
   硬约束：
   - 四个逐场数组必须覆盖全部 scene_id，每场一条。

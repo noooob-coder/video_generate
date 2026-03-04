@@ -273,6 +273,7 @@ Step 9 将 Step3~Step8 的结构产物翻译成可重复的“表达语法”，
 - 逐场表达说明书（观众目标/信息载体/情绪执行/权力语法/行动骨架/留白/钩子）
 - 表达一致性自检报告
 Step9 自检为“Step9 本体评审”：仅判定四项产物完整性与可用性，不跨步骤判定 Step6/Step10 风险。
+Step9 的 `dialogue_rule` 仅是“对白功能规则”（施压/交换/伪装边界），不生成具体对白台词。
 
 Step 9 输入应包含前序步骤产物（Step1~Step8）：
 - 可显式传入：`--step1-trace --step2-trace --step3-trace --step4-trace --step5-trace --step6-trace --step7-trace --step8-trace`
