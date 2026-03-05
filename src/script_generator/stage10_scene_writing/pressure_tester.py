@@ -5,6 +5,7 @@ Model-first pressure tester for Step 10 scene skeletons.
 from __future__ import annotations
 
 import json
+import re
 import time
 from typing import Dict, List, Optional, Sequence
 
@@ -244,11 +245,24 @@ class ScenePressureTester:
         if not overall_deformation_risk:
             overall_deformation_risk = "未提供整体结论，需人工复核。"
 
+        # Hard-gate fields are stabilized with deterministic checks to reduce model variance.
+        info_rows = self._stabilize_information_rows(
+            rows=information_rows,
+            scene_map=scene_map,
+        )
+        theme_rows_stable = self._stabilize_theme_rows(
+            rows=theme_rows,
+            scene_map=scene_map,
+        )
+        has_high_pressure_info_overload = any(x.high_pressure_overload for x in info_rows)
+        has_duplicate_revelations = any(x.duplicate_reveal for x in info_rows)
+        has_preachy_dialogue = any(x.preachy_dialogue_risk for x in theme_rows_stable)
+
         return Step10PressureTestReport(
             intensity_rows=intensity_rows,
             emotion_rows=emotion_rows,
-            information_rows=information_rows,
-            theme_rows=theme_rows,
+            information_rows=info_rows,
+            theme_rows=theme_rows_stable,
             has_mid_section_collapse=self._parse_bool(raw.get("has_mid_section_collapse")),
             has_early_climax=self._parse_bool(raw.get("has_early_climax")),
             has_post_climax_no_aftershock=self._parse_bool(raw.get("has_post_climax_no_aftershock")),
@@ -257,10 +271,10 @@ class ScenePressureTester:
             empathy_peak_scene=empathy_peak_scene,
             empathy_peak_holdable=self._parse_bool(raw.get("empathy_peak_holdable")),
             has_expository_segments=self._parse_bool(raw.get("has_expository_segments")),
-            has_high_pressure_info_overload=self._parse_bool(raw.get("has_high_pressure_info_overload")),
-            has_duplicate_revelations=self._parse_bool(raw.get("has_duplicate_revelations")),
+            has_high_pressure_info_overload=has_high_pressure_info_overload,
+            has_duplicate_revelations=has_duplicate_revelations,
             theme_action_expression_ok=self._parse_bool(raw.get("theme_action_expression_ok")),
-            has_preachy_dialogue=self._parse_bool(raw.get("has_preachy_dialogue")),
+            has_preachy_dialogue=has_preachy_dialogue,
             ending_rewrites_opening=self._parse_bool(raw.get("ending_rewrites_opening")),
             overall_deformation_risk=overall_deformation_risk,
             mandatory_fix_actions=mandatory_fix_actions,
@@ -373,6 +387,154 @@ class ScenePressureTester:
                 note=note,
             )
         return sorted(out_map.values(), key=lambda x: scene_id_key(x.scene_id))
+
+    def _stabilize_information_rows(
+        self,
+        *,
+        rows: Sequence[PressureTestInformationRow],
+        scene_map: Dict[str, SceneSkeletonCard],
+    ) -> List[PressureTestInformationRow]:
+        out: List[PressureTestInformationRow] = []
+        for row in rows:
+            card = scene_map.get(clean_text(row.scene_id))
+            if not card:
+                out.append(row)
+                continue
+            overload = self._detect_high_pressure_overload(card)
+            duplicate = self._detect_duplicate_reveal(card)
+            note = clean_text(row.note)
+            if overload != row.high_pressure_overload or duplicate != row.duplicate_reveal:
+                note = f"{note}（按结构规则复核已更正）"
+            out.append(
+                PressureTestInformationRow(
+                    scene_id=row.scene_id,
+                    has_expository_block=row.has_expository_block,
+                    high_pressure_overload=overload,
+                    duplicate_reveal=duplicate,
+                    note=note or "按结构规则复核。",
+                )
+            )
+        return out
+
+    def _stabilize_theme_rows(
+        self,
+        *,
+        rows: Sequence[PressureTestThemeRow],
+        scene_map: Dict[str, SceneSkeletonCard],
+    ) -> List[PressureTestThemeRow]:
+        out: List[PressureTestThemeRow] = []
+        for row in rows:
+            card = scene_map.get(clean_text(row.scene_id))
+            if not card:
+                out.append(row)
+                continue
+            preachy = self._detect_preachy_dialogue(card)
+            note = clean_text(row.note)
+            if preachy != row.preachy_dialogue_risk:
+                note = f"{note}（按结构规则复核已更正）"
+            out.append(
+                PressureTestThemeRow(
+                    scene_id=row.scene_id,
+                    action_expressed_theme=row.action_expressed_theme,
+                    preachy_dialogue_risk=preachy,
+                    note=note or "按结构规则复核。",
+                )
+            )
+        return out
+
+    @staticmethod
+    def _extract_conclusion_roots(text: str) -> set[str]:
+        t = clean_text(text)
+        if not t:
+            return set()
+        roots = {
+            "结案": "结案",
+            "固化": "固化",
+            "判责": "判责",
+            "冻结": "冻结",
+            "清退": "清退",
+            "生效": "生效",
+            "签收": "签收",
+            "只读": "只读",
+            "发送": "发送",
+            "公开": "公开",
+            "曝光": "曝光",
+            "举报": "举报",
+            "触达": "触达",
+            "联系": "联系",
+        }
+        out: set[str] = set()
+        for token, root in roots.items():
+            if token in t:
+                out.add(root)
+        return out
+
+    @staticmethod
+    def _has_new_anchor(text: str) -> bool:
+        t = clean_text(text)
+        if not t:
+            return False
+        if re.search(r"\d{1,2}:\d{2}", t):
+            return True
+        if re.search(r"\d{4}-\d{2}-\d{2}", t):
+            return True
+        if re.search(r"[A-Za-z]{1,6}[-_][A-Za-z0-9*]{2,}", t):
+            return True
+        return False
+
+    def _detect_duplicate_reveal(self, card: SceneSkeletonCard) -> bool:
+        info = clean_text(card.information_presentation)
+        result = clean_text(card.result)
+        ending = clean_text(card.ending_hook)
+        info_roots = self._extract_conclusion_roots(info)
+        result_roots = self._extract_conclusion_roots(result)
+        ending_roots = self._extract_conclusion_roots(ending)
+        verdict_roots = {"结案", "固化", "判责", "冻结", "清退", "生效", "签收", "只读"}
+        if (info_roots & result_roots & verdict_roots) and not self._has_new_anchor(result):
+            return True
+        if (result_roots & ending_roots & verdict_roots) and not self._has_new_anchor(ending):
+            return True
+        if result and ending and (result in ending or ending in result) and not self._has_new_anchor(ending):
+            return True
+        return False
+
+    def _detect_high_pressure_overload(self, card: SceneSkeletonCard) -> bool:
+        info = clean_text(card.information_presentation)
+        result = clean_text(card.result)
+        ending = clean_text(card.ending_hook)
+        combined_roots = self._extract_conclusion_roots(info) | self._extract_conclusion_roots(result) | self._extract_conclusion_roots(ending)
+        branch_markers = ("其一", "二选一", "或者", "或进入", "或转入", "A/B")
+        has_branch = any(x in result for x in branch_markers)
+        has_dual_core = ("发送" in combined_roots or "公开" in combined_roots or "曝光" in combined_roots) and (
+            "结案" in combined_roots or "固化" in combined_roots or "冻结" in combined_roots or "清退" in combined_roots
+        )
+        if has_dual_core:
+            return True
+        if has_branch and len(combined_roots) >= 2:
+            return True
+        return False
+
+    @staticmethod
+    def _detect_preachy_dialogue(card: SceneSkeletonCard) -> bool:
+        preachy_tokens = (
+            "应该做人",
+            "必须有道德",
+            "正义是",
+            "真正正确的是",
+            "价值在于",
+            "必须相信",
+            "道德上",
+            "正确做法",
+            "做人要",
+        )
+        text = " ".join(
+            [
+                clean_text(card.audience_task),
+                clean_text(card.structure_task),
+                clean_text(card.key_choice),
+            ]
+        )
+        return any(x in text for x in preachy_tokens)
 
     @staticmethod
     def _parse_bool(value: object) -> bool:

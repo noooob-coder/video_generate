@@ -477,6 +477,7 @@ Step10 压力评审提示词已改为“证据驱动判真”：
 - `has_preachy_dialogue` 仅在出现明确价值宣讲语句时判 true
 - `has_duplicate_revelations` 新增同场判定与口径一致性：任一场 `duplicate_reveal=true` 时汇总项必须为 true，避免逐行与汇总冲突
 - `has_high_pressure_info_overload` 仅以 `information_presentation/result/ending_hook` 三字段判定；并要求终局强度5场执行“单主结论词根”自检与回改
+- Step10 压测解析层新增“硬门槛稳定器”：对 `duplicate_reveal / high_pressure_overload / preachy_dialogue_risk` 做代码级结构复核后再聚合，降低模型偶发误判导致的首轮波动
 - Step10 生成端新增终局硬门槛：最终场 `result/option_a/option_b/action_no_return_or_retreat` 禁止“发送/群发/公开/曝光”等决断词，必须前移到上一场
 - Step10 继续强化：终局 `information_presentation/result/ending_hook` 禁止同义复述；通话场若有2项以上UI证据且复述不超过1次，不应判为对白冲淡
 - Step10 再强化：所有强度4-5场执行“同场三字段增量”自检（结论定义→状态变化→证据锚点），否则回改后再输出

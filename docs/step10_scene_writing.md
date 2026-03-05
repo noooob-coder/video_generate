@@ -70,6 +70,7 @@ Step10 在骨架之后，强制重跑四条曲线：
 - 所有场景规模统一按逐场生成骨架卡，自动补齐缺失场景，再单独生成串联校验与压力测试报告。
 - 所有调用均带模型重试；若返回非 JSON，会自动触发严格 JSON 重试提示。
 - 自动修复采用 `skill + agent` 模式：Step5~Step9 各自作为可重试 Skill，由 Step10 Remediation Agent 统一按依赖顺序调度。
+- 压测硬门槛稳定器：`pressure_tester` 在解析模型报告后，会对 `duplicate_reveal / high_pressure_overload / preachy_dialogue_risk` 做代码级结构复核并重算聚合布尔值，减少模型偶发误报造成的不稳定。
 
 ## 自检机制
 
