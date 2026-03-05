@@ -242,6 +242,19 @@ modules:
     temperature: 0.2
     max_tokens: 1800
 
+  # Stage 11: 角色生成规格书
+  character_spec_builder:
+    source: "openai"
+    model: "gpt-5.2"
+    temperature: 0.5
+    max_tokens: 7200
+
+  character_spec_self_checker:
+    source: "openai"
+    model: "gpt-5.2"
+    temperature: 0.2
+    max_tokens: 1800
+
 # ===========================================
 # 路径配置
 # ===========================================

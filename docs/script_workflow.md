@@ -397,3 +397,21 @@ python scripts/run_step10.py --step9-trace tmp/<tmp_id>/step9/06_trace.json
 python scripts/build_artifact_rag.py --db-path data/artifacts/artifacts.db --kb-name pipeline_artifacts
 python scripts/query_artifact_rag.py "step10 压力测试 中段塌陷" --kb-name pipeline_artifacts --top-k 5
 ```
+
+## Stage 11：角色生成规格书（新增）
+
+实现位置：
+- `src/script_generator/stage11_character_generation/character_builder.py`
+- `src/script_generator/stage11_character_generation/self_checker.py`
+- `src/script_generator/stage11_character_generation/step11_pipeline.py`
+- `scripts/run_step11.py`
+
+输入：Step10 trace（含 Step1-Step10 全量字段）
+
+输出：
+- `tmp/<tmp_id>/step11/01_character_specs.md`
+- `tmp/<tmp_id>/step11/02_self_check.json`
+- `tmp/<tmp_id>/step11/03_trace.json`
+- `tmp/<tmp_id>/step11/04_retry_report.json`
+- `tmp/<tmp_id>/step11/05_character_packages_index.json`
+- `tmp/<tmp_id>/step11/character_packages/<character_id>/*.md`

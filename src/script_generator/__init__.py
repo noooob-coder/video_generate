@@ -12,7 +12,8 @@ Stages:
 - Stage 8: coupling calibration construction
 - Stage 9: expression-system definition
 - Stage 10: scene-writing skeleton cards
-- Stage 11: script generation + review
+- Stage 11: character-generation specs
+- Script generation + review
 """
 
 from .stage1_conceptual import (
@@ -98,6 +99,12 @@ from .stage10_scene_writing import (
     Stage10SceneWritingPipeline,
     Step10Artifacts,
 )
+from .stage11_character_generation import (
+    CharacterSpecBuilder,
+    CharacterSpecSelfChecker,
+    Stage11CharacterGenerationPipeline,
+    Step11Artifacts,
+)
 from .stage3_script import ScriptGenerator, ScriptReviewer, ChineseScriptParser
 
 __all__ = [
@@ -164,6 +171,10 @@ __all__ = [
     "Step10RemediationAgent",
     "Stage10SceneWritingPipeline",
     "Step10Artifacts",
+    "CharacterSpecBuilder",
+    "CharacterSpecSelfChecker",
+    "Stage11CharacterGenerationPipeline",
+    "Step11Artifacts",
     "ScriptGenerator",
     "ScriptReviewer",
     "ChineseScriptParser",

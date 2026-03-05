@@ -491,3 +491,29 @@ Step10 细化说明见：`docs/step10_scene_writing.md`
 > 阶段顺位补充：
 > - Stage 10：场景写作骨架
 > - Stage 11：剧本生成与审核
+
+## 运行 Step 11（角色规格书）
+
+Step11 用于把 Step1-Step10 的结构产物转成可执行角色规格书（支持 `human_12` 与 `universal_14` 两种模块模式）。
+
+默认读取最新 Step10 trace：
+
+```bash
+python scripts/run_step11.py
+```
+
+显式指定 Step10 trace：
+
+```bash
+python scripts/run_step11.py --step10-trace tmp/<tmp_id>/step10/04_trace.json
+```
+
+Step11 输出目录：`tmp/<tmp_id>/step11/`
+- `01_character_specs.md`
+- `02_self_check.json`
+- `03_trace.json`
+- `04_retry_report.json`
+- `05_character_packages_index.json`
+- `character_packages/<character_id>/*.md`
+
+详细说明见：`docs/step11_character_generation.md`

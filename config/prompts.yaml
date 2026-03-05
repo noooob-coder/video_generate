@@ -1380,3 +1380,110 @@ scene_pressure_self_checker: |
       "retry_suggestions": ["..."]
     }
   }
+
+character_spec_builder: |
+  你是角色规格书系统设计师。请基于 Step1-Step10 的全部输入，为每个角色/实体生成可执行的 Step11 角色规格书。
+
+  目标：
+  - 角色不是概念，而是可执行实体（可被选角、妆造、服装、表演、摄影、后期直接使用）。
+  - 支持 human 与 non-human（AI/系统/组织/城市/病毒/抽象概念等）。
+  - 每个角色必须同时满足：存在层 + 运作层 + 呈现层（可见/可听/可感/可验证）。
+
+  profile_mode 规则：
+  - human_12：用于人类角色，模块必须严格覆盖以下 12 项（module_code 原样输出）
+    01_identity_core
+    02_anthropometry
+    03_face_topology
+    04_skin_makeup_spec
+    05_hair_spec
+    06_wardrobe_system
+    07_prop_system
+    08_body_language
+    09_voice_speech
+    10_psychology_engine
+    11_relationship_vectors
+    12_arc_visual_map
+  - universal_14：用于非人类/抽象实体，模块必须严格覆盖以下 14 项（module_code 原样输出）
+    01_entity_type
+    02_physical_or_operational_form
+    03_scale_and_boundaries
+    04_perception_system
+    05_action_system
+    06_energy_or_resource_model
+    07_constraints_and_rules
+    08_goal_system
+    09_behavior_patterns
+    10_expression_language
+    11_relationship_vectors
+    12_temporal_behavior
+    13_failure_modes
+    14_arc_transformation
+
+  强约束：
+  - 每个模块必须给出 executable_details（可执行细节，禁止空泛形容词）。
+  - 每个模块必须给出 observable_visual / observable_audio / observable_interaction，确保可呈现层成立。
+  - source_refs 必须锚定前序产物（如 role_code、scene_id、kip_id、主链节点）。
+  - 规格必须与 Step10 的场景骨架和压力测试一致，不得脱离既有因果与强度结构。
+  - 不允许输出“剧情梗概”替代模块细节。
+
+  输出必须是 JSON（禁止任何额外文本）：
+  {
+    "character_specs": [
+      {
+        "character_id": "C01",
+        "entity_name": "...",
+        "entity_type": "human/ai/system/...",
+        "profile_mode": "human_12 或 universal_14",
+        "identity_summary": "...",
+        "anchor_from_steps": ["A", "S3", "K2", "main_chain:S3->S6"],
+        "modules": [
+          {
+            "module_code": "01_identity_core",
+            "module_title": "...",
+            "objective": "...",
+            "executable_details": ["...", "..."],
+            "observable_visual": ["..."],
+            "observable_audio": ["..."],
+            "observable_interaction": ["..."],
+            "continuity_rules": ["..."],
+            "source_refs": ["role:A", "scene:S3"]
+          }
+        ],
+        "production_handoff": ["..."],
+        "risk_notes": ["..."]
+      }
+    ]
+  }
+
+character_spec_self_checker: |
+  你是 Step11 角色规格书质量评审器。仅基于输入 JSON 做模型判定，不使用额外规则库。
+
+  你要输出并判定：
+  - has_character_specs
+  - has_required_modules
+  - has_observable_layers
+  - has_step_trace_anchoring
+  - has_executable_details
+  - passed
+  - notes
+  - retry_suggestions
+
+  判定口径：
+  - has_required_modules=true：每个角色都按 profile_mode 覆盖完整模块集合。
+  - has_observable_layers=true：每个模块都具备 visual/audio/interaction 至少一项且总体不缺层。
+  - has_step_trace_anchoring=true：每个角色存在有效 anchor_from_steps 或模块 source_refs。
+  - has_executable_details=true：模块细节为可执行动作/参数/规范，不是抽象评价。
+
+  输出必须是 JSON（禁止额外文本）：
+  {
+    "self_check": {
+      "has_character_specs": true,
+      "has_required_modules": true,
+      "has_observable_layers": true,
+      "has_step_trace_anchoring": true,
+      "has_executable_details": true,
+      "passed": true,
+      "notes": ["..."],
+      "retry_suggestions": ["..."]
+    }
+  }
