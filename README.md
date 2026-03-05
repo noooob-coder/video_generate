@@ -481,6 +481,7 @@ Step10 压力评审提示词已改为“证据驱动判真”：
 - Step10 继续强化：终局 `information_presentation/result/ending_hook` 禁止同义复述；通话场若有2项以上UI证据且复述不超过1次，不应判为对白冲淡
 - Step10 再强化：所有强度4-5场执行“同场三字段增量”自检（结论定义→状态变化→证据锚点），否则回改后再输出
 - Step10 本轮新增“跨场承接锚点”约束：若 `chain_position` 为非相邻主链承接（如 S4->S8），`previous_consequence` 必须显式给来源场景ID并复用上游锚点（编号/对象/时间）或给出映射语句
+- Step10 本轮新增“编号映射帧”约束：出现 `上游编号A -> 终局编号B`（如 `TS-**** -> TK-****`）时，优先在跨场承接场（通常 S8）的 `information_presentation` 或 `ending_hook` 放一帧同屏映射证据，S9 保持宣判单结论
 - Step10 本轮新增“全场去重”约束：不限强度等级，`information_presentation/result/ending_hook` 必须三段增量；`ending_hook` 若无新增对象/编号/时间锚，视为重复揭示并强制重写
 - Step10 压力自检 `passed` 采用固定硬门槛：四类复测齐全且 `has_high_pressure_info_overload/has_duplicate_revelations/has_preachy_dialogue` 全为 `false` 才可通过；其余改进建议写入 notes 不影响通过判定
 
