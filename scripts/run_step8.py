@@ -87,6 +87,7 @@ from run_step7 import (  # noqa: E402
     _step5_bundle_from_tuple,
 )
 from tmp_run_layout import build_step_run_dir, extract_tmp_id_from_path  # noqa: E402
+from runtime_policy import enforce_no_retry_in_production
 
 
 @dataclass
@@ -515,6 +516,7 @@ def main() -> None:
     parser.add_argument("--retrieve-top-files", type=int, default=12, help="Used only when Step1 is run from input.")
     parser.add_argument("--containers-n", type=int, default=None, help="Used only when Step1 is run from input.")
     args = parser.parse_args()
+    args = enforce_no_retry_in_production(args)
 
     user_input = (args.user_input or "").strip()
     bundle: Optional[Step7Bundle] = None

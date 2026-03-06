@@ -35,6 +35,7 @@ from src.models import (  # noqa: E402
 )
 from src.script_generator import Stage1Step1Pipeline, Stage2CharacterPipeline  # noqa: E402
 from tmp_run_layout import build_step_run_dir, extract_tmp_id_from_path, find_latest_trace  # noqa: E402
+from runtime_policy import enforce_no_retry_in_production
 
 
 def _write_text(path: Path, text: str) -> None:
@@ -182,6 +183,7 @@ def main() -> None:
     parser.add_argument("--containers-n", type=int, default=None, help="Used only when Step1 is run from input.")
     parser.add_argument("--max-retries", type=int, default=2, help="Retries after first Step2 attempt when self-check fails.")
     args = parser.parse_args()
+    args = enforce_no_retry_in_production(args)
 
     user_input = (args.user_input or "").strip()
     analysis = None

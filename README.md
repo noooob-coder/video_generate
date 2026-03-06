@@ -573,3 +573,20 @@ Step13 输出目录示例：`tmp/<tmp_id>/step13/`
 - `04_retry_report.json`
 
 详细说明见：`docs/step13_scene_environment.md`
+
+## 生产部署模式（禁用真实重试）
+
+为满足生产稳定性要求，所有 `scripts/run_step*.py` 入口已统一接入运行时策略：
+
+- 当 `VG_PRODUCTION=1`（或 `true/yes/on`）时：
+- 强制将 `max_retries` 与 `*_max_retries` 设为 `0`（仅执行首轮，不进行真实重试）
+- 若脚本包含 `disable_auto_revise` 参数（如 Step10），会被强制设为 `True`
+
+示例（Windows PowerShell）：
+
+```powershell
+$env:VG_PRODUCTION='1'
+conda run --no-capture-output -n video_generate python scripts/run_step10.py --max-retries 3
+```
+
+即使命令行显式传入重试参数，生产模式也会被运行时策略覆盖为“单次执行”。

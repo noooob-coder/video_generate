@@ -21,6 +21,7 @@ sys.path.insert(0, str(PROJECT_ROOT))
 
 from src.script_generator import Stage1Step1Pipeline
 from tmp_run_layout import build_step_run_dir
+from runtime_policy import enforce_no_retry_in_production
 
 
 def _write_text(path: Path, text: str) -> None:
@@ -65,6 +66,7 @@ def main() -> None:
     parser.add_argument("--retrieve-top-files", type=int, default=12, help="How many retrieved sources to record.")
     parser.add_argument("--containers-n", type=int, default=None, help="How many reality containers to generate.")
     args = parser.parse_args()
+    args = enforce_no_retry_in_production(args)
 
     user_input = (args.user_input or "").strip()
     if not user_input:
