@@ -1606,6 +1606,21 @@ step13_scene_environment_builder: |
   - Environment must be concrete and observable:
     terrain/space morphology, surrounding 200m context, weather micro-signature, color contamination,
     sensory layer, foreground/midground/background layout, set construction recipe, adaptive modules.
+  - Set construction recipe must be executable per scene:
+    - `practical_set_ratio/location_dress_ratio/digital_extension_ratio` must be decimal strings convertible to float
+      (example: "0.60", "0.30", "0.10"), and the three values must sum to 1.00 (±0.01).
+    - `materials_and_process` must be scene-specific BOM + process, not generic boilerplate.
+    - `materials_and_process` must contain at least 6 ordered lines and each line must include:
+      stage tag (`[prep]`/`[build]`/`[dress]`/`[weather]`/`[reset]`), quantity + unit, target zone,
+      and direct observable linkage `(supports: Sx-OBS-##)`.
+    - Include at least one reset/reuse line with timing and reusable counts (example: reset in 12 min, reusable panels x6).
+    - Do not reuse the same `materials_and_process` list across scenes.
+  - Generation order constraint (mandatory):
+    - For each scene, draft `set_construction_recipe` first, then fill other fields.
+    - `set_construction_recipe` cannot be empty or generic; if source is thin, synthesize specific but plausible BOM/process values
+      with quantities/units and scene-local zone targets.
+    - Every `materials_and_process` line must embed the current `scene_id` and at least one observable id
+      (example: `[S3][build] ... (supports: S3-OBS-04)`), so scenes are not template copies.
   - Observable inventory must be exhaustive and production-usable.
     Each observable item must include:
     obs_id, modality, object_name, location_zone, time_slice, state, state_change, evidence, capture_method, source_refs.
@@ -1642,10 +1657,17 @@ step13_scene_environment_builder: |
         "midground_plan": "...",
         "background_plan": "...",
         "set_construction_recipe": {
-          "practical_set_ratio": "...",
-          "location_dress_ratio": "...",
-          "digital_extension_ratio": "...",
-          "materials_and_process": ["..."]
+          "practical_set_ratio": "0.60",
+          "location_dress_ratio": "0.30",
+          "digital_extension_ratio": "0.10",
+          "materials_and_process": [
+            "[prep] mark pressure corridor 8m x 1.6m in action_zone with anti-slip tape 12m (supports: S1-OBS-03)",
+            "[build] install modular flats 2.4m x 1.2m x8 along pressure_zone, steel base plates x16 (supports: S1-OBS-05)",
+            "[dress] apply damp concrete texture paint 14L on midground wall, roller pass x2 (supports: S1-OBS-07)",
+            "[weather] wet-down exit_zone floor 22L with 3% glycerin mix, maintain reflective streak width 0.4m (supports: S1-OBS-09)",
+            "[weather] place rust residue powder 1.8kg at threshold seams every 1.2m (supports: S1-OBS-10)",
+            "[reset] strike and restore in 12 min; reusable panels x6, replace wet mats x4 (supports: S1-OBS-03)"
+          ]
         },
         "controllability_and_risks": ["..."],
         "fallback_scene_strategy": "...",

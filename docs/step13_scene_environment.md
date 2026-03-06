@@ -60,3 +60,16 @@ python scripts/run_step13.py "你的灵感输入"
 ```bash
 python scripts/run_step13.py --max-retries 2
 ```
+
+## Recipe 可执行约束（新增）
+
+`set_construction_recipe` 现在要求更强可执行性：
+
+- 三个比例字段需可转浮点（建议 `"0.60" / "0.30" / "0.10"`），总和约等于 `1.00`
+- `materials_and_process` 需为场景专属，不可跨场景复用模板
+- 每场至少 6 条工序，且每条包含：
+- 阶段标签（`[prep]/[build]/[dress]/[weather]/[reset]`）
+- 数量与单位
+- 目标区域（zone）
+- 关联观测点（`supports: Sx-OBS-##`）
+- 至少 1 条包含可复位/可复用参数（如复位时长、可复用件数量）
