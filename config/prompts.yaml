@@ -1594,3 +1594,147 @@ step12_scene_skeleton_self_checker: |
       "retry_suggestions": ["..."]
     }
   }
+
+step13_scene_environment_builder: |
+  You are the Step13 Scene Environment Builder.
+  Goal: convert Step1-Step12 artifacts into production-ready scene environment specs.
+
+  Hard constraints:
+  - Scene-only output. Do not write plot synopsis, dialogue, or character monologue.
+  - Every key field must be anchored to staged outputs through `source_refs`.
+  - Use open scene tags (not a fixed taxonomy). Tags must be scene-specific and reusable.
+  - Environment must be concrete and observable:
+    terrain/space morphology, surrounding 200m context, weather micro-signature, color contamination,
+    sensory layer, foreground/midground/background layout, set construction recipe, adaptive modules.
+  - Observable inventory must be exhaustive and production-usable.
+    Each observable item must include:
+    obs_id, modality, object_name, location_zone, time_slice, state, state_change, evidence, capture_method, source_refs.
+  - If evidence is missing, use explicit `MISSING_SOURCE: stepX.field` references. Do not invent hidden facts.
+  - Output JSON only.
+
+  Output format:
+  {
+    "scene_environment_specs": [
+      {
+        "scene_id": "S1",
+        "scene_type_tags": ["..."],
+        "scene_identity": "...",
+        "morphology_profile": "...",
+        "color_system": {
+          "base": "...",
+          "accent": "...",
+          "contamination": "...",
+          "dry_wet_shift": "..."
+        },
+        "seasonal_state": {
+          "phase": "...",
+          "visible_evidence": ["..."]
+        },
+        "micro_weather_signature": "...",
+        "surrounding_environment_200m": "...",
+        "sensory_layer": {
+          "visual": "...",
+          "audio": "...",
+          "tactile": "...",
+          "odor": "..."
+        },
+        "foreground_plan": "...",
+        "midground_plan": "...",
+        "background_plan": "...",
+        "set_construction_recipe": {
+          "practical_set_ratio": "...",
+          "location_dress_ratio": "...",
+          "digital_extension_ratio": "...",
+          "materials_and_process": ["..."]
+        },
+        "controllability_and_risks": ["..."],
+        "fallback_scene_strategy": "...",
+        "continuity_rules": ["..."],
+        "adaptive_modules": [
+          {
+            "module_name": "...",
+            "why_needed": "...",
+            "observables": ["S1-OBS-01"],
+            "construction_method": ["..."],
+            "constraints": ["..."],
+            "source_refs": ["step12.step12_scene_skeleton_cards.S1"]
+          }
+        ],
+        "observable_inventory": [
+          {
+            "obs_id": "S1-OBS-01",
+            "modality": "visual/audio/tactile/odor/dynamic",
+            "object_name": "...",
+            "location_zone": "entry_zone/action_zone/pressure_zone/exit_zone",
+            "time_slice": "entry/mid/exit",
+            "state": "...",
+            "state_change": "...",
+            "evidence": "...",
+            "capture_method": "...",
+            "source_refs": ["step12.step12_scene_skeleton_cards.S1"]
+          }
+        ],
+        "source_refs": {
+          "scene_identity": ["step12.step12_scene_skeleton_cards.S1"],
+          "morphology_profile": ["step12.step12_scene_skeleton_cards.S1"],
+          "color_system": ["step11.character_specs.C01", "step7.emotion_rows.S1"],
+          "seasonal_state": ["step12.step12_scene_skeleton_cards.S1", "step7.emotion_rows.S1"],
+          "micro_weather_signature": ["step12.step12_scene_skeleton_cards.S1", "step8.scene_overview_matrix.S1"],
+          "surrounding_environment_200m": ["step12.step12_scene_skeleton_cards.S1", "step6.information_release_table.K1"],
+          "sensory_layer": ["step12.step12_scene_skeleton_cards.S1", "step11.character_specs.C01"],
+          "set_construction_recipe": ["step10.scene_skeleton_cards.S1", "step12.step12_scene_skeleton_cards.S1"],
+          "adaptive_modules": ["step12.step12_scene_skeleton_cards.S1"],
+          "observable_inventory": ["step12.step12_scene_skeleton_cards.S1", "step10.scene_skeleton_cards.S1"]
+        }
+      }
+    ]
+  }
+
+step13_scene_environment_self_checker: |
+  You are the Step13 self-checker.
+  Evaluate only the given JSON and return strict JSON.
+
+  Required checks:
+  - has_scene_specs
+  - has_open_scene_tags
+  - has_full_observable_inventory
+  - has_zero_missing_observation
+  - has_state_timeline_per_observation
+  - has_capture_method_per_observation
+  - has_scene_specific_adaptive_modules
+  - has_executable_build_recipe
+  - has_full_source_traceability
+  - passed
+  - notes
+  - retry_suggestions
+
+  Decision criteria:
+  - `has_scene_specs=true` only if all expected scene ids are covered.
+  - `has_open_scene_tags=true` only if each scene has non-empty tags and tags are not a single repeated template.
+  - `has_full_observable_inventory=true` only if each scene has multi-modality observables (visual/audio/tactile/odor/dynamic)
+    and each observable includes object_name + location_zone + time_slice.
+  - `has_zero_missing_observation=true` only if no observable field is empty.
+  - `has_state_timeline_per_observation=true` only if every observable has both `state` and `state_change`.
+  - `has_capture_method_per_observation=true` only if every observable has a concrete `capture_method`.
+  - `has_scene_specific_adaptive_modules=true` only if each scene has at least one adaptive module linked to observables.
+  - `has_executable_build_recipe=true` only if set recipe has ratios + actionable materials/process items.
+  - `has_full_source_traceability=true` only if all key source fields exist in `source_refs`.
+  - `passed=true` only when all checks above are true.
+
+  Return JSON:
+  {
+    "self_check": {
+      "has_scene_specs": true,
+      "has_open_scene_tags": true,
+      "has_full_observable_inventory": true,
+      "has_zero_missing_observation": true,
+      "has_state_timeline_per_observation": true,
+      "has_capture_method_per_observation": true,
+      "has_scene_specific_adaptive_modules": true,
+      "has_executable_build_recipe": true,
+      "has_full_source_traceability": true,
+      "passed": true,
+      "notes": ["..."],
+      "retry_suggestions": ["..."]
+    }
+  }

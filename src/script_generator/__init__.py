@@ -13,6 +13,8 @@ Stages:
 - Stage 9: expression-system definition
 - Stage 10: scene-writing skeleton cards
 - Stage 11: character-generation specs
+- Stage 12: strict multi-scene skeleton cards
+- Stage 13: scene environment system
 - Script generation + review
 """
 
@@ -111,6 +113,12 @@ from .stage12_scene_skeleton import (
     Stage12SceneSkeletonPipeline,
     Step12Artifacts,
 )
+from .stage13_scene_environment import (
+    Step13SceneEnvironmentBuilder,
+    Step13SceneEnvironmentSelfChecker,
+    Stage13SceneEnvironmentPipeline,
+    Step13Artifacts,
+)
 from .stage3_script import ScriptGenerator, ScriptReviewer, ChineseScriptParser
 
 __all__ = [
@@ -185,6 +193,10 @@ __all__ = [
     "Step12SceneSkeletonSelfChecker",
     "Stage12SceneSkeletonPipeline",
     "Step12Artifacts",
+    "Step13SceneEnvironmentBuilder",
+    "Step13SceneEnvironmentSelfChecker",
+    "Stage13SceneEnvironmentPipeline",
+    "Step13Artifacts",
     "ScriptGenerator",
     "ScriptReviewer",
     "ChineseScriptParser",

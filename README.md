@@ -542,3 +542,34 @@ Step12 输出目录示例：`tmp/<tmp_id>/step12/`
 - `04_retry_report.json`
 
 详细说明见：`docs/step12_scene_skeleton.md`
+
+## 运行 Step 13（场景构建系统）
+
+Step13 在 Step12 的多场景骨架基础上，输出可执行场景环境规格：
+- 空间形态与周边环境（含 200m 范围）
+- 微气候与季节状态
+- 多感官层（视觉/听觉/触觉/气味）
+- 搭建配方（实景/置景/数字延展）
+- 自适应模块（scene-specific）
+- 可观察清单（observable inventory，含状态变化与取证方式）
+
+默认读取最新 Step12 trace：
+
+```bash
+python scripts/run_step13.py
+```
+
+显式指定 Step12 trace：
+
+```bash
+python scripts/run_step13.py --step12-trace tmp/<tmp_id>/step12/03_trace.json
+```
+
+Step13 输出目录示例：`tmp/<tmp_id>/step13/`
+- `00_stage_artifact_map.md`
+- `01_scene_environment_specs.md`
+- `02_self_check.json`
+- `03_trace.json`
+- `04_retry_report.json`
+
+详细说明见：`docs/step13_scene_environment.md`

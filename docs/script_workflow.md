@@ -441,3 +441,38 @@ python scripts/run_step12.py --max-retries 2
 ```
 
 对应说明：`docs/step12_scene_skeleton.md`
+
+## Stage 13：场景构建系统（新增）
+
+目标：
+- 将 Step12 多场景骨架进一步落地为“场景环境规格书”
+- 输出可观察、可拍摄、可执行的环境层信息
+- 保持跨阶段可追溯（`source_refs`）
+
+实现：
+- `src/script_generator/stage13_scene_environment/builder.py`
+- `src/script_generator/stage13_scene_environment/self_checker.py`
+- `src/script_generator/stage13_scene_environment/step13_pipeline.py`
+- `scripts/run_step13.py`
+
+输入：Step12 trace（含 Step1-Step12 全量字段）
+
+输出：
+- `tmp/<tmp_id>/step13/00_stage_artifact_map.md`
+- `tmp/<tmp_id>/step13/01_scene_environment_specs.md`
+- `tmp/<tmp_id>/step13/02_self_check.json`
+- `tmp/<tmp_id>/step13/03_trace.json`
+- `tmp/<tmp_id>/step13/04_retry_report.json`
+
+运行：
+```bash
+python scripts/run_step13.py
+```
+
+可选：
+```bash
+python scripts/run_step13.py --step12-trace tmp/<tmp_id>/step12/03_trace.json
+python scripts/run_step13.py --max-retries 2
+```
+
+对应说明：`docs/step13_scene_environment.md`

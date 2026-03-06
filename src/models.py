@@ -985,3 +985,107 @@ class Step12SelfCheck(BaseModel):
     passed: bool = Field(..., description="Whether Step12 passes")
     notes: List[str] = Field(default_factory=list, description="Self-check notes")
     retry_suggestions: List[str] = Field(default_factory=list, description="Retry suggestions")
+
+
+class SceneColorSystem(BaseModel):
+    """Step 13 color system for one scene."""
+
+    base: str = Field(..., description="Base color signature")
+    accent: str = Field(..., description="Accent color signature")
+    contamination: str = Field(..., description="Contamination/interference color")
+    dry_wet_shift: str = Field(..., description="Dry/wet appearance shift")
+
+
+class SceneSeasonalState(BaseModel):
+    """Step 13 seasonal state profile."""
+
+    phase: str = Field(..., description="Season phase")
+    visible_evidence: List[str] = Field(default_factory=list, description="Visible seasonal evidence")
+
+
+class SceneSensoryLayer(BaseModel):
+    """Step 13 multi-sensory layer."""
+
+    visual: str = Field(..., description="Visual sensory signal")
+    audio: str = Field(..., description="Audio sensory signal")
+    tactile: str = Field(..., description="Tactile/bodyfeel signal")
+    odor: str = Field(..., description="Odor signal")
+
+
+class SceneBuildRecipe(BaseModel):
+    """Step 13 build recipe for production construction."""
+
+    practical_set_ratio: str = Field(..., description="Practical set ratio")
+    location_dress_ratio: str = Field(..., description="Location dressing ratio")
+    digital_extension_ratio: str = Field(..., description="Digital extension ratio")
+    materials_and_process: List[str] = Field(default_factory=list, description="Material/process details")
+
+
+class SceneObservableItem(BaseModel):
+    """One observable item in Step 13 full observable inventory."""
+
+    obs_id: str = Field(..., description="Observable item id")
+    modality: str = Field(..., description="visual/audio/tactile/odor/dynamic")
+    object_name: str = Field(..., description="Observed object/entity")
+    location_zone: str = Field(..., description="Spatial zone")
+    time_slice: str = Field(..., description="Time slice")
+    state: str = Field(..., description="Current state")
+    state_change: str = Field(..., description="State transition")
+    evidence: str = Field(..., description="Observable evidence")
+    capture_method: str = Field(..., description="Capture method")
+    source_refs: List[str] = Field(default_factory=list, description="Anchored sources")
+
+
+class SceneAdaptiveModule(BaseModel):
+    """Adaptive module for scene-specific special environment traits."""
+
+    module_name: str = Field(..., description="Dynamic module name")
+    why_needed: str = Field(..., description="Why module is required")
+    observables: List[str] = Field(default_factory=list, description="Linked observable ids")
+    construction_method: List[str] = Field(default_factory=list, description="How to build/realize this module")
+    constraints: List[str] = Field(default_factory=list, description="Execution constraints")
+    source_refs: List[str] = Field(default_factory=list, description="Anchored sources")
+
+
+class Step13SceneEnvironmentSpec(BaseModel):
+    """Step 13 scene environment spec with full observable inventory."""
+
+    scene_id: str = Field(..., description="Scene id")
+    scene_type_tags: List[str] = Field(default_factory=list, description="Open scene-type tags")
+    scene_identity: str = Field(..., description="Scene identity statement")
+    morphology_profile: str = Field(..., description="Landform/space morphology profile")
+    color_system: SceneColorSystem = Field(..., description="Color system")
+    seasonal_state: SceneSeasonalState = Field(..., description="Seasonal state")
+    micro_weather_signature: str = Field(..., description="Micro weather signature")
+    surrounding_environment_200m: str = Field(..., description="Surrounding environment within 200m")
+    sensory_layer: SceneSensoryLayer = Field(..., description="Sensory layer")
+    foreground_plan: str = Field(..., description="Foreground design")
+    midground_plan: str = Field(..., description="Midground design")
+    background_plan: str = Field(..., description="Background design")
+    set_construction_recipe: SceneBuildRecipe = Field(..., description="Set build recipe")
+    controllability_and_risks: List[str] = Field(default_factory=list, description="Controllability and risks")
+    fallback_scene_strategy: str = Field(..., description="Fallback strategy")
+    continuity_rules: List[str] = Field(default_factory=list, description="Continuity rules")
+    adaptive_modules: List[SceneAdaptiveModule] = Field(default_factory=list, description="Scene-specific modules")
+    observable_inventory: List[SceneObservableItem] = Field(
+        default_factory=list,
+        description="Full observable inventory",
+    )
+    source_refs: Dict[str, List[str]] = Field(default_factory=dict, description="Per-field source refs")
+
+
+class Step13SelfCheck(BaseModel):
+    """Step 13 scene-environment validation result."""
+
+    has_scene_specs: bool = Field(..., description="Whether scene specs are generated")
+    has_open_scene_tags: bool = Field(..., description="Whether open scene tags are present")
+    has_full_observable_inventory: bool = Field(..., description="Whether observable inventory is full")
+    has_zero_missing_observation: bool = Field(..., description="Whether observation fields are complete")
+    has_state_timeline_per_observation: bool = Field(..., description="Whether each observation has timeline")
+    has_capture_method_per_observation: bool = Field(..., description="Whether each observation has capture method")
+    has_scene_specific_adaptive_modules: bool = Field(..., description="Whether scene-specific modules exist")
+    has_executable_build_recipe: bool = Field(..., description="Whether build recipe is executable")
+    has_full_source_traceability: bool = Field(..., description="Whether source refs are complete")
+    passed: bool = Field(..., description="Whether Step13 passes")
+    notes: List[str] = Field(default_factory=list, description="Self-check notes")
+    retry_suggestions: List[str] = Field(default_factory=list, description="Retry suggestions")
