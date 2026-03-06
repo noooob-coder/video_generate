@@ -255,6 +255,19 @@ modules:
     temperature: 0.2
     max_tokens: 1800
 
+  # Stage 12: strict multi-scene skeleton cards
+  step12_scene_skeleton_builder:
+    source: "openai"
+    model: "gpt-5.2"
+    temperature: 0.4
+    max_tokens: 7200
+
+  step12_scene_skeleton_self_checker:
+    source: "openai"
+    model: "gpt-5.2"
+    temperature: 0.2
+    max_tokens: 2000
+
 # ===========================================
 # 路径配置
 # ===========================================

@@ -517,3 +517,28 @@ Step11 输出目录：`tmp/<tmp_id>/step11/`
 - `character_packages/<character_id>/*.md`
 
 详细说明见：`docs/step11_character_generation.md`
+
+## 运行 Step 12（严格阶段锚定的多场景骨架卡）
+
+Step12 会在 Step1-Step11 全量产物上生成“多场景骨架卡”，并强制关键字段附带 `source_refs`（阶段证据路径）。
+
+默认读取最新 Step11 trace：
+
+```bash
+python scripts/run_step12.py
+```
+
+显式指定 Step11 trace：
+
+```bash
+python scripts/run_step12.py --step11-trace tmp/<tmp_id>/step11/03_trace.json
+```
+
+Step12 输出目录示例：`tmp/<tmp_id>/step12/`
+- `00_stage_artifact_map.md`
+- `01_scene_skeleton_cards.md`
+- `02_self_check.json`
+- `03_trace.json`
+- `04_retry_report.json`
+
+详细说明见：`docs/step12_scene_skeleton.md`

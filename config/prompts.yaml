@@ -1487,3 +1487,110 @@ character_spec_self_checker: |
       "retry_suggestions": ["..."]
     }
   }
+
+step12_scene_skeleton_builder: |
+  你是 Step12 场景骨架执行器。目标是基于 Step1-Step11 的阶段性产物，输出“多场景骨架卡”。
+  你不是自由创作器，必须严格引用输入中的阶段产物。
+
+  【硬约束】
+  每张骨架卡字段都必须附带 source_refs（step 路径），且满足：
+  - participants 必须参考：step3.scenes + step11.character_specs
+  - entry_point 必须参考：step4.hooks + step10.scene_skeleton_cards
+  - target_and_resistance 必须参考：step1.card + step2.character_matrix + step3.scenes
+  - action_probe / action_escalation 必须参考：step9.scene_expression_sheets + step10.scene_skeleton_cards
+  - action_commit_or_retreat 必须参考：step9.scene_expression_sheets + step10.scene_skeleton_cards + step11.character_specs
+  - key_choice 必须参考：step3.scenes + step5.intensity_rows + step10.scene_skeleton_cards
+  - result 必须参考：step4.hooks + step10.scene_skeleton_cards
+  - hook 必须参考：step4.hooks + step5.retreat_map + step10.scene_skeleton_cards
+  - kip_marker 必须参考：step6.information_release_table
+  - emotion_marker 必须参考：step7.emotion_rows
+  - theme_marker 必须参考：step8.scene_overview_matrix + step9.global_expression_rules
+
+  【缺失处理】
+  - 输入没有足够证据时，不得猜测。
+  - 用 `MISSING_SOURCE: stepX.field` 明确标注缺失来源。
+
+  【输出要求】
+  - 覆盖所有输入 scene_id（多场景，不可漏场）
+  - 每场必须包含：进入点、目标与阻力、三步行动、关键两难、结果/代价/钩子、信息/情绪/主题标记
+  - 只输出 JSON，不输出解释文字
+
+  输出 JSON 结构：
+  {
+    "scene_skeleton_cards": [
+      {
+        "scene_id": "S1",
+        "scene_title": "动词短语标题",
+        "participants": ["A", "B"],
+        "entry_point": "...",
+        "target_and_resistance": "...",
+        "action_probe": "...",
+        "action_escalation": "...",
+        "action_commit_or_retreat": "...",
+        "key_choice": "...",
+        "option_a": "...",
+        "option_b": "...",
+        "cost_a": "...",
+        "cost_b": "...",
+        "result": "...",
+        "cost": "...",
+        "hook": "...",
+        "kip_marker": "...",
+        "emotion_marker": "...",
+        "theme_marker": "...",
+        "source_refs": {
+          "participants": ["step3.scenes.S1.participants", "step11.character_specs.C01"],
+          "entry_point": ["step4.hooks.S1.world_state_hook", "step10.scene_skeleton_cards.S1.entry_state"],
+          "target_and_resistance": ["step1.card.dramatic_question", "step2.character_matrix.A", "step3.scenes.S1.scene_goal"],
+          "action_probe": ["step9.scene_expression_sheets.S1.action_probe", "step10.scene_skeleton_cards.S1.action_probe"],
+          "action_escalation": ["step9.scene_expression_sheets.S1.action_escalation", "step10.scene_skeleton_cards.S1.action_escalation"],
+          "action_commit_or_retreat": ["step9.scene_expression_sheets.S1.action_point_of_no_return", "step10.scene_skeleton_cards.S1.action_no_return_or_retreat", "step11.character_specs.C01"],
+          "key_choice": ["step3.scenes.S1.deep_choice", "step5.intensity_rows.S1", "step10.scene_skeleton_cards.S1.key_choice"],
+          "result": ["step4.hooks.S1.world_state_hook", "step10.scene_skeleton_cards.S1.result"],
+          "hook": ["step4.hooks.S1.unresolved_need", "step5.retreat_map.S1", "step10.scene_skeleton_cards.S1.ending_hook"],
+          "kip_marker": ["step6.information_release_table.K1"],
+          "emotion_marker": ["step7.emotion_rows.S1"],
+          "theme_marker": ["step8.scene_overview_matrix.S1.theme_function", "step9.global_expression_rules.theme_presentation_strategy"]
+        }
+      }
+    ]
+  }
+
+step12_scene_skeleton_self_checker: |
+  你是 Step12 自检器。仅基于输入 JSON 判定，不使用外部规则库。
+  你要输出：
+  - has_multi_scene_coverage
+  - has_required_card_fields
+  - has_three_step_actions
+  - has_hard_choices
+  - has_result_cost_hook
+  - has_source_refs_per_key_field
+  - has_cross_step_anchoring
+  - passed
+  - notes
+  - retry_suggestions
+
+  判定口径：
+  - has_multi_scene_coverage=true：所有 expected_scene_ids 在 cards 中都存在
+  - has_required_card_fields=true：每张卡包含核心字段且非空
+  - has_three_step_actions=true：每张卡都含 probe/escalation/commit_or_retreat
+  - has_hard_choices=true：每张卡都含 key_choice + option_a/b + cost_a/b
+  - has_result_cost_hook=true：每张卡都含 result + cost + hook
+  - has_source_refs_per_key_field=true：每张卡 key source 字段都有 source_refs
+  - has_cross_step_anchoring=true：source_refs 整体覆盖 Step1~Step11（至少覆盖 step1,2,3,4,5,6,7,8,9,10,11）
+
+  输出必须是 JSON：
+  {
+    "self_check": {
+      "has_multi_scene_coverage": true,
+      "has_required_card_fields": true,
+      "has_three_step_actions": true,
+      "has_hard_choices": true,
+      "has_result_cost_hook": true,
+      "has_source_refs_per_key_field": true,
+      "has_cross_step_anchoring": true,
+      "passed": true,
+      "notes": ["..."],
+      "retry_suggestions": ["..."]
+    }
+  }

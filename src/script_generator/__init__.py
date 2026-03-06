@@ -105,6 +105,12 @@ from .stage11_character_generation import (
     Stage11CharacterGenerationPipeline,
     Step11Artifacts,
 )
+from .stage12_scene_skeleton import (
+    Step12SceneSkeletonBuilder,
+    Step12SceneSkeletonSelfChecker,
+    Stage12SceneSkeletonPipeline,
+    Step12Artifacts,
+)
 from .stage3_script import ScriptGenerator, ScriptReviewer, ChineseScriptParser
 
 __all__ = [
@@ -175,6 +181,10 @@ __all__ = [
     "CharacterSpecSelfChecker",
     "Stage11CharacterGenerationPipeline",
     "Step11Artifacts",
+    "Step12SceneSkeletonBuilder",
+    "Step12SceneSkeletonSelfChecker",
+    "Stage12SceneSkeletonPipeline",
+    "Step12Artifacts",
     "ScriptGenerator",
     "ScriptReviewer",
     "ChineseScriptParser",

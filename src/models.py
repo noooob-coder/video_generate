@@ -936,3 +936,52 @@ class Step11SelfCheck(BaseModel):
     passed: bool = Field(..., description="Whether Step11 passes")
     notes: List[str] = Field(default_factory=list, description="Self-check notes")
     retry_suggestions: List[str] = Field(default_factory=list, description="Retry suggestions")
+
+
+class Step12SceneSkeletonCard(BaseModel):
+    """Step 12 multi-scene skeleton card with strict source anchoring."""
+
+    scene_id: str = Field(..., description="Scene id, e.g. S1")
+    scene_title: str = Field(..., description="Verb-phrase scene title")
+    participants: List[str] = Field(default_factory=list, description="Participants in this scene")
+
+    entry_point: str = Field(..., description="Who enters with what pressure state")
+    target_and_resistance: str = Field(..., description="Immediate target and blocking force")
+
+    action_probe: str = Field(..., description="Step 1 action: probe")
+    action_escalation: str = Field(..., description="Step 2 action: escalation")
+    action_commit_or_retreat: str = Field(..., description="Step 3 action: commit or retreat")
+
+    key_choice: str = Field(..., description="Hard A/B choice summary")
+    option_a: str = Field(..., description="Option A")
+    option_b: str = Field(..., description="Option B")
+    cost_a: str = Field(..., description="Cost of option A")
+    cost_b: str = Field(..., description="Cost of option B")
+
+    result: str = Field(..., description="Scene result")
+    cost: str = Field(..., description="Scene cost or debt")
+    hook: str = Field(..., description="Hook pushing next scene")
+
+    kip_marker: str = Field(..., description="Information marker for this scene")
+    emotion_marker: str = Field(..., description="Audience-emotion marker for this scene")
+    theme_marker: str = Field(..., description="Theme-function marker for this scene")
+
+    source_refs: Dict[str, List[str]] = Field(
+        default_factory=dict,
+        description="Per-field source refs in `stepX.path` format",
+    )
+
+
+class Step12SelfCheck(BaseModel):
+    """Step 12 scene-skeleton strict-anchor validation result."""
+
+    has_multi_scene_coverage: bool = Field(..., description="Whether all required scenes are covered")
+    has_required_card_fields: bool = Field(..., description="Whether cards contain required fields")
+    has_three_step_actions: bool = Field(..., description="Whether each card has 3-step actions")
+    has_hard_choices: bool = Field(..., description="Whether each card has hard A/B choice with costs")
+    has_result_cost_hook: bool = Field(..., description="Whether each card includes result/cost/hook")
+    has_source_refs_per_key_field: bool = Field(..., description="Whether key fields have source refs")
+    has_cross_step_anchoring: bool = Field(..., description="Whether refs anchor to Step1-Step11 outputs")
+    passed: bool = Field(..., description="Whether Step12 passes")
+    notes: List[str] = Field(default_factory=list, description="Self-check notes")
+    retry_suggestions: List[str] = Field(default_factory=list, description="Retry suggestions")

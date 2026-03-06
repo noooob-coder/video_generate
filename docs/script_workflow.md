@@ -415,3 +415,29 @@ python scripts/query_artifact_rag.py "step10 压力测试 中段塌陷" --kb-nam
 - `tmp/<tmp_id>/step11/04_retry_report.json`
 - `tmp/<tmp_id>/step11/05_character_packages_index.json`
 - `tmp/<tmp_id>/step11/character_packages/<character_id>/*.md`
+
+## Stage 12：严格阶段锚定的多场景骨架卡（新增）
+
+目标：
+- 在 Step1-Step11 产物上生成多场景骨架卡
+- 每个关键字段必须给出 `source_refs`，明确引用阶段性产物
+- 禁止无依据补设定；证据不足时输出 `MISSING_SOURCE: stepX.field`
+
+实现：
+- `src/script_generator/stage12_scene_skeleton/builder.py`
+- `src/script_generator/stage12_scene_skeleton/self_checker.py`
+- `src/script_generator/stage12_scene_skeleton/step12_pipeline.py`
+- `scripts/run_step12.py`
+
+运行：
+```bash
+python scripts/run_step12.py
+```
+
+可选：
+```bash
+python scripts/run_step12.py --step11-trace tmp/<tmp_id>/step11/03_trace.json
+python scripts/run_step12.py --max-retries 2
+```
+
+对应说明：`docs/step12_scene_skeleton.md`
