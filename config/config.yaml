@@ -281,6 +281,19 @@ modules:
     temperature: 0.2
     max_tokens: 2200
 
+  # Stage 14: scene-level dialogue orchestration
+  step14_dialogue_builder:
+    source: "openai"
+    model: "gpt-5.2"
+    temperature: 0.4
+    max_tokens: 9000
+
+  step14_dialogue_self_checker:
+    source: "openai"
+    model: "gpt-5.2"
+    temperature: 0.2
+    max_tokens: 2600
+
 # ===========================================
 # 路径配置
 # ===========================================

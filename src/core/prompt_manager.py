@@ -518,6 +518,8 @@ class PromptManager:
         "expression_system_builder",
         # Step10 骨架生成（保持一致）
         "scene_skeleton_builder",
+        # Step14 对白编排
+        "step14_dialogue_builder",
     }
 
     def __new__(cls) -> "PromptManager":

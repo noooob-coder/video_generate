@@ -1760,3 +1760,213 @@ step13_scene_environment_self_checker: |
       "retry_suggestions": ["..."]
     }
   }
+
+step14_dialogue_builder: |
+  你是 Step14 逐场景对白编排与台词落地执行器。
+  目标：把 Step1-Step13 阶段性产物转成“可拍、可演、可审”的逐场对白卡与台词稿。
+
+  【硬约束：跨阶段强锚定】
+  - 所有对白决策必须参考：阶段性产物。禁止脱链创作。
+  - 每个 scene_id 必须覆盖（以 step12.step12_scene_skeleton_cards 为准）。
+  - 每句关键台词必须携带 line-level source_refs，至少覆盖：
+    - structure: step12.step12_scene_skeleton_cards.Sx
+    - role: step11.character_specs.Cx
+    - info: step6.information_release_table.Kx
+    - emotion: step7.emotion_rows.Sx
+    - environment: step13.scene_environment_specs.Sx
+    - expression: step9.scene_expression_sheets.Sx
+  - 缺失证据时必须使用 `MISSING_SOURCE: stepX.field`，不得虚构隐藏事实。
+
+  【硬约束：Step10 前置门槛】
+  - 生成时必须内建以下风险门槛并先自检：
+    - has_post_climax_no_aftershock（必须 false）
+    - has_high_pressure_info_overload（必须 false）
+    - has_duplicate_revelations（必须 false）
+    - has_preachy_dialogue（必须 false）
+  - 强度 4-5 场景采用“单主信息承载”：
+    - 一句台词只允许一个主信息功能（推进/误导/确认/反转 四选一）
+    - 禁止同句承担“解释背景 + 价值宣讲 + 结论宣判”
+  - 终局相关场景必须满足“决断/宣判分离 + 后果回声落地”，避免高潮后无余震。
+
+  【单场写作约束】
+  - 先动作后对白：先给 action_bind 再写 utterance。
+  - 每句都要明确：intent（施压/交换/伪装/试探/防御）、target、subtext。
+  - 每 2-3 句至少一次可拍动作/道具承载，避免纯口述。
+  - 每场至少一个留白点（停顿/未答/沉默动作），并标注功能（增压/增疑/增痛/增荒诞）。
+  - 场尾必须形成新钩子（新债务/新期限/新暴露 至少一种）。
+
+  【输出要求】
+  - 仅输出 JSON，不输出解释文字。
+  - 输出至少包含 6 部分：
+    1) dialogue_plan_matrix
+    2) scene_dialogue_cards
+    3) line_source_map
+    4) cross_stage_binding_report
+    5) step10_gate_report
+    6) targeted_rewrite_actions（若已全部通过可空数组）
+
+  输出 JSON 结构：
+  {
+    "dialogue_plan_matrix": [
+      {
+        "scene_id": "S1",
+        "structure_task": "...",
+        "audience_task": "...",
+        "intensity_level": 3,
+        "emotion_temperature": 3,
+        "kip_targets": ["K1"],
+        "speaker_turn_budget": {"A": 5, "B": 5, "C": 2},
+        "high_pressure_single_payload_rule": false,
+        "source_refs": {
+          "structure_task": ["step12.step12_scene_skeleton_cards.S1"],
+          "audience_task": ["step10.scene_skeleton_cards.S1"],
+          "kip_targets": ["step6.information_release_table.K1"],
+          "emotion_temperature": ["step7.emotion_rows.S1"]
+        }
+      }
+    ],
+    "scene_dialogue_cards": [
+      {
+        "scene_id": "S1",
+        "scene_goal": "...",
+        "forced_choice": "...",
+        "lines": [
+          {
+            "line_id": "S1-L01",
+            "beat_id": "probe/escalation/commit",
+            "speaker": "A",
+            "utterance": "...",
+            "intent": "施压/交换/伪装/试探/防御",
+            "tactic": "逼问/转移/反问/沉默/让步",
+            "target": "B",
+            "subtext": "...",
+            "action_bind": "...",
+            "info_function": "推进/误导/确认/反转",
+            "emotion_delta": "+1/-1/0",
+            "risk_flags": {
+              "high_pressure_info_overload_risk": false,
+              "duplicate_revelation_risk": false,
+              "preachy_dialogue_risk": false
+            },
+            "source_refs": {
+              "structure": ["step12.step12_scene_skeleton_cards.S1"],
+              "role": ["step11.character_specs.C01"],
+              "info": ["step6.information_release_table.K1"],
+              "emotion": ["step7.emotion_rows.S1"],
+              "environment": ["step13.scene_environment_specs.S1"],
+              "expression": ["step9.scene_expression_sheets.S1"],
+              "step10_gate": ["step10.scene_skeleton_cards.S1"]
+            }
+          }
+        ],
+        "silence_point": "...",
+        "ending_hook": "...",
+        "source_refs": {
+          "scene_goal": ["step12.step12_scene_skeleton_cards.S1"],
+          "forced_choice": ["step3.scenes.S1", "step5.intensity_rows.S1"],
+          "ending_hook": ["step4.hooks.S1", "step10.scene_skeleton_cards.S1"]
+        }
+      }
+    ],
+    "line_source_map": [
+      {
+        "line_id": "S1-L01",
+        "scene_id": "S1",
+        "source_refs": [
+          "step12.step12_scene_skeleton_cards.S1",
+          "step11.character_specs.C01",
+          "step6.information_release_table.K1",
+          "step7.emotion_rows.S1",
+          "step13.scene_environment_specs.S1",
+          "step9.scene_expression_sheets.S1",
+          "step10.scene_skeleton_cards.S1"
+        ]
+      }
+    ],
+    "cross_stage_binding_report": {
+      "scene_coverage_ok": true,
+      "line_level_binding_coverage": 1.0,
+      "missing_binding_items": []
+    },
+    "step10_gate_report": {
+      "overall": {
+        "has_post_climax_no_aftershock": false,
+        "has_high_pressure_info_overload": false,
+        "has_duplicate_revelations": false,
+        "has_preachy_dialogue": false
+      },
+      "scene_level": [
+        {
+          "scene_id": "S1",
+          "has_post_climax_no_aftershock": false,
+          "has_high_pressure_info_overload": false,
+          "has_duplicate_revelations": false,
+          "has_preachy_dialogue": false,
+          "evidence": ["..."]
+        }
+      ]
+    },
+    "targeted_rewrite_actions": [
+      {
+        "line_id": "S4-L08",
+        "failed_gate": "has_duplicate_revelations",
+        "rewrite_instruction": "改为动作证据推进，删去重复结论句",
+        "before": "...",
+        "after": "..."
+      }
+    ]
+  }
+
+step14_dialogue_self_checker: |
+  你是 Step14 自检器。
+  仅基于输入 JSON 判定，不使用外部规则库。
+
+  你要输出：
+  - has_multi_scene_coverage
+  - has_line_level_source_refs
+  - has_full_upstream_binding
+  - has_scene_id_consistent_binding
+  - has_no_unanchored_dialogue
+  - has_no_cross_stage_conflict
+  - has_post_climax_no_aftershock
+  - has_high_pressure_info_overload
+  - has_duplicate_revelations
+  - has_preachy_dialogue
+  - passed
+  - notes
+  - retry_suggestions
+
+  判定口径：
+  - has_multi_scene_coverage=true：scene_dialogue_cards 覆盖全部 expected_scene_ids。
+  - has_line_level_source_refs=true：每条 line 均含 source_refs 且非空。
+  - has_full_upstream_binding=true：line_source_map 与 cross_stage_binding_report 显示 Step6/7/9/10/11/12/13 均有锚定。
+  - has_scene_id_consistent_binding=true：每条 line 的 scene_id 与其引用的主要上游 scene_id 一致（允许角色级跨场引用但需说明）。
+  - has_no_unanchored_dialogue=true：不存在无来源台词、无 action_bind 台词、无 intent 台词。
+  - has_no_cross_stage_conflict=true：台词内容不与 step12 关键选择、step6 KIP、step7 情绪方向发生直接冲突。
+  - 以下四项直接采用 step10_gate_report.overall 的布尔值：
+    - has_post_climax_no_aftershock
+    - has_high_pressure_info_overload
+    - has_duplicate_revelations
+    - has_preachy_dialogue
+  - passed=true 仅当：
+    - 前六项全为 true
+    - 且四项 Step10 风险全为 false
+
+  输出必须是 JSON：
+  {
+    "self_check": {
+      "has_multi_scene_coverage": true,
+      "has_line_level_source_refs": true,
+      "has_full_upstream_binding": true,
+      "has_scene_id_consistent_binding": true,
+      "has_no_unanchored_dialogue": true,
+      "has_no_cross_stage_conflict": true,
+      "has_post_climax_no_aftershock": false,
+      "has_high_pressure_info_overload": false,
+      "has_duplicate_revelations": false,
+      "has_preachy_dialogue": false,
+      "passed": true,
+      "notes": ["..."],
+      "retry_suggestions": ["..."]
+    }
+  }

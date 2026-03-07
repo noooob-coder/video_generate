@@ -590,3 +590,17 @@ conda run --no-capture-output -n video_generate python scripts/run_step10.py --m
 ```
 
 即使命令行显式传入重试参数，生产模式也会被运行时策略覆盖为“单次执行”。
+
+## Step14（逐场景对白编排与台词落地）提示词模板
+
+当前已新增 Step14 提示词模板（用于后续接入 pipeline）：
+
+- `step14_dialogue_builder`
+- `step14_dialogue_self_checker`
+
+特点：
+- 强制绑定 Step1-Step13 阶段产物（line-level `source_refs`）
+- 将 Step10 四项风险（高潮后无余震 / 信息超载 / 重复揭示 / 说教对白）前置为硬门槛
+- 输出包含 `step10_gate_report` 与 `targeted_rewrite_actions`
+
+详细说明见：`docs/step14_dialogue_orchestration.md`
