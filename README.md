@@ -591,16 +591,41 @@ conda run --no-capture-output -n video_generate python scripts/run_step10.py --m
 
 即使命令行显式传入重试参数，生产模式也会被运行时策略覆盖为“单次执行”。
 
-## Step14（逐场景对白编排与台词落地）提示词模板
+## 运行 Step 14（逐场景对白编排与台词落地）
 
-当前已新增 Step14 提示词模板（用于后续接入 pipeline）：
+Step14 将 Step1-Step13 的结构产物转为逐场对白执行稿，并内置 Step10 四项硬门槛预检：
+- `has_post_climax_no_aftershock`
+- `has_high_pressure_info_overload`
+- `has_duplicate_revelations`
+- `has_preachy_dialogue`
 
+默认读取最新 Step13 trace：
+
+```bash
+python scripts/run_step14.py
+```
+
+显式指定 Step13 trace：
+
+```bash
+python scripts/run_step14.py --step13-trace tmp/<tmp_id>/step13/03_trace.json
+```
+
+若仅提供更早阶段产物，`run_step14.py` 会按依赖链自动补跑到 Step13（Step8 -> Step9 -> Step10 -> Step11 -> Step12 -> Step13 -> Step14）。
+
+Step14 输出目录示例：`tmp/<tmp_id>/step14/`
+- `00_stage_artifact_map.md`
+- `01_dialogue_plan_matrix.md`
+- `02_scene_dialogue_cards.md`
+- `03_line_source_map.md`
+- `04_step10_gate_report.json`
+- `05_targeted_rewrite_actions.json`
+- `06_self_check.json`
+- `07_trace.json`
+- `08_retry_report.json`
+
+Step14 提示词入口：
 - `step14_dialogue_builder`
 - `step14_dialogue_self_checker`
-
-特点：
-- 强制绑定 Step1-Step13 阶段产物（line-level `source_refs`）
-- 将 Step10 四项风险（高潮后无余震 / 信息超载 / 重复揭示 / 说教对白）前置为硬门槛
-- 输出包含 `step10_gate_report` 与 `targeted_rewrite_actions`
 
 详细说明见：`docs/step14_dialogue_orchestration.md`

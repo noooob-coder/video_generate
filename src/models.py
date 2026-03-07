@@ -1089,3 +1089,126 @@ class Step13SelfCheck(BaseModel):
     passed: bool = Field(..., description="Whether Step13 passes")
     notes: List[str] = Field(default_factory=list, description="Self-check notes")
     retry_suggestions: List[str] = Field(default_factory=list, description="Retry suggestions")
+
+
+class DialogueRiskFlags(BaseModel):
+    """Step 14 per-line dialogue risk flags."""
+
+    high_pressure_info_overload_risk: bool = Field(..., description="Whether this line risks high-pressure info overload")
+    duplicate_revelation_risk: bool = Field(..., description="Whether this line repeats an existing reveal")
+    preachy_dialogue_risk: bool = Field(..., description="Whether this line is preachy/value-lecturing")
+
+
+class DialoguePlanMatrixRow(BaseModel):
+    """Step 14 per-scene dialogue planning row."""
+
+    scene_id: str = Field(..., description="Scene id")
+    structure_task: str = Field(..., description="Structural task of this scene")
+    audience_task: str = Field(..., description="Audience task of this scene")
+    intensity_level: int = Field(..., ge=1, le=5, description="Scene intensity level")
+    emotion_temperature: int = Field(..., ge=1, le=5, description="Audience emotion temperature")
+    kip_targets: List[str] = Field(default_factory=list, description="KIP targets touched in this scene")
+    speaker_turn_budget: Dict[str, int] = Field(default_factory=dict, description="Speaker turn budget map")
+    high_pressure_single_payload_rule: bool = Field(..., description="Whether single-payload rule is enforced")
+    source_refs: Dict[str, List[str]] = Field(default_factory=dict, description="Per-field source refs")
+
+
+class DialogueLineSpec(BaseModel):
+    """Step 14 line-level dialogue spec."""
+
+    line_id: str = Field(..., description="Line id, e.g. S1-L01")
+    beat_id: str = Field(..., description="Beat id: probe/escalation/commit")
+    speaker: str = Field(..., description="Speaker id/name")
+    utterance: str = Field(..., description="Utterance text")
+    intent: str = Field(..., description="Intent: pressure/exchange/disguise/probe/defend")
+    tactic: str = Field(..., description="Tactic used in this line")
+    target: str = Field(..., description="Target of this line")
+    subtext: str = Field(..., description="Subtext behind literal utterance")
+    action_bind: str = Field(..., description="Action/prop/environment bind")
+    info_function: str = Field(..., description="Information function: advance/mislead/confirm/reverse")
+    emotion_delta: str = Field(..., description="Emotion delta indicator")
+    risk_flags: DialogueRiskFlags = Field(..., description="Per-line risk flags")
+    source_refs: Dict[str, List[str]] = Field(default_factory=dict, description="Cross-stage source refs")
+
+
+class SceneDialogueCard(BaseModel):
+    """Step 14 per-scene dialogue card."""
+
+    scene_id: str = Field(..., description="Scene id")
+    scene_goal: str = Field(..., description="Core scene goal in dialogue execution")
+    forced_choice: str = Field(..., description="Forced choice this scene must land")
+    lines: List[DialogueLineSpec] = Field(default_factory=list, description="Line-level dialogue specs")
+    silence_point: str = Field(..., description="Designed silence/blank point")
+    ending_hook: str = Field(..., description="Hook pushing next scene")
+    source_refs: Dict[str, List[str]] = Field(default_factory=dict, description="Per-field source refs")
+
+
+class LineSourceMapRow(BaseModel):
+    """Step 14 line -> source_refs map row."""
+
+    line_id: str = Field(..., description="Line id")
+    scene_id: str = Field(..., description="Scene id")
+    source_refs: List[str] = Field(default_factory=list, description="Flattened source refs")
+
+
+class CrossStageBindingReport(BaseModel):
+    """Step 14 cross-stage binding quality report."""
+
+    scene_coverage_ok: bool = Field(..., description="Whether scene coverage is complete")
+    line_level_binding_coverage: float = Field(..., ge=0.0, le=1.0, description="Line-level binding coverage ratio")
+    missing_binding_items: List[str] = Field(default_factory=list, description="Missing binding items")
+
+
+class Step10GateOverall(BaseModel):
+    """Step 14 Step10-gate overall booleans."""
+
+    has_post_climax_no_aftershock: bool = Field(..., description="Whether post-climax lacks aftershock")
+    has_high_pressure_info_overload: bool = Field(..., description="Whether high-pressure info overload exists")
+    has_duplicate_revelations: bool = Field(..., description="Whether duplicate revelations exist")
+    has_preachy_dialogue: bool = Field(..., description="Whether preachy dialogue exists")
+
+
+class Step10GateSceneRow(BaseModel):
+    """Step 14 Step10-gate per-scene row."""
+
+    scene_id: str = Field(..., description="Scene id")
+    has_post_climax_no_aftershock: bool = Field(..., description="Scene-level aftershock risk")
+    has_high_pressure_info_overload: bool = Field(..., description="Scene-level overload risk")
+    has_duplicate_revelations: bool = Field(..., description="Scene-level duplicate reveal risk")
+    has_preachy_dialogue: bool = Field(..., description="Scene-level preachy dialogue risk")
+    evidence: List[str] = Field(default_factory=list, description="Evidence for gate judgement")
+
+
+class Step10GateReport(BaseModel):
+    """Step 14 Step10 gate report."""
+
+    overall: Step10GateOverall = Field(..., description="Overall Step10 gate booleans")
+    scene_level: List[Step10GateSceneRow] = Field(default_factory=list, description="Per-scene gate rows")
+
+
+class DialogueRewriteAction(BaseModel):
+    """Step 14 targeted rewrite action for failed gates."""
+
+    line_id: str = Field(..., description="Line id to revise")
+    failed_gate: str = Field(..., description="Failed gate key")
+    rewrite_instruction: str = Field(..., description="Rewrite instruction")
+    before: str = Field(..., description="Before text")
+    after: str = Field(..., description="After text")
+
+
+class Step14SelfCheck(BaseModel):
+    """Step 14 dialogue orchestration validation result."""
+
+    has_multi_scene_coverage: bool = Field(..., description="Whether all expected scenes are covered")
+    has_line_level_source_refs: bool = Field(..., description="Whether each line has source refs")
+    has_full_upstream_binding: bool = Field(..., description="Whether upstream binding is complete")
+    has_scene_id_consistent_binding: bool = Field(..., description="Whether scene-id binding is consistent")
+    has_no_unanchored_dialogue: bool = Field(..., description="Whether no unanchored dialogue exists")
+    has_no_cross_stage_conflict: bool = Field(..., description="Whether dialogue conflicts with upstream artifacts")
+    has_post_climax_no_aftershock: bool = Field(..., description="Step10 gate bool")
+    has_high_pressure_info_overload: bool = Field(..., description="Step10 gate bool")
+    has_duplicate_revelations: bool = Field(..., description="Step10 gate bool")
+    has_preachy_dialogue: bool = Field(..., description="Step10 gate bool")
+    passed: bool = Field(..., description="Whether Step14 passes")
+    notes: List[str] = Field(default_factory=list, description="Self-check notes")
+    retry_suggestions: List[str] = Field(default_factory=list, description="Retry suggestions")

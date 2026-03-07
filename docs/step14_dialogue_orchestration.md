@@ -23,6 +23,47 @@ Step14 的目标不是“写漂亮对白”，而是把 Step1-Step13 的结构�
 - `step10_gate_report`：四项 Step10 风险门槛报告
 - `targeted_rewrite_actions`：未通过项的定向改写记录
 
+## 运行方式
+
+默认读取最新 Step13 trace：
+
+```bash
+python scripts/run_step14.py
+```
+
+显式指定 Step13 trace：
+
+```bash
+python scripts/run_step14.py --step13-trace tmp/<tmp_id>/step13/03_trace.json
+```
+
+仅有更早 trace 时，入口会按链路自动补跑：
+
+- Step8 -> Step9 -> Step10 -> Step11 -> Step12 -> Step13 -> Step14
+
+生产模式禁用真实重试：
+
+```powershell
+$env:VG_PRODUCTION='1'
+conda run --no-capture-output -n video_generate python scripts/run_step14.py --max-retries 3
+```
+
+在 `VG_PRODUCTION=1` 下，运行时策略会强制 `max_retries=0` 与 `*_max_retries=0`。
+
+## 文件产物
+
+Step14 输出目录：`tmp/<tmp_id>/step14/`
+
+- `00_stage_artifact_map.md`：输入阶段映射与 Step14 引用规则
+- `01_dialogue_plan_matrix.md`：逐场对白任务矩阵（结构任务/观众任务/KIP）
+- `02_scene_dialogue_cards.md`：逐场对白卡与行级动作绑定
+- `03_line_source_map.md`：逐句来源映射（扁平 source refs）
+- `04_step10_gate_report.json`：四项硬门槛逐场+总览布尔结果
+- `05_targeted_rewrite_actions.json`：未通过门槛时的定向改写动作
+- `06_self_check.json`：Step14 自检结果
+- `07_trace.json`：Step14 完整结构化 trace
+- `08_retry_report.json`：重试过程记录
+
 ## Step10 前置门槛（必须内建）
 
 以下四项必须在 Step14 生成阶段即控制：

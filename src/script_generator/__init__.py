@@ -15,6 +15,7 @@ Stages:
 - Stage 11: character-generation specs
 - Stage 12: strict multi-scene skeleton cards
 - Stage 13: scene environment system
+- Stage 14: scene-level dialogue orchestration
 - Script generation + review
 """
 
@@ -119,6 +120,12 @@ from .stage13_scene_environment import (
     Stage13SceneEnvironmentPipeline,
     Step13Artifacts,
 )
+from .stage14_dialogue import (
+    Step14DialogueBuilder,
+    Step14DialogueSelfChecker,
+    Stage14DialoguePipeline,
+    Step14Artifacts,
+)
 from .stage3_script import ScriptGenerator, ScriptReviewer, ChineseScriptParser
 
 __all__ = [
@@ -197,6 +204,10 @@ __all__ = [
     "Step13SceneEnvironmentSelfChecker",
     "Stage13SceneEnvironmentPipeline",
     "Step13Artifacts",
+    "Step14DialogueBuilder",
+    "Step14DialogueSelfChecker",
+    "Stage14DialoguePipeline",
+    "Step14Artifacts",
     "ScriptGenerator",
     "ScriptReviewer",
     "ChineseScriptParser",
