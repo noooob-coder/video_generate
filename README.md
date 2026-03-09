@@ -721,6 +721,7 @@ Step6 细化说明见：`docs/step6_information_release.md`。
 Step7 细化说明见：`docs/step7_emotion_temperature.md`。
 Step8 细化说明见：`docs/step8_coupling_calibration.md`。
 Step9 细化说明见：`docs/step9_expression_system.md`。
+服务化后端方案见：`docs/backend_service_architecture.md`。
 现实容器列数默认 7，可在 `config/config.yaml` 的 `stage1.step1.reality_containers.n` 调整。
 
 ## 运行 Step 10（场景写作骨架 + 结构压力测试）
