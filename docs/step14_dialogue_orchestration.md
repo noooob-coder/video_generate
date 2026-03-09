@@ -31,6 +31,12 @@ Step14 的目标不是“写漂亮对白”，而是把 Step1-Step13 的结构�
 python scripts/run_step14.py
 ```
 
+从用户输入直接调起完整工作流（Step1 -> Step14）：
+
+```bash
+python scripts/run_step14.py "你的灵感输入"
+```
+
 显式指定 Step13 trace：
 
 ```bash

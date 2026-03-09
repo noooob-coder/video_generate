@@ -351,6 +351,28 @@ pip install -r requirements.txt
 python main.py
 ```
 
+## 运行完整工作流（Step1 -> Step14）
+
+当前仓库已经有“一次性调起完整结构化工作流”的入口，使用：
+
+```bash
+python scripts/run_step14.py "你的灵感输入"
+```
+
+这条命令会从用户输入直接启动，并按依赖链完整执行：
+
+- Step1 -> Step2 -> Step3 -> Step4 -> Step5 -> Step6 -> Step7 -> Step8
+- Step9 -> Step10 -> Step11 -> Step12 -> Step13 -> Step14
+
+产物会统一写入：
+
+- `tmp/<tmp_id>/step1/`
+- `tmp/<tmp_id>/step2/`
+- ...
+- `tmp/<tmp_id>/step14/`
+
+如果只想从中间阶段继续，也可以直接使用对应 `run_stepN.py` 并传入上游 `trace`。
+
 ## 运行 Step 1（固化入口）
 
 Step 1 会生成两份规范化中间文档（命题卡/冲突矩阵），并写入 `tmp/`（默认不提交）。
@@ -910,13 +932,21 @@ Step14 将 Step1-Step13 的结构产物转为逐场对白执行稿，并内置 S
 python scripts/run_step14.py
 ```
 
+从用户输入直接调起完整工作流（Step1 -> Step14）：
+
+```bash
+python scripts/run_step14.py "你的灵感输入"
+```
+
 显式指定 Step13 trace：
 
 ```bash
 python scripts/run_step14.py --step13-trace tmp/<tmp_id>/step13/03_trace.json
 ```
 
-若仅提供更早阶段产物，`run_step14.py` 会按依赖链自动补跑到 Step13（Step8 -> Step9 -> Step10 -> Step11 -> Step12 -> Step13 -> Step14）。
+若提供用户输入，`run_step14.py` 会从 Step1 开始完整执行到 Step14。
+
+若仅提供更早阶段产物或中间 trace，`run_step14.py` 会按依赖链自动补跑到 Step13（Step8 -> Step9 -> Step10 -> Step11 -> Step12 -> Step13 -> Step14），再进入 Step14。
 
 Step14 输出目录示例：`tmp/<tmp_id>/step14/`
 - `00_stage_artifact_map.md`
