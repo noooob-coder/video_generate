@@ -1,0 +1,6 @@
+# Runtime switches layered on top of config/config.yaml.
+# Current default keeps the workflow single-pass by disabling all retries.
+
+runtime:
+  disable_all_retries: true
+  force_disable_auto_revise: true

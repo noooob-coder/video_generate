@@ -51,7 +51,15 @@ class ConfigManager:
             raise FileNotFoundError(f"配置文件不存在: {config_path}")
 
         with open(config_path, 'r', encoding='utf-8') as file:
-            ConfigManager._config = yaml.safe_load(file)
+            base_config = yaml.safe_load(file) or {}
+
+        runtime_flags_path = project_root / "config" / "runtime_flags.yaml"
+        if runtime_flags_path.exists():
+            with open(runtime_flags_path, 'r', encoding='utf-8') as file:
+                runtime_flags = yaml.safe_load(file) or {}
+            base_config = self._deep_merge_dicts(base_config, runtime_flags)
+
+        ConfigManager._config = base_config
 
     def _get_project_root(self) -> Path:
         return Path(__file__).parent.parent.parent
@@ -141,6 +149,18 @@ class ConfigManager:
     def get_env(self, key: str, default: str = None) -> Optional[str]:
         """获取环境变量"""
         return os.getenv(key, default)
+
+    def _deep_merge_dicts(self, base: Dict[str, Any], override: Dict[str, Any]) -> Dict[str, Any]:
+        merged: Dict[str, Any] = dict(base or {})
+
+        for key, value in (override or {}).items():
+            current = merged.get(key)
+            if isinstance(current, dict) and isinstance(value, dict):
+                merged[key] = self._deep_merge_dicts(current, value)
+                continue
+            merged[key] = value
+
+        return merged
 
     def _looks_like_api_key(self, value: str) -> bool:
         value = (value or "").strip()

@@ -905,9 +905,16 @@ Step13 输出目录示例：`tmp/<tmp_id>/step13/`
 
 为满足生产稳定性要求，所有 `scripts/run_step*.py` 入口已统一接入运行时策略：
 
+- 默认参数文件：`config/runtime_flags.yaml`
+- 当 `config/runtime_flags.yaml` 中：
+  - `runtime.disable_all_retries: true`
+  - `runtime.force_disable_auto_revise: true`
+  时，会强制把所有 `max_retries` / `*_max_retries` 设为 `0`，并关闭 `disable_auto_revise` 型自动修订。
 - 当 `VG_PRODUCTION=1`（或 `true/yes/on`）时：
 - 强制将 `max_retries` 与 `*_max_retries` 设为 `0`（仅执行首轮，不进行真实重试）
 - 若脚本包含 `disable_auto_revise` 参数（如 Step10），会被强制设为 `True`
+
+当前仓库默认提交的 `config/runtime_flags.yaml` 已将重试关闭；如需临时恢复，可把两个开关改为 `false`。
 
 示例（Windows PowerShell）：
 
