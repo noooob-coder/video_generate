@@ -31,6 +31,11 @@ from ...models import (
     SceneSkeletonCard,
     Step12SceneSkeletonCard,
 )
+from ..prompt_trace_projection import (
+    compact_character_spec_for_environment,
+    compact_global_expression_rules,
+    compact_step1_core,
+)
 from .utils import clean_text, scene_id_key, unique_keep_order, parse_json_object
 
 
@@ -185,11 +190,11 @@ class Step12SceneSkeletonBuilder:
     ) -> str:
         payload = {
             "user_input": user_input,
-            "step1": {
-                "analysis": analysis.model_dump(mode="json"),
-                "card": card.model_dump(mode="json"),
-                "conflict_matrix": conflict_matrix.model_dump(mode="json"),
-            },
+            "step1": compact_step1_core(
+                analysis=analysis,
+                card=card,
+                conflict_matrix=conflict_matrix,
+            ),
             "step2_character_matrix": [
                 {
                     "role_code": x.role_code,
@@ -260,9 +265,7 @@ class Step12SceneSkeletonBuilder:
                 }
                 for x in scene_overview_matrix
             ],
-            "step9_global_expression_rules": global_expression_rules.model_dump(mode="json")
-            if global_expression_rules
-            else None,
+            "step9_global_expression_rules": compact_global_expression_rules(global_expression_rules),
             "step9_scene_expression_sheets": [
                 {
                     "scene_id": x.scene_id,
@@ -299,14 +302,7 @@ class Step12SceneSkeletonBuilder:
                 for x in scene_skeleton_cards
             ],
             "step11_character_specs": [
-                {
-                    "character_id": x.character_id,
-                    "entity_name": x.entity_name,
-                    "entity_type": x.entity_type,
-                    "profile_mode": x.profile_mode.value,
-                    "identity_summary": x.identity_summary,
-                    "anchor_from_steps": list(x.anchor_from_steps),
-                }
+                compact_character_spec_for_environment(x)
                 for x in character_specs
             ],
             "step12_hard_source_rules": REQUIRED_SOURCE_RULES,

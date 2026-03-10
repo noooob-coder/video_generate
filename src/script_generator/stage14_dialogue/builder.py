@@ -39,6 +39,13 @@ from ...models import (
     Step12SceneSkeletonCard,
     Step13SceneEnvironmentSpec,
 )
+from ..prompt_trace_projection import (
+    compact_character_spec_for_dialogue,
+    compact_global_expression_rules,
+    compact_step1_core,
+    compact_step12_card_for_dialogue,
+    compact_step13_environment_for_dialogue,
+)
 from .utils import clean_text, parse_json_object, scene_id_key, unique_keep_order
 
 
@@ -260,11 +267,11 @@ class Step14DialogueBuilder:
     ) -> str:
         payload = {
             "user_input": user_input,
-            "step1": {
-                "analysis": analysis.model_dump(mode="json"),
-                "card": card.model_dump(mode="json"),
-                "conflict_matrix": conflict_matrix.model_dump(mode="json"),
-            },
+            "step1": compact_step1_core(
+                analysis=analysis,
+                card=card,
+                conflict_matrix=conflict_matrix,
+            ),
             "step2_character_matrix": [
                 {
                     "role_code": x.role_code,
@@ -303,9 +310,7 @@ class Step14DialogueBuilder:
                 }
                 for x in scene_overview_matrix
             ],
-            "step9_global_expression_rules": global_expression_rules.model_dump(mode="json")
-            if global_expression_rules
-            else None,
+            "step9_global_expression_rules": compact_global_expression_rules(global_expression_rules),
             "step9_scene_expression_sheets": [
                 {
                     "scene_id": x.scene_id,
@@ -337,21 +342,15 @@ class Step14DialogueBuilder:
                 for x in scene_skeleton_cards
             ],
             "step11_character_specs": [
-                {
-                    "character_id": x.character_id,
-                    "entity_name": x.entity_name,
-                    "identity_summary": x.identity_summary,
-                    "anchor_from_steps": list(x.anchor_from_steps),
-                }
+                compact_character_spec_for_dialogue(x)
                 for x in character_specs
             ],
-            "step12_scene_skeleton_cards": [x.model_dump(mode="json") for x in step12_scene_skeleton_cards],
+            "step12_scene_skeleton_cards": [
+                compact_step12_card_for_dialogue(x)
+                for x in step12_scene_skeleton_cards
+            ],
             "step13_scene_environment_specs": [
-                {
-                    "scene_id": x.scene_id,
-                    "scene_identity": x.scene_identity,
-                    "observable_inventory_top": [item.model_dump(mode="json") for item in x.observable_inventory[:8]],
-                }
+                compact_step13_environment_for_dialogue(x)
                 for x in step13_scene_environment_specs
             ],
             "step14_required_line_source_rules": REQUIRED_LINE_SOURCE_RULES,

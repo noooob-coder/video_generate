@@ -675,6 +675,37 @@ python scripts/run_step9.py --max-retries 2
 - `conceptual_designer` / `conceptual_reviewer`
 - `script_generator` / `script_reviewer`
 
+## Trace 切片策略（Prompt Trace Projection）
+
+当前链路保留“全量累计 trace”用于审计、追溯和中间阶段复用，但从 Step6 开始，prompt 构建不再把整条 trace 全量塞给模型，而是按阶段只投影必要字段。
+
+统一投影层：
+
+- `src/script_generator/prompt_trace_projection.py`
+
+当前已接入的步骤：
+
+- Step6：`kip_extractor` 改为读取 Step1 核心概念 + 人物/场景/强度必要字段
+- Step8：`calibration_builder` 改为读取场景/强度/退路/信息/情绪的必要字段，而非整包 `model_dump()`
+- Step10：单场骨架 prompt 改为读取 `hook/intensity/retreat/emotion/overview/expression_sheet` 的必要子字段
+- Step11：读取压缩后的 Step1 核心、Step5 节奏摘要、Step9 全局表达规则摘要、Step10 压测摘要
+- Step12：读取压缩后的 Step1 核心、Step9 规则、Step11 角色环境锚点
+- Step13：读取压缩后的 Step1 核心、Step9 规则、Step11 角色环境摘要、Step12 场景骨架摘要
+- Step14：读取压缩后的 Step1 核心、Step9 规则、Step11 对白画像、Step12 对话骨架摘要、Step13 环境摘要
+
+实测（基于真实 trace `tmp/G9sP3xLm8Qb2Tk7Dz1Hs4Yc6Nw`）：
+
+- Step11 prompt：`27,734 -> 20,474` chars
+- Step12 prompt：`39,723 -> 37,918` chars
+- Step13 prompt：`44,907 -> 31,945` chars
+- Step14 prompt：`104,646 -> 60,822` chars
+
+说明：
+
+- `trace` 仍是全量的，不影响后续审计或 RAG 归档。
+- 变化只发生在“从 trace 取哪些字段进入 prompt”这一层，尽量不改 prompt 模板和输出 schema，降低效果漂移风险。
+- 详细分析见：`docs/trace_input_projection.md`
+
 ## 知识库（Knowledge Base）
 
 本项目的“检索与分析”默认使用 `src/rag` 的 CRAGPipeline（向量库检索 + 改写 + 评估 + 融合），首次运行需先构建 vectorstore：
@@ -743,6 +774,7 @@ Step6 细化说明见：`docs/step6_information_release.md`。
 Step7 细化说明见：`docs/step7_emotion_temperature.md`。
 Step8 细化说明见：`docs/step8_coupling_calibration.md`。
 Step9 细化说明见：`docs/step9_expression_system.md`。
+Trace 切片与阶段输入收敛见：`docs/trace_input_projection.md`。
 服务化后端方案见：`docs/backend_service_architecture.md`。
 现实容器列数默认 7，可在 `config/config.yaml` 的 `stage1.step1.reality_containers.n` 调整。
 

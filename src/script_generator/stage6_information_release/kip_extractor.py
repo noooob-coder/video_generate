@@ -25,6 +25,7 @@ from ...models import (
     SceneIntensityScore,
     SceneMatrixRow,
 )
+from ..prompt_trace_projection import compact_step1_core
 from .utils import clean_text, kip_id_key, parse_enum, parse_json_object
 
 
@@ -104,13 +105,60 @@ class InformationKIPExtractor:
     ) -> str:
         payload = {
             "user_input": clean_text(user_input),
-            "analysis": analysis.model_dump(mode="json"),
-            "card": card.model_dump(mode="json"),
-            "conflict_matrix": conflict_matrix.model_dump(mode="json"),
-            "character_matrix": [x.model_dump(mode="json") for x in character_matrix],
-            "axes": [x.model_dump(mode="json") for x in axes],
-            "scenes": [x.model_dump(mode="json") for x in scenes],
-            "intensity_rows": [x.model_dump(mode="json") for x in intensity_rows],
+            "step1": compact_step1_core(
+                analysis=analysis,
+                card=card,
+                conflict_matrix=conflict_matrix,
+            ),
+            "character_matrix": [
+                {
+                    "role_code": x.role_code,
+                    "slot": x.slot,
+                    "stance": x.stance,
+                    "actionable_goal": x.actionable_goal,
+                    "desire": x.desire,
+                    "fear": x.fear,
+                    "antagonist": x.antagonist,
+                    "ally": x.ally,
+                    "trigger": x.trigger,
+                    "escalation_action": x.escalation_action,
+                }
+                for x in character_matrix
+            ],
+            "axes": [
+                {
+                    "axis_id": x.axis_id,
+                    "axis_statement": x.axis_statement,
+                    "source_type": x.source_type.value,
+                    "burst_condition": x.burst_condition,
+                }
+                for x in axes
+            ],
+            "scenes": [
+                {
+                    "scene_id": x.scene_id,
+                    "participants": list(x.participants),
+                    "forced_chooser": x.forced_chooser,
+                    "time_pressure": x.time_pressure,
+                    "scene_goal": x.scene_goal,
+                    "deep_choice": x.deep_choice,
+                    "info_rearrangement": x.info_rearrangement,
+                    "power_shift": x.power_shift,
+                    "escalation_level": x.escalation_level,
+                }
+                for x in scenes
+            ],
+            "intensity_rows": [
+                {
+                    "scene_id": x.scene_id,
+                    "combined_score": x.combined_score,
+                    "delta_from_previous": x.delta_from_previous,
+                    "irreversibility": x.irreversibility,
+                    "time_pressure": x.time_pressure,
+                    "impact_scope": x.impact_scope,
+                }
+                for x in intensity_rows
+            ],
             "main_chain": list(main_chain),
         }
         text = (

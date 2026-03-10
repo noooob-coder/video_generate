@@ -30,6 +30,12 @@ from ...models import (
     SceneExpressionSheetRow,
     Step10PressureTestReport,
 )
+from ..prompt_trace_projection import (
+    compact_global_expression_rules,
+    compact_pressure_summary,
+    compact_rhythm_plan,
+    compact_step1_core,
+)
 from .utils import clean_text, parse_enum, parse_json_object, unique_keep_order
 
 
@@ -217,15 +223,10 @@ class CharacterSpecBuilder:
     ) -> str:
         payload = {
             "user_input": user_input,
-            "step1": {
-                "inspiration_type": analysis.inspiration_type,
-                "core_value": analysis.core_value,
-                "assertion": card.assertion,
-                "counter_assertion": card.counter_assertion,
-                "dilemma": card.dilemma,
-                "dramatic_question": card.dramatic_question,
-                "theme_keywords": list(card.theme_keywords),
-            },
+            "step1": compact_step1_core(
+                analysis=analysis,
+                card=card,
+            ),
             "step2_character_matrix": [
                 {
                     "role_code": x.role_code,
@@ -272,7 +273,7 @@ class CharacterSpecBuilder:
                 }
                 for x in intensity_rows
             ],
-            "step5_rhythm_plan": rhythm_plan.model_dump(mode="json"),
+            "step5_rhythm_plan": compact_rhythm_plan(rhythm_plan),
             "step6_information_release": [
                 {
                     "kip_id": x.kip_id,
@@ -300,9 +301,7 @@ class CharacterSpecBuilder:
                 }
                 for x in scene_overview_matrix
             ],
-            "step9_global_expression_rules": global_expression_rules.model_dump(mode="json")
-            if global_expression_rules
-            else None,
+            "step9_global_expression_rules": compact_global_expression_rules(global_expression_rules),
             "step9_scene_expression_sheets": [
                 {
                     "scene_id": x.scene_id,
@@ -325,7 +324,7 @@ class CharacterSpecBuilder:
                 }
                 for x in scene_skeleton_cards
             ],
-            "step10_pressure_summary": pressure_test_report.model_dump(mode="json") if pressure_test_report else None,
+            "step10_pressure_summary": compact_pressure_summary(pressure_test_report),
         }
         text = "请基于以下 Step1-Step10 数据构建 Step11《角色规格书》，严格输出 JSON：\n"
         text += f"{json.dumps(payload, ensure_ascii=False)}\n"

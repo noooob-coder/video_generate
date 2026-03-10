@@ -111,11 +111,68 @@ class CouplingCalibrationBuilder:
         revision_notes: Optional[Sequence[str]],
     ) -> str:
         payload = {
-            "scenes": [x.model_dump(mode="json") for x in scenes],
-            "intensity_rows": [x.model_dump(mode="json") for x in intensity_rows],
-            "retreat_map": [x.model_dump(mode="json") for x in retreat_map],
-            "information_release_table": [x.model_dump(mode="json") for x in information_release_table],
-            "emotion_rows": [x.model_dump(mode="json") for x in emotion_rows],
+            "scenes": [
+                {
+                    "scene_id": x.scene_id,
+                    "conflict_axis": x.conflict_axis,
+                    "participants": list(x.participants),
+                    "forced_chooser": x.forced_chooser,
+                    "time_pressure": x.time_pressure,
+                    "scene_goal": x.scene_goal,
+                    "deep_choice": x.deep_choice,
+                    "power_shift": x.power_shift,
+                    "escalation_level": x.escalation_level,
+                }
+                for x in scenes
+            ],
+            "intensity_rows": [
+                {
+                    "scene_id": x.scene_id,
+                    "risk_level": x.risk_level,
+                    "irreversibility": x.irreversibility,
+                    "time_pressure": x.time_pressure,
+                    "impact_scope": x.impact_scope,
+                    "combined_score": x.combined_score,
+                    "delta_from_previous": x.delta_from_previous,
+                    "amplifiers_applied": list(x.amplifiers_applied),
+                }
+                for x in intensity_rows
+            ],
+            "retreat_map": [
+                {
+                    "scene_id": x.scene_id,
+                    "closed_routes": list(x.closed_routes),
+                    "lost_resources": list(x.lost_resources),
+                    "new_constraints": list(x.new_constraints),
+                    "remaining_route_count": x.remaining_route_count,
+                }
+                for x in retreat_map
+            ],
+            "information_release_table": [
+                {
+                    "kip_id": x.kip_id,
+                    "function_tag": x.function_tag.value,
+                    "audience_question": x.audience_question,
+                    "knowledge_mode": x.knowledge_mode.value,
+                    "release_carrier": x.release_carrier,
+                    "intensity_position": x.intensity_position,
+                    "post_release_change": x.post_release_change,
+                    "emotion_target": x.emotion_target,
+                }
+                for x in information_release_table
+            ],
+            "emotion_rows": [
+                {
+                    "scene_id": x.scene_id,
+                    "emotion_temperature": x.emotion_temperature,
+                    "emotion_direction": x.emotion_direction.value,
+                    "emotion_target": x.emotion_target,
+                    "has_reversal": x.has_reversal,
+                    "is_buffer": x.is_buffer,
+                    "expected_question": x.expected_question,
+                }
+                for x in emotion_rows
+            ],
             "curve_plan": curve_plan.model_dump(mode="json"),
             "main_chain": list(main_chain),
         }

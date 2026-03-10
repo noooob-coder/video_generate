@@ -28,6 +28,7 @@ from ...models import (
     SceneSkeletonChainReport,
     SegmentExpressionStrategyRow,
 )
+from ..prompt_trace_projection import compact_global_expression_rules
 from .utils import clean_text, parse_enum, parse_json_object, scene_id_key, unique_keep_order
 
 
@@ -213,7 +214,7 @@ class SceneSkeletonBuilder:
                 }
                 for x in scene_overview_matrix
             ],
-            "global_expression_rules": global_expression_rules.model_dump(mode="json") if global_expression_rules else None,
+            "global_expression_rules": compact_global_expression_rules(global_expression_rules),
             "segment_expression_strategies": [
                 {
                     "segment_id": x.segment_id,
@@ -318,7 +319,7 @@ class SceneSkeletonBuilder:
                 }
                 for x in scene_overview_matrix
             ],
-            "global_expression_rules": global_expression_rules.model_dump(mode="json") if global_expression_rules else None,
+            "global_expression_rules": compact_global_expression_rules(global_expression_rules),
         }
         text = (
             "请基于以下精简数据输出 Step10 场景骨架：\n"
@@ -447,16 +448,69 @@ class SceneSkeletonBuilder:
                 "escalation_level": scene.escalation_level,
             },
             "upstream": {
-                "hook": hook.model_dump(mode="json") if hook else None,
-                "intensity": intensity.model_dump(mode="json") if intensity else None,
-                "retreat": retreat.model_dump(mode="json") if retreat else None,
-                "emotion": emotion.model_dump(mode="json") if emotion else None,
-                "overview": overview.model_dump(mode="json") if overview else None,
-                "expression_sheet": expression_sheet.model_dump(mode="json") if expression_sheet else None,
-                "info_brief": info_brief,
-                "global_expression_rules": global_expression_rules.model_dump(mode="json")
-                if global_expression_rules
+                "hook": {
+                    "world_state_hook": hook.world_state_hook,
+                    "debt_hook": hook.debt_hook,
+                    "trigger_hook": hook.trigger_hook,
+                    "unresolved_need": hook.unresolved_need,
+                }
+                if hook
                 else None,
+                "intensity": {
+                    "risk_level": intensity.risk_level,
+                    "irreversibility": intensity.irreversibility,
+                    "time_pressure": intensity.time_pressure,
+                    "impact_scope": intensity.impact_scope,
+                    "combined_score": intensity.combined_score,
+                    "delta_from_previous": intensity.delta_from_previous,
+                }
+                if intensity
+                else None,
+                "retreat": {
+                    "closed_routes": list(retreat.closed_routes),
+                    "lost_resources": list(retreat.lost_resources),
+                    "new_constraints": list(retreat.new_constraints),
+                    "remaining_route_count": retreat.remaining_route_count,
+                }
+                if retreat
+                else None,
+                "emotion": {
+                    "emotion_temperature": emotion.emotion_temperature,
+                    "emotion_direction": emotion.emotion_direction.value,
+                    "emotion_target": emotion.emotion_target,
+                    "has_reversal": emotion.has_reversal,
+                    "is_buffer": emotion.is_buffer,
+                }
+                if emotion
+                else None,
+                "overview": {
+                    "intensity_level": overview.intensity_level,
+                    "retreat_change": overview.retreat_change,
+                    "is_irreversible": overview.is_irreversible,
+                    "information_function_kip": overview.information_function_kip,
+                    "emotion_temperature": overview.emotion_temperature,
+                    "emotion_direction": overview.emotion_direction.value,
+                    "theme_function": overview.theme_function,
+                    "is_climax_node": overview.is_climax_node,
+                }
+                if overview
+                else None,
+                "expression_sheet": {
+                    "audience_experience_goal": expression_sheet.audience_experience_goal,
+                    "kip_reference": expression_sheet.kip_reference,
+                    "information_carrier": expression_sheet.information_carrier,
+                    "power_visibility_grammar": expression_sheet.power_visibility_grammar,
+                    "action_probe": expression_sheet.action_probe,
+                    "action_escalation": expression_sheet.action_escalation,
+                    "action_point_of_no_return": expression_sheet.action_point_of_no_return,
+                    "dialogue_rule": expression_sheet.dialogue_rule,
+                    "silence_point": expression_sheet.silence_point,
+                    "scene_end_hook": expression_sheet.scene_end_hook,
+                }
+                if expression_sheet
+                else None,
+                "info_brief": info_brief,
+                "global_expression_rules": compact_global_expression_rules(global_expression_rules),
             },
             "chain_context": {
                 "all_scene_ids": list(all_scene_ids),
