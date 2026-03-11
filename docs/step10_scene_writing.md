@@ -91,6 +91,12 @@ Step10 自检包含两层模型判定 + 一层硬门槛拦截：
 - has_information_retest
 - has_theme_retest
 
+生产模式说明：
+
+- 当 `runtime.disable_all_checkers: true` 或 `VG_PRODUCTION=1` 时，Step10 仍会执行骨架生成与压力测试。
+- 此时只旁路 `SceneSkeletonSelfChecker` 与 `ScenePressureSelfChecker`，并写出 synthetic passed 的 `03_self_check.json` / `07_pressure_self_check.json`。
+- `pressure_tester` 本身不会被关闭，`06_pressure_test_report.md` 仍然是真实生成结果。
+
 两层都输出 passed / notes / retry_suggestions，且在运行脚本中按“双通过”判定本轮成功。
 另外，压力层存在三项零容忍硬门槛（程序级强制）：
 
@@ -147,3 +153,7 @@ python scripts/run_step10.py --disable-auto-revise
 - `06_pressure_test_report.md`
 - `07_pressure_self_check.json`
 - `08_remediation_plan.json`（每轮未通过项的步骤级修改建议与重跑执行记录）
+
+注：
+
+- 生产模式下，`03_self_check.json` 与 `07_pressure_self_check.json` 为运行时旁路产物，不代表模型实际执行了 checker。

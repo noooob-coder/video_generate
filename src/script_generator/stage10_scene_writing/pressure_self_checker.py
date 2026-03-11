@@ -10,6 +10,7 @@ from typing import Optional
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from ...core import LangChainLLMProvider, PromptManager
+from ...core.runtime_flags import build_bypassed_self_check, should_disable_all_checkers
 from ...interfaces import ILLMProvider
 from ...models import Step10PressureSelfCheck, Step10PressureTestReport
 from .utils import clean_text, parse_json_object
@@ -27,6 +28,12 @@ class ScenePressureSelfChecker:
         *,
         pressure_test_report: Optional[Step10PressureTestReport],
     ) -> Step10PressureSelfCheck:
+        if should_disable_all_checkers():
+            return build_bypassed_self_check(
+                Step10PressureSelfCheck,
+                note="Production mode: Step10 pressure checker skipped.",
+            )
+
         if pressure_test_report is None:
             return Step10PressureSelfCheck(
                 has_intensity_retest=False,

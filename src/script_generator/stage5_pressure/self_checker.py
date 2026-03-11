@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from typing import Sequence
 
+from ...core.runtime_flags import build_bypassed_self_check, should_disable_all_checkers
 from ...models import (
     AmplifierUsageEntry,
     EmotionTemperatureEntry,
@@ -28,6 +29,12 @@ class PressureBlueprintSelfChecker:
         amplifier_log: Sequence[AmplifierUsageEntry],
         emotion_map: Sequence[EmotionTemperatureEntry],
     ) -> Step5SelfCheck:
+        if should_disable_all_checkers():
+            return build_bypassed_self_check(
+                Step5SelfCheck,
+                note="Production mode: Step5 checker skipped.",
+            )
+
         notes = []
 
         has_intensity_table = self._has_intensity_table(intensity_rows)

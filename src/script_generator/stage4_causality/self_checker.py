@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from typing import Sequence
 
+from ...core.runtime_flags import build_bypassed_self_check, should_disable_all_checkers
 from ...models import CausalEdge, SceneCausalCard, SceneConsequenceHook, Step4SelfCheck, SublineReflow
 
 
@@ -20,6 +21,12 @@ class CausalChainSelfChecker:
         subline_reflows: Sequence[SublineReflow],
         weak_edges: Sequence[CausalEdge],
     ) -> Step4SelfCheck:
+        if should_disable_all_checkers():
+            return build_bypassed_self_check(
+                Step4SelfCheck,
+                note="Production mode: Step4 checker skipped.",
+            )
+
         notes = []
 
         has_complete_cards = self._has_complete_cards(cards)
@@ -164,4 +171,3 @@ class CausalChainSelfChecker:
         if not suggestions:
             suggestions.append("无需重试，因果链已通过自检。")
         return suggestions
-

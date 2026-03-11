@@ -10,6 +10,7 @@ from typing import Optional, Sequence
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from ...core import LangChainLLMProvider, PromptManager
+from ...core.runtime_flags import build_bypassed_self_check, should_disable_all_checkers
 from ...interfaces import ILLMProvider
 from ...models import EmotionTemperatureCurvePlan, SceneEmotionTemperatureRow, Step7SelfCheck
 from .utils import clean_text, parse_json_object
@@ -28,6 +29,12 @@ class EmotionTemperatureSelfChecker:
         rows: Sequence[SceneEmotionTemperatureRow],
         curve_plan: EmotionTemperatureCurvePlan,
     ) -> Step7SelfCheck:
+        if should_disable_all_checkers():
+            return build_bypassed_self_check(
+                Step7SelfCheck,
+                note="Production mode: Step7 checker skipped.",
+            )
+
         if not rows:
             return Step7SelfCheck(
                 has_emotion_diversity=False,

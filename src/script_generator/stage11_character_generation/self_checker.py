@@ -10,6 +10,7 @@ from typing import Optional, Sequence
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from ...core import LangChainLLMProvider, PromptManager
+from ...core.runtime_flags import build_bypassed_self_check, should_disable_all_checkers
 from ...interfaces import ILLMProvider
 from ...models import CharacterGenerationSpec, Step11SelfCheck
 from .character_builder import HUMAN_MODULE_ORDER, UNIVERSAL_MODULE_ORDER
@@ -24,6 +25,12 @@ class CharacterSpecSelfChecker:
         self._llm = llm or LangChainLLMProvider("character_spec_self_checker")
 
     def evaluate(self, *, character_specs: Sequence[CharacterGenerationSpec]) -> Step11SelfCheck:
+        if should_disable_all_checkers():
+            return build_bypassed_self_check(
+                Step11SelfCheck,
+                note="Production mode: Step11 checker skipped.",
+            )
+
         if not character_specs:
             return Step11SelfCheck(
                 has_character_specs=False,

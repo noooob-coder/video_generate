@@ -10,6 +10,7 @@ from typing import Optional, Sequence
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from ...core import LangChainLLMProvider, PromptManager
+from ...core.runtime_flags import build_bypassed_self_check, should_disable_all_checkers
 from ...interfaces import ILLMProvider
 from ...models import SceneSkeletonCard, SceneSkeletonChainReport, Step10SelfCheck
 from .utils import clean_text, parse_json_object
@@ -28,6 +29,12 @@ class SceneSkeletonSelfChecker:
         scene_cards: Sequence[SceneSkeletonCard],
         chain_report: Optional[SceneSkeletonChainReport],
     ) -> Step10SelfCheck:
+        if should_disable_all_checkers():
+            return build_bypassed_self_check(
+                Step10SelfCheck,
+                note="Production mode: Step10 skeleton checker skipped.",
+            )
+
         if not scene_cards or chain_report is None:
             return Step10SelfCheck(
                 has_scene_cards=False,

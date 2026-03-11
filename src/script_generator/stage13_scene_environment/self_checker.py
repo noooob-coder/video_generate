@@ -10,6 +10,7 @@ from typing import Optional, Sequence
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from ...core import LangChainLLMProvider, PromptManager
+from ...core.runtime_flags import build_bypassed_self_check, should_disable_all_checkers
 from ...interfaces import ILLMProvider
 from ...models import Step13SceneEnvironmentSpec, Step13SelfCheck
 from .builder import STEP13_KEY_SOURCE_FIELDS, STEP13_REQUIRED_SOURCE_RULES
@@ -29,6 +30,12 @@ class Step13SceneEnvironmentSelfChecker:
         scene_environment_specs: Sequence[Step13SceneEnvironmentSpec],
         expected_scene_ids: Sequence[str],
     ) -> Step13SelfCheck:
+        if should_disable_all_checkers():
+            return build_bypassed_self_check(
+                Step13SelfCheck,
+                note="Production mode: Step13 checker skipped.",
+            )
+
         if not scene_environment_specs or not expected_scene_ids:
             return Step13SelfCheck(
                 has_scene_specs=False,

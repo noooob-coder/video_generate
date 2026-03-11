@@ -10,6 +10,7 @@ from typing import Optional, Sequence
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from ...core import LangChainLLMProvider, PromptManager
+from ...core.runtime_flags import build_bypassed_self_check, should_disable_all_checkers
 from ...interfaces import ILLMProvider
 from ...models import (
     ExpressionConsistencyReport,
@@ -36,6 +37,12 @@ class ExpressionSystemSelfChecker:
         scene_expression_sheets: Sequence[SceneExpressionSheetRow],
         consistency_report: Optional[ExpressionConsistencyReport],
     ) -> Step9SelfCheck:
+        if should_disable_all_checkers():
+            return build_bypassed_self_check(
+                Step9SelfCheck,
+                note="Production mode: Step9 checker skipped.",
+            )
+
         if global_rules is None or not scene_expression_sheets:
             return Step9SelfCheck(
                 has_global_rules=False,

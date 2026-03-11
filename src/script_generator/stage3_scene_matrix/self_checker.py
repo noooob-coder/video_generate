@@ -6,11 +6,18 @@ from __future__ import annotations
 
 from typing import Sequence
 
+from ...core.runtime_flags import build_bypassed_self_check, should_disable_all_checkers
 from ...models import SceneMatrixRow, Step3SelfCheck
 
 
 class SceneMatrixSelfChecker:
     def evaluate(self, rows: Sequence[SceneMatrixRow]) -> Step3SelfCheck:
+        if should_disable_all_checkers():
+            return build_bypassed_self_check(
+                Step3SelfCheck,
+                note="Production mode: Step3 checker skipped.",
+            )
+
         notes = []
 
         has_time_pressure = self._has_time_pressure(rows)
@@ -141,4 +148,3 @@ class SceneMatrixSelfChecker:
         if not suggestions:
             suggestions.append("无需重试，场景矩阵已通过自检。")
         return suggestions
-

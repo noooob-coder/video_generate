@@ -6,11 +6,18 @@ from __future__ import annotations
 
 from typing import Sequence
 
+from ...core.runtime_flags import build_bypassed_self_check, should_disable_all_checkers
 from ...models import InformationReleaseRow, Step6SelfCheck
 
 
 class InformationReleaseSelfChecker:
     def evaluate(self, *, rows: Sequence[InformationReleaseRow]) -> Step6SelfCheck:
+        if should_disable_all_checkers():
+            return build_bypassed_self_check(
+                Step6SelfCheck,
+                note="Production mode: Step6 checker skipped.",
+            )
+
         notes = []
 
         has_continuous_question_chain = self._has_continuous_question_chain(rows)

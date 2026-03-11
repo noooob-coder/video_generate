@@ -10,6 +10,7 @@ from typing import Optional, Sequence
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from ...core import LangChainLLMProvider, PromptManager
+from ...core.runtime_flags import build_bypassed_self_check, should_disable_all_checkers
 from ...interfaces import ILLMProvider
 from ...models import (
     CrossStageBindingReport,
@@ -42,6 +43,12 @@ class Step14DialogueSelfChecker:
         targeted_rewrite_actions: Sequence[DialogueRewriteAction],
         expected_scene_ids: Sequence[str],
     ) -> Step14SelfCheck:
+        if should_disable_all_checkers():
+            return build_bypassed_self_check(
+                Step14SelfCheck,
+                note="Production mode: Step14 checker skipped.",
+            )
+
         if not scene_dialogue_cards or not expected_scene_ids:
             return Step14SelfCheck(
                 has_multi_scene_coverage=False,

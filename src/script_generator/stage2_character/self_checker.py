@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from typing import Sequence
 
+from ...core.runtime_flags import build_bypassed_self_check, should_disable_all_checkers
 from ...models import CharacterMatrixRole, DependencyArrow, Step2SelfCheck, VariabilityType
 
 
@@ -15,6 +16,12 @@ class CharacterMatrixSelfChecker:
         roles: Sequence[CharacterMatrixRole],
         dependency_arrows: Sequence[DependencyArrow],
     ) -> Step2SelfCheck:
+        if should_disable_all_checkers():
+            return build_bypassed_self_check(
+                Step2SelfCheck,
+                note="Production mode: Step2 checker skipped.",
+            )
+
         notes = []
 
         has_blocking_relations = self._has_blocking_relations(roles)

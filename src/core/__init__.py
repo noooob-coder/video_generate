@@ -6,9 +6,21 @@
 from .config_manager import ConfigManager
 from .prompt_manager import PromptManager
 from .llm_provider import LangChainLLMProvider
+from .runtime_flags import (
+    build_bypassed_self_check,
+    is_truthy,
+    should_disable_all_checkers,
+    should_disable_all_retries,
+    should_force_disable_auto_revise,
+)
 
 __all__ = [
     'ConfigManager',
     'PromptManager',
-    'LangChainLLMProvider'
+    'LangChainLLMProvider',
+    'build_bypassed_self_check',
+    'is_truthy',
+    'should_disable_all_checkers',
+    'should_disable_all_retries',
+    'should_force_disable_auto_revise',
 ]

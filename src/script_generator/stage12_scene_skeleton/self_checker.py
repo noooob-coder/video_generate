@@ -10,6 +10,7 @@ from typing import Optional, Sequence
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from ...core import LangChainLLMProvider, PromptManager
+from ...core.runtime_flags import build_bypassed_self_check, should_disable_all_checkers
 from ...interfaces import ILLMProvider
 from ...models import SceneMatrixRow, Step12SceneSkeletonCard, Step12SelfCheck
 from .builder import KEY_SOURCE_FIELDS, REQUIRED_SOURCE_RULES
@@ -29,6 +30,12 @@ class Step12SceneSkeletonSelfChecker:
         scene_cards: Sequence[Step12SceneSkeletonCard],
         scenes: Sequence[SceneMatrixRow],
     ) -> Step12SelfCheck:
+        if should_disable_all_checkers():
+            return build_bypassed_self_check(
+                Step12SelfCheck,
+                note="Production mode: Step12 checker skipped.",
+            )
+
         if not scene_cards or not scenes:
             return Step12SelfCheck(
                 has_multi_scene_coverage=False,
@@ -138,4 +145,3 @@ class Step12SceneSkeletonSelfChecker:
             notes=notes,
             retry_suggestions=retry_suggestions,
         )
-

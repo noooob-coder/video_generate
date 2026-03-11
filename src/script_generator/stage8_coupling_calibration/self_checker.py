@@ -10,6 +10,7 @@ from typing import Optional, Sequence
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from ...core import LangChainLLMProvider, PromptManager
+from ...core.runtime_flags import build_bypassed_self_check, should_disable_all_checkers
 from ...interfaces import ILLMProvider
 from ...models import (
     ClimaxStructureConfirmation,
@@ -42,6 +43,12 @@ class CouplingCalibrationSelfChecker:
         theme_coupling_notes: Sequence[ThemeCouplingNote],
         climax_structure_confirmation: Optional[ClimaxStructureConfirmation],
     ) -> Step8SelfCheck:
+        if should_disable_all_checkers():
+            return build_bypassed_self_check(
+                Step8SelfCheck,
+                note="Production mode: Step8 checker skipped.",
+            )
+
         if not scene_overview_matrix:
             return Step8SelfCheck(
                 has_overview_matrix=False,
@@ -159,4 +166,3 @@ class CouplingCalibrationSelfChecker:
             notes=notes,
             retry_suggestions=retry_suggestions,
         )
-
