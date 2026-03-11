@@ -40,6 +40,11 @@ Step8 的目标：把“因果-强度-信息-情绪-主题”压到同一张结�
   - `info_misalignment_design`
   - `theme_coupling_notes`
   - `climax_structure_confirmation`
+- 模型输入说明：
+  - 代码不会把原始 trace 整包交给模型，而是先组装一份 Step8 专用 JSON payload
+  - 该 payload 中的 `information_release_table` 是 Step6 信息释放数据的结构化片段
+  - 该 payload 中的 `emotion_rows` 是 Step7 情绪温度数据的结构化片段
+  - 模型只消费这份 JSON，不参与字段选择，也不会自己去 trace 中“取字段”
 
 2. `CouplingCalibrationSelfChecker`
 - 模型直判七项质量检测：

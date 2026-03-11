@@ -157,7 +157,7 @@ class CouplingCalibrationBuilder:
                     "release_carrier": x.release_carrier,
                     "intensity_position": x.intensity_position,
                     "post_release_change": x.post_release_change,
-                    "emotion_target": x.emotion_target,
+                    "emotional_tension": x.emotional_tension,
                 }
                 for x in information_release_table
             ],
@@ -169,7 +169,7 @@ class CouplingCalibrationBuilder:
                     "emotion_target": x.emotion_target,
                     "has_reversal": x.has_reversal,
                     "is_buffer": x.is_buffer,
-                    "expected_question": x.expected_question,
+                    "audience_expectation_question": x.audience_expectation_question,
                 }
                 for x in emotion_rows
             ],

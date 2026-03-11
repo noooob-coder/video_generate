@@ -205,6 +205,7 @@
 - 做高压认知负载校准，避免强度高的时候还承担过多解释任务。
 - 做退路-情绪同步、信息-情绪错位、主题耦合与高潮位置确认。
 - 用删减测试检查每场戏是否不可替代。
+- 代码会先把 Step3-Step7 的必要信息组装成一份 prompt JSON 再交给模型；其中 `information_release_table` 保留 Step6 的信息释放语义，`emotion_rows` 保留 Step7 的情绪语义，模型只消费这份已组装好的 JSON。
 
 主要产物：
 - 场景总览矩阵
@@ -677,7 +678,7 @@ python scripts/run_step9.py --max-retries 2
 
 ## Trace 切片策略（Prompt Trace Projection）
 
-当前链路保留“全量累计 trace”用于审计、追溯和中间阶段复用，但从 Step6 开始，prompt 构建不再把整条 trace 全量塞给模型，而是按阶段只投影必要字段。
+当前链路保留“全量累计 trace”用于审计、追溯和中间阶段复用，但从 Step6 开始，prompt 构建不再把整条 trace 全量塞给模型，而是由代码先从 trace 中抽取必要信息，组装成阶段专用 JSON，再把这份 JSON 交给模型。
 
 统一投影层：
 
@@ -685,13 +686,13 @@ python scripts/run_step9.py --max-retries 2
 
 当前已接入的步骤：
 
-- Step6：`kip_extractor` 改为读取 Step1 核心概念 + 人物/场景/强度必要字段
-- Step8：`calibration_builder` 改为读取场景/强度/退路/信息/情绪的必要字段，而非整包 `model_dump()`
-- Step10：单场骨架 prompt 改为读取 `hook/intensity/retreat/emotion/overview/expression_sheet` 的必要子字段
-- Step11：读取压缩后的 Step1 核心、Step5 节奏摘要、Step9 全局表达规则摘要、Step10 压测摘要
-- Step12：读取压缩后的 Step1 核心、Step9 规则、Step11 角色环境锚点
-- Step13：读取压缩后的 Step1 核心、Step9 规则、Step11 角色环境摘要、Step12 场景骨架摘要
-- Step14：读取压缩后的 Step1 核心、Step9 规则、Step11 对白画像、Step12 对话骨架摘要、Step13 环境摘要
+- Step6：代码把 Step1 核心概念 + 人物/场景/强度必要信息组装成 `kip_extractor` 的输入 JSON
+- Step8：代码把场景/强度/退路/信息/情绪必要信息组装成 `calibration_builder` 的输入 JSON，而不是整包 `model_dump()`
+- Step10：代码把 `hook/intensity/retreat/emotion/overview/expression_sheet` 的必要子字段组装成单场骨架 prompt JSON
+- Step11：代码把压缩后的 Step1 核心、Step5 节奏摘要、Step9 全局表达规则摘要、Step10 压测摘要组装成 Step11 输入 JSON
+- Step12：代码把压缩后的 Step1 核心、Step9 规则、Step11 角色环境锚点组装成 Step12 输入 JSON
+- Step13：代码把压缩后的 Step1 核心、Step9 规则、Step11 角色环境摘要、Step12 场景骨架摘要组装成 Step13 输入 JSON
+- Step14：代码把压缩后的 Step1 核心、Step9 规则、Step11 对白画像、Step12 对话骨架摘要、Step13 环境摘要组装成 Step14 输入 JSON
 
 实测（基于真实 trace `tmp/G9sP3xLm8Qb2Tk7Dz1Hs4Yc6Nw`）：
 
