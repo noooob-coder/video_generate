@@ -7,11 +7,11 @@ from __future__ import annotations
 from typing import Any, Optional, Protocol
 
 from ...core import ConfigManager
-from ..parallel_utils import DEFAULT_MAX_WORKERS
 
 
 STEP11_WORKER_MAX_CONCURRENCY_KEY = "runtime.step11.worker_max_concurrency"
 STEP11_MODULE_BATCH_SIZE_KEY = "runtime.step11.module_batch_size"
+STEP11_DEFAULT_WORKER_MAX_CONCURRENCY = 16
 
 
 class SupportsGet(Protocol):
@@ -21,11 +21,11 @@ class SupportsGet(Protocol):
 
 def _coerce_worker_max_concurrency(value: Any) -> int:
     if value is None:
-        return DEFAULT_MAX_WORKERS
+        return STEP11_DEFAULT_WORKER_MAX_CONCURRENCY
     try:
         return max(1, int(value))
     except (TypeError, ValueError):
-        return DEFAULT_MAX_WORKERS
+        return STEP11_DEFAULT_WORKER_MAX_CONCURRENCY
 
 
 def _coerce_module_batch_size(value: Any) -> int:

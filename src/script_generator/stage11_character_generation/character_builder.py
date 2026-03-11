@@ -37,7 +37,8 @@ from ..prompt_trace_projection import (
     compact_rhythm_plan,
     compact_step1_core,
 )
-from ..parallel_utils import DEFAULT_MAX_WORKERS, parallel_map_ordered, resolve_max_workers
+from ..parallel_utils import parallel_map_ordered, resolve_max_workers
+from .runtime_settings import STEP11_DEFAULT_WORKER_MAX_CONCURRENCY
 from .utils import clean_text, parse_enum, parse_json_object, unique_keep_order
 
 
@@ -118,7 +119,7 @@ class CharacterSpecBuilder:
         llm: Optional[ILLMProvider] = None,
         *,
         llm_factory: Optional[Callable[[], ILLMProvider]] = None,
-        worker_max_concurrency: int = DEFAULT_MAX_WORKERS,
+        worker_max_concurrency: int = STEP11_DEFAULT_WORKER_MAX_CONCURRENCY,
         module_batch_size: int = 0,
     ):
         self._prompt_manager = PromptManager()

@@ -377,5 +377,5 @@ embeddings:
 
 runtime:
   step11:
-    worker_max_concurrency: 4
+    worker_max_concurrency: 16
     module_batch_size: 16
