@@ -57,7 +57,10 @@ from src.models import (
     Step10SelfCheck,
 )
 from src.script_generator import CharacterSpecBuilder, Stage10SceneWritingPipeline, Stage11CharacterGenerationPipeline
-from src.script_generator.stage11_character_generation import resolve_step11_worker_max_concurrency
+from src.script_generator.stage11_character_generation import (
+    resolve_step11_module_batch_size,
+    resolve_step11_worker_max_concurrency,
+)
 
 from run_step10 import (
     Step9Bundle,
@@ -400,6 +403,12 @@ def main() -> None:
         default=None,
         help="Override Step11 character worker concurrency. Falls back to config runtime.step11.worker_max_concurrency.",
     )
+    parser.add_argument(
+        "--step11-module-batch-size",
+        type=int,
+        default=None,
+        help="Optional Step11 module batch size. 0 disables role-internal batch splitting.",
+    )
 
     parser.add_argument("--slot-min", type=int, default=6)
     parser.add_argument("--slot-max", type=int, default=10)
@@ -420,6 +429,7 @@ def main() -> None:
     args = parser.parse_args()
     args = enforce_no_retry_in_production(args)
     worker_max_concurrency = resolve_step11_worker_max_concurrency(args.step11_worker_max_concurrency)
+    module_batch_size = resolve_step11_module_batch_size(args.step11_module_batch_size)
 
     user_input = (args.user_input or "").strip()
     bundle: Optional[Step10Bundle] = None
@@ -487,7 +497,10 @@ def main() -> None:
     )
 
     pipeline = Stage11CharacterGenerationPipeline(
-        builder=CharacterSpecBuilder(worker_max_concurrency=worker_max_concurrency)
+        builder=CharacterSpecBuilder(
+            worker_max_concurrency=worker_max_concurrency,
+            module_batch_size=module_batch_size,
+        )
     )
     revision_notes: List[str] = []
     attempt_records: List[dict] = []

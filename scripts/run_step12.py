@@ -25,7 +25,10 @@ from src.models import (
     Step12SceneSkeletonCard,
 )
 from src.script_generator import CharacterSpecBuilder, Stage11CharacterGenerationPipeline, Stage12SceneSkeletonPipeline
-from src.script_generator.stage11_character_generation import resolve_step11_worker_max_concurrency
+from src.script_generator.stage11_character_generation import (
+    resolve_step11_module_batch_size,
+    resolve_step11_worker_max_concurrency,
+)
 from src.script_generator.stage12_scene_skeleton.builder import REQUIRED_SOURCE_RULES
 
 from run_step11 import (
@@ -205,10 +208,15 @@ def _run_step11_from_step10_bundle(
     *,
     max_retries: int,
     worker_max_concurrency: Optional[int] = None,
+    module_batch_size: Optional[int] = None,
 ) -> Step11Bundle:
     resolved_worker_max_concurrency = resolve_step11_worker_max_concurrency(worker_max_concurrency)
+    resolved_module_batch_size = resolve_step11_module_batch_size(module_batch_size)
     pipeline = Stage11CharacterGenerationPipeline(
-        builder=CharacterSpecBuilder(worker_max_concurrency=resolved_worker_max_concurrency)
+        builder=CharacterSpecBuilder(
+            worker_max_concurrency=resolved_worker_max_concurrency,
+            module_batch_size=resolved_module_batch_size,
+        )
     )
     revision_notes: List[str] = []
     artifacts = None
@@ -384,6 +392,12 @@ def main() -> None:
         default=None,
         help="Override Step11 character worker concurrency when Step12 needs to auto-run Step11.",
     )
+    parser.add_argument(
+        "--step11-module-batch-size",
+        type=int,
+        default=None,
+        help="Optional Step11 module batch size when Step12 needs to auto-run Step11.",
+    )
 
     parser.add_argument("--slot-min", type=int, default=6)
     parser.add_argument("--slot-max", type=int, default=10)
@@ -418,6 +432,7 @@ def main() -> None:
             step10_bundle,
             max_retries=args.step11_max_retries,
             worker_max_concurrency=args.step11_worker_max_concurrency,
+            module_batch_size=args.step11_module_batch_size,
         )
     else:
         if args.step11_trace:
@@ -484,6 +499,7 @@ def main() -> None:
                 step10_bundle,
                 max_retries=args.step11_max_retries,
                 worker_max_concurrency=args.step11_worker_max_concurrency,
+                module_batch_size=args.step11_module_batch_size,
             )
 
     _validate_step11_bundle(bundle)

@@ -2205,3 +2205,43 @@ step14_dialogue_gate_reviewer: |
       }
     ]
   }
+
+character_spec_module_batch_worker_builder: |
+  You are the Step11 module-batch worker.
+  You process exactly one role and exactly one requested module batch.
+
+  Hard constraints:
+  - Output exactly one JSON object keyed as `character_module_batch`.
+  - Only generate modules listed in `module_batch.requested_module_codes`.
+  - Do not invent extra modules outside the requested batch.
+  - Keep `character_id`, `entity_name`, `entity_type`, `profile_mode`, and `identity_summary` stable for the same role.
+  - Every module must contain: `module_code`, `module_title`, `objective`, `executable_details`, `observable_visual`, `observable_audio`, `observable_interaction`, `continuity_rules`, `source_refs`.
+  - `source_refs` must anchor to upstream steps already present in the payload.
+  - Keep the output concrete, production-executable, and observable.
+
+  Output schema:
+  {
+    "character_module_batch": {
+      "character_id": "A",
+      "entity_name": "...",
+      "entity_type": "human",
+      "profile_mode": "human_12",
+      "identity_summary": "...",
+      "anchor_from_steps": ["A", "S1"],
+      "modules": [
+        {
+          "module_code": "01_identity_core",
+          "module_title": "Identity Core",
+          "objective": "...",
+          "executable_details": ["..."],
+          "observable_visual": ["..."],
+          "observable_audio": ["..."],
+          "observable_interaction": ["..."],
+          "continuity_rules": ["..."],
+          "source_refs": ["step2.character_matrix.A"]
+        }
+      ],
+      "production_handoff": ["..."],
+      "risk_notes": ["..."]
+    }
+  }

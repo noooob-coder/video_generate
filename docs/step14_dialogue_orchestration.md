@@ -61,6 +61,10 @@ If Step14 auto-runs Step11 from Step10, you can override Step11 worker concurren
 python scripts/run_step14.py --step10-trace tmp/<tmp_id>/step10/04_trace.json --step11-worker-max-concurrency 8
 ```
 
+```bash
+python scripts/run_step14.py --step10-trace tmp/<tmp_id>/step10/04_trace.json --step11-worker-max-concurrency 8 --step11-module-batch-size 8
+```
+
 如果只有更早 trace，入口会按依赖链自动补跑到 Step13：
 
 - Step8 -> Step9 -> Step10 -> Step11 -> Step12 -> Step13 -> Step14

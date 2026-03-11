@@ -119,10 +119,12 @@ class CharacterSpecBuilder:
         *,
         llm_factory: Optional[Callable[[], ILLMProvider]] = None,
         worker_max_concurrency: int = DEFAULT_MAX_WORKERS,
+        module_batch_size: int = 0,
     ):
         self._prompt_manager = PromptManager()
         self._llm_factory = llm_factory
         self._worker_max_concurrency = max(1, int(worker_max_concurrency))
+        self._module_batch_size = max(0, int(module_batch_size))
         self._llm = llm or (llm_factory() if llm_factory is not None else self._create_default_llm())
 
     def build(
@@ -176,9 +178,34 @@ class CharacterSpecBuilder:
             scene_skeleton_cards=scene_skeleton_cards,
             pressure_test_report=pressure_test_report,
         )
+
+        if self._should_use_module_batches(fallback_specs=fallback_specs):
+            partial_specs_by_role = self._build_specs_by_module_batches(
+                shared_payload=shared_payload,
+                character_matrix=character_matrix,
+                fallback_specs=fallback_specs,
+                scenes=scenes,
+                intensity_rows=intensity_rows,
+                information_release_table=information_release_table,
+                emotion_rows=emotion_rows,
+                scene_overview_matrix=scene_overview_matrix,
+                scene_expression_sheets=scene_expression_sheets,
+                scene_skeleton_cards=scene_skeleton_cards,
+                revision_notes=revision_notes,
+            )
+            return [
+                self._merge_partial_specs_with_fallback(
+                    partials=partial_specs_by_role.get(clean_text(role.role_code), []),
+                    fallback=fallback,
+                    role=role,
+                )
+                for role, fallback in zip(character_matrix, fallback_specs)
+            ]
+
         worker_system_prompt = self._prompt_manager.get("character_spec_worker_builder")
         tasks = [
             {
+                "task_type": "full_spec",
                 "role": role,
                 "fallback": fallback_map.get(clean_text(role.role_code)),
                 "worker_prompt": self._build_worker_prompt(
@@ -234,6 +261,18 @@ class CharacterSpecBuilder:
     def _supports_parallel_workers(self) -> bool:
         return self._llm_factory is not None or isinstance(self._llm, LangChainLLMProvider)
 
+    def _should_use_module_batches(
+        self,
+        *,
+        fallback_specs: Sequence[CharacterGenerationSpec],
+    ) -> bool:
+        if self._module_batch_size <= 0:
+            return False
+        return any(
+            len(self._required_modules(spec.profile_mode)) > self._module_batch_size
+            for spec in fallback_specs
+        )
+
     def _invoke_with_llm(
         self,
         *,
@@ -261,6 +300,8 @@ class CharacterSpecBuilder:
 
     def _run_worker_task(self, task: dict) -> Optional[CharacterGenerationSpec]:
         role = task["role"]
+        task_type = clean_text(str(task.get("task_type") or "full_spec"))
+        payload_key = "character_module_batch" if task_type == "module_batch" else "character_spec"
         response_text = self._invoke_with_llm(
             llm=self._create_worker_llm(),
             system_prompt=task["system_prompt"],
@@ -272,7 +313,7 @@ class CharacterSpecBuilder:
         payload = parse_json_object(response_text)
         if not payload:
             strict_prompt = (
-                "上一轮输出无法解析为 JSON。请仅输出单个 character_spec JSON 对象。\n"
+                f"上一轮输出无法解析为 JSON。请仅输出单个 {payload_key} JSON 对象。\n"
                 + task["worker_prompt"]
             )
             response_text = self._invoke_with_llm(
@@ -282,11 +323,79 @@ class CharacterSpecBuilder:
             )
             payload = parse_json_object(response_text or "")
 
-        candidate = payload.get("character_spec") or payload.get("spec") or payload
+        candidate = payload.get(payload_key) or payload.get("character_spec") or payload.get("spec") or payload
         parsed = self._parse_specs([candidate], character_matrix=[role])
         if parsed:
             return parsed[0]
         return None
+
+    def _build_specs_by_module_batches(
+        self,
+        *,
+        shared_payload: dict,
+        character_matrix: Sequence[CharacterMatrixRole],
+        fallback_specs: Sequence[CharacterGenerationSpec],
+        scenes: Sequence[SceneMatrixRow],
+        intensity_rows: Sequence[SceneIntensityScore],
+        information_release_table: Sequence[InformationReleaseRow],
+        emotion_rows: Sequence[SceneEmotionTemperatureRow],
+        scene_overview_matrix: Sequence[SceneOverviewMatrixRow],
+        scene_expression_sheets: Sequence[SceneExpressionSheetRow],
+        scene_skeleton_cards: Sequence[SceneSkeletonCard],
+        revision_notes: Optional[Sequence[str]],
+    ) -> Dict[str, List[CharacterGenerationSpec]]:
+        worker_system_prompt = self._prompt_manager.get("character_spec_module_batch_worker_builder")
+        tasks: List[dict] = []
+
+        for role, fallback in zip(character_matrix, fallback_specs):
+            module_batches = self._chunk_module_codes(self._required_modules(fallback.profile_mode))
+            for batch_index, module_codes in enumerate(module_batches, start=1):
+                tasks.append(
+                    {
+                        "task_type": "module_batch",
+                        "role": role,
+                        "fallback": fallback,
+                        "module_codes": list(module_codes),
+                        "worker_prompt": self._build_module_batch_prompt(
+                            shared_payload=shared_payload,
+                            role=role,
+                            fallback=fallback,
+                            module_codes=module_codes,
+                            batch_index=batch_index,
+                            batch_count=len(module_batches),
+                            scenes=scenes,
+                            intensity_rows=intensity_rows,
+                            information_release_table=information_release_table,
+                            emotion_rows=emotion_rows,
+                            scene_overview_matrix=scene_overview_matrix,
+                            scene_expression_sheets=scene_expression_sheets,
+                            scene_skeleton_cards=scene_skeleton_cards,
+                            revision_notes=revision_notes,
+                        ),
+                        "system_prompt": worker_system_prompt,
+                    }
+                )
+
+        max_workers = resolve_max_workers(
+            task_count=len(tasks),
+            requested_max_workers=self._worker_max_concurrency,
+            allow_parallel=self._supports_parallel_workers(),
+        )
+        worker_specs = parallel_map_ordered(
+            tasks,
+            self._run_worker_task,
+            max_workers=max_workers,
+        )
+
+        partials_by_role: Dict[str, List[CharacterGenerationSpec]] = {}
+        for task, parsed in zip(tasks, worker_specs):
+            if parsed is None:
+                continue
+            role_code = clean_text(task["role"].role_code)
+            if not role_code:
+                continue
+            partials_by_role.setdefault(role_code, []).append(parsed)
+        return partials_by_role
 
     def _build_worker_shared_payload(
         self,
@@ -489,6 +598,201 @@ class CharacterSpecBuilder:
             text += f"{json.dumps([str(x) for x in revision_notes], ensure_ascii=False)}\n"
         return text
 
+    def _build_module_batch_prompt(
+        self,
+        *,
+        shared_payload: dict,
+        role: CharacterMatrixRole,
+        fallback: CharacterGenerationSpec,
+        module_codes: Sequence[str],
+        batch_index: int,
+        batch_count: int,
+        scenes: Sequence[SceneMatrixRow],
+        intensity_rows: Sequence[SceneIntensityScore],
+        information_release_table: Sequence[InformationReleaseRow],
+        emotion_rows: Sequence[SceneEmotionTemperatureRow],
+        scene_overview_matrix: Sequence[SceneOverviewMatrixRow],
+        scene_expression_sheets: Sequence[SceneExpressionSheetRow],
+        scene_skeleton_cards: Sequence[SceneSkeletonCard],
+        revision_notes: Optional[Sequence[str]],
+    ) -> str:
+        related_scene_ids = self._related_scene_ids(role=role, scenes=scenes)
+        payload = {
+            "step1": shared_payload.get("step1"),
+            "step5_rhythm_plan": shared_payload.get("step5_rhythm_plan"),
+            "step9_global_expression_rules": shared_payload.get("step9_global_expression_rules"),
+            "step10_pressure_summary": shared_payload.get("step10_pressure_summary"),
+            "role": {
+                "role_code": role.role_code,
+                "slot": role.slot,
+                "stance": role.stance,
+                "actionable_goal": role.actionable_goal,
+                "desire": role.desire,
+                "fear": role.fear,
+                "power_resources": list(role.power_resources),
+                "dependency_targets": list(role.dependency_targets),
+                "antagonist": role.antagonist,
+                "ally": role.ally,
+                "variability": role.variability.value,
+                "trigger": role.trigger,
+                "escalation_action": role.escalation_action,
+            },
+            "module_batch": {
+                "profile_mode": fallback.profile_mode.value,
+                "entity_type": fallback.entity_type,
+                "batch_index": batch_index,
+                "batch_count": batch_count,
+                "requested_module_codes": list(module_codes),
+                "requested_module_titles": [
+                    DEFAULT_MODULE_TITLES.get(code, code)
+                    for code in module_codes
+                ],
+            },
+            "related_scene_ids": related_scene_ids,
+            "step3_related_scenes": [
+                {
+                    "scene_id": x.scene_id,
+                    "scene_goal": x.scene_goal,
+                    "deep_choice": x.deep_choice,
+                    "power_shift": x.power_shift,
+                    "escalation_level": x.escalation_level,
+                }
+                for x in scenes
+                if clean_text(x.scene_id) in related_scene_ids
+            ],
+            "step5_related_intensity": [
+                {
+                    "scene_id": x.scene_id,
+                    "combined_score": x.combined_score,
+                    "delta_from_previous": x.delta_from_previous,
+                }
+                for x in intensity_rows
+                if clean_text(x.scene_id) in related_scene_ids
+            ],
+            "step6_related_information": [
+                {
+                    "kip_id": x.kip_id,
+                    "cognitive_state": x.audience_cognitive_state,
+                    "release_carrier": x.release_carrier,
+                    "post_release_change": x.post_release_change,
+                }
+                for x in information_release_table[: max(2, len(related_scene_ids))]
+            ],
+            "step7_related_emotions": [
+                {
+                    "scene_id": x.scene_id,
+                    "emotion_temperature": x.emotion_temperature,
+                    "emotion_direction": x.emotion_direction.value,
+                    "emotion_target": x.emotion_target,
+                }
+                for x in emotion_rows
+                if clean_text(x.scene_id) in related_scene_ids
+            ],
+            "step8_related_overview": [
+                {
+                    "scene_id": x.scene_id,
+                    "intensity_level": x.intensity_level,
+                    "theme_function": x.theme_function,
+                    "is_climax_node": x.is_climax_node,
+                }
+                for x in scene_overview_matrix
+                if clean_text(x.scene_id) in related_scene_ids
+            ],
+            "step9_related_expression": [
+                {
+                    "scene_id": x.scene_id,
+                    "audience_experience_goal": x.audience_experience_goal,
+                    "information_carrier": x.information_carrier,
+                    "action_probe": x.action_probe,
+                    "action_escalation": x.action_escalation,
+                    "action_point_of_no_return": x.action_point_of_no_return,
+                }
+                for x in scene_expression_sheets
+                if clean_text(x.scene_id) in related_scene_ids
+            ],
+            "step10_related_scene_skeletons": [
+                {
+                    "scene_id": x.scene_id,
+                    "scene_title": x.scene_title,
+                    "key_choice": x.key_choice,
+                    "result": x.result,
+                    "cost": x.cost,
+                    "ending_hook": x.ending_hook,
+                }
+                for x in scene_skeleton_cards
+                if clean_text(x.scene_id) in related_scene_ids
+            ],
+        }
+        text = "请基于以下聚焦数据，仅为当前角色输出一个 Step11 character_module_batch JSON 对象：\n"
+        text += f"{json.dumps(payload, ensure_ascii=False)}\n"
+        if revision_notes:
+            text += "\n上一轮修改建议（本轮优先修复）：\n"
+            text += f"{json.dumps([str(x) for x in revision_notes], ensure_ascii=False)}\n"
+        return text
+
+    def _merge_partial_specs_with_fallback(
+        self,
+        *,
+        partials: Sequence[CharacterGenerationSpec],
+        fallback: CharacterGenerationSpec,
+        role: CharacterMatrixRole,
+    ) -> CharacterGenerationSpec:
+        valid_partials = [spec for spec in partials if spec is not None]
+        if not valid_partials:
+            return fallback
+
+        merged_modules: List[CharacterSpecModule] = []
+        for spec in valid_partials:
+            merged_modules.extend(spec.modules)
+        if not merged_modules:
+            return fallback
+
+        profile_mode = fallback.profile_mode
+        entity_type = fallback.entity_type if profile_mode == CharacterProfileMode.HUMAN_12 else self._first_non_empty(
+            *[spec.entity_type for spec in valid_partials],
+            fallback.entity_type,
+            "human",
+        )
+        if profile_mode == CharacterProfileMode.HUMAN_12:
+            entity_type = "human"
+
+        return CharacterGenerationSpec(
+            character_id=self._first_non_empty(
+                *[spec.character_id for spec in valid_partials],
+                fallback.character_id,
+                role.role_code,
+            ),
+            entity_name=self._first_non_empty(
+                *[spec.entity_name for spec in valid_partials],
+                fallback.entity_name,
+                role.slot,
+            ),
+            entity_type=entity_type,
+            profile_mode=profile_mode,
+            identity_summary=self._first_non_empty(
+                *[spec.identity_summary for spec in valid_partials],
+                fallback.identity_summary,
+                f"{role.slot} in {profile_mode.value} mode",
+            ),
+            anchor_from_steps=unique_keep_order(
+                [anchor for spec in valid_partials for anchor in spec.anchor_from_steps]
+                + list(fallback.anchor_from_steps)
+            ),
+            modules=self._merge_modules(
+                parsed_modules=merged_modules,
+                fallback_modules=fallback.modules,
+                profile_mode=profile_mode,
+            ),
+            production_handoff=unique_keep_order(
+                [note for spec in valid_partials for note in spec.production_handoff]
+                + list(fallback.production_handoff)
+            ),
+            risk_notes=unique_keep_order(
+                [note for spec in valid_partials for note in spec.risk_notes]
+                + list(fallback.risk_notes)
+            ),
+        )
+
     def _related_scene_ids(
         self,
         *,
@@ -519,6 +823,17 @@ class CharacterSpecBuilder:
             if slot and slot in text_blob:
                 out.append(scene_id)
         return unique_keep_order(out)[:6]
+
+    def _chunk_module_codes(self, module_codes: Sequence[str]) -> List[List[str]]:
+        codes = [clean_text(code) for code in module_codes if clean_text(code)]
+        if not codes:
+            return []
+        if self._module_batch_size <= 0 or len(codes) <= self._module_batch_size:
+            return [codes]
+        return [
+            codes[index: index + self._module_batch_size]
+            for index in range(0, len(codes), self._module_batch_size)
+        ]
 
     def _merge_spec_with_fallback(
         self,

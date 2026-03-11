@@ -323,6 +323,12 @@ def main() -> None:
         default=None,
         help="Override Step11 character worker concurrency when Step13 needs to auto-run Step11.",
     )
+    parser.add_argument(
+        "--step11-module-batch-size",
+        type=int,
+        default=None,
+        help="Optional Step11 module batch size when Step13 needs to auto-run Step11.",
+    )
 
     parser.add_argument("--slot-min", type=int, default=6)
     parser.add_argument("--slot-max", type=int, default=10)
@@ -357,6 +363,7 @@ def main() -> None:
             step10_bundle,
             max_retries=args.step11_max_retries,
             worker_max_concurrency=args.step11_worker_max_concurrency,
+            module_batch_size=args.step11_module_batch_size,
         )
         bundle = _run_step12_from_step11_bundle(step11_bundle, max_retries=args.step12_max_retries)
     else:
@@ -439,6 +446,7 @@ def main() -> None:
                     step10_bundle,
                     max_retries=args.step11_max_retries,
                     worker_max_concurrency=args.step11_worker_max_concurrency,
+                    module_batch_size=args.step11_module_batch_size,
                 )
 
             _validate_step11_bundle(step11_bundle)

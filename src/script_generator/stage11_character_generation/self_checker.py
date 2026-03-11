@@ -75,11 +75,37 @@ class CharacterSpecSelfChecker:
     @staticmethod
     def _payload(*, character_specs: Sequence[CharacterGenerationSpec]) -> dict:
         return {
+            "payload_mode": "compact_step11_character_specs_v1",
             "required_module_sets": {
                 "human_12": list(HUMAN_MODULE_ORDER),
                 "universal_14": list(UNIVERSAL_MODULE_ORDER),
             },
-            "character_specs": [x.model_dump(mode="json") for x in character_specs],
+            "character_specs": [
+                {
+                    "character_id": spec.character_id,
+                    "entity_name": spec.entity_name,
+                    "entity_type": spec.entity_type,
+                    "profile_mode": spec.profile_mode.value,
+                    "identity_summary": spec.identity_summary,
+                    "anchor_from_steps": list(spec.anchor_from_steps),
+                    "production_handoff_count": len(spec.production_handoff),
+                    "risk_note_count": len(spec.risk_notes),
+                    "module_codes": [module.module_code for module in spec.modules],
+                    "module_checks": [
+                        {
+                            "module_code": module.module_code,
+                            "has_executable_details": bool(module.executable_details),
+                            "has_visual": bool(module.observable_visual),
+                            "has_audio": bool(module.observable_audio),
+                            "has_interaction": bool(module.observable_interaction),
+                            "source_ref_count": len(module.source_refs),
+                            "sample_source_refs": list(module.source_refs[:2]),
+                        }
+                        for module in spec.modules
+                    ],
+                }
+                for spec in character_specs
+            ],
         }
 
     @staticmethod
