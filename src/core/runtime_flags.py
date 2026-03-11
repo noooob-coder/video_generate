@@ -44,6 +44,10 @@ def should_disable_all_checkers() -> bool:
     return _get_flag("disable_all_checkers", False)
 
 
+def should_disable_step10_pressure_test() -> bool:
+    return _get_flag("disable_step10_pressure_test", False)
+
+
 def build_bypassed_self_check(model_cls: Type[SelfCheckModel], *, note: str) -> SelfCheckModel:
     """
     Build a synthetic passed self-check object for production mode.

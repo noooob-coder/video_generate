@@ -11,6 +11,7 @@ from .runtime_flags import (
     is_truthy,
     should_disable_all_checkers,
     should_disable_all_retries,
+    should_disable_step10_pressure_test,
     should_force_disable_auto_revise,
 )
 
@@ -22,5 +23,6 @@ __all__ = [
     'is_truthy',
     'should_disable_all_checkers',
     'should_disable_all_retries',
+    'should_disable_step10_pressure_test',
     'should_force_disable_auto_revise',
 ]

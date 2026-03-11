@@ -1,3 +1,10 @@
+# Runtime switches layered on top of config/config.yaml.
+# Defaults stay in development mode. Production can be enabled either by:
+# 1) setting these flags explicitly, or
+# 2) exporting `VG_PRODUCTION=1`, which forces all production-only guards on.
+
 runtime:
   disable_all_retries: false
   force_disable_auto_revise: false
+  disable_all_checkers: false
+  disable_step10_pressure_test: false

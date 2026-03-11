@@ -65,6 +65,7 @@ from src.script_generator import (
     Stage9ExpressionSystemPipeline,
     Step10RemediationAgent,
 )
+from src.core.runtime_flags import should_disable_step10_pressure_test
 
 from run_step9 import (
     Step8Bundle,
@@ -522,6 +523,8 @@ def _render_chain_report_md(report: Optional[SceneSkeletonChainReport]) -> str:
 def _render_pressure_test_report_md(report: Optional[Step10PressureTestReport]) -> str:
     lines = ["# Step10《结构压力测试》", ""]
     if report is None:
+        if should_disable_step10_pressure_test():
+            return "\n".join(lines + ["- 生产模式已跳过 Step10 结构压力复测。", ""])
         return "\n".join(lines + ["- 未生成有效压力测试报告。", ""])
 
     lines.extend(

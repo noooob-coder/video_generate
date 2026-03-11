@@ -7,6 +7,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Optional, Sequence
 
+from ...core.runtime_flags import build_bypassed_self_check, should_disable_step10_pressure_test
 from ...models import (
     AmplifierUsageEntry,
     CausalChainNodeTable,
@@ -185,20 +186,27 @@ class Stage10SceneWritingPipeline:
             scene_cards=scene_cards,
             chain_report=chain_report,
         )
-        pressure_test_report = self._pressure_tester.build(
-            scene_cards=scene_cards,
-            intensity_rows=intensity_rows,
-            retreat_map=retreat_map,
-            emotion_rows=emotion_rows,
-            information_release_table=information_release_table,
-            theme_coupling_notes=theme_coupling_notes,
-            main_chain=main_chain,
-            chain_check_report=chain_report,
-            revision_notes=revision_notes,
-        )
-        pressure_self_check = self._pressure_self_checker.evaluate(
-            pressure_test_report=pressure_test_report,
-        )
+        if should_disable_step10_pressure_test():
+            pressure_test_report = None
+            pressure_self_check = build_bypassed_self_check(
+                Step10PressureSelfCheck,
+                note="Production mode: Step10 pressure test skipped.",
+            )
+        else:
+            pressure_test_report = self._pressure_tester.build(
+                scene_cards=scene_cards,
+                intensity_rows=intensity_rows,
+                retreat_map=retreat_map,
+                emotion_rows=emotion_rows,
+                information_release_table=information_release_table,
+                theme_coupling_notes=theme_coupling_notes,
+                main_chain=main_chain,
+                chain_check_report=chain_report,
+                revision_notes=revision_notes,
+            )
+            pressure_self_check = self._pressure_self_checker.evaluate(
+                pressure_test_report=pressure_test_report,
+            )
 
         return Step10Artifacts(
             user_input=user_input,

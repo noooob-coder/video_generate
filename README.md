@@ -942,14 +942,16 @@ Step13 输出目录示例：`tmp/<tmp_id>/step13/`
   - `runtime.disable_all_retries: true`
   - `runtime.force_disable_auto_revise: true`
   - `runtime.disable_all_checkers: true`
+  - `runtime.disable_step10_pressure_test: true`
   时，会强制把所有 `max_retries` / `*_max_retries` 设为 `0`，并关闭 `disable_auto_revise` 型自动修订。
 - 当 `VG_PRODUCTION=1`（或 `true/yes/on`）时：
 - 强制将 `max_retries` 与 `*_max_retries` 设为 `0`（仅执行首轮，不进行真实重试）
 - 若脚本包含 `disable_auto_revise` 参数（如 Step10），会被强制设为 `True`
 - Stage2-Step14 的所有 `self_checker` 都会被运行时旁路，直接写出 synthetic passed 结果
-- `Step10` 仍会执行骨架生成与压力测试；被关闭的是 `03_self_check.json` 与 `07_pressure_self_check.json` 的 checker 调用
+- `Step10` 仍会执行骨架生成；若启用 `disable_step10_pressure_test`，则跳过 `06_pressure_test_report.md` 对应的结构压力复测
+- 被关闭的是 `03_self_check.json` 与 `07_pressure_self_check.json` 的 checker 调用；若同时跳过压力复测，`07_pressure_self_check.json` 会写入 synthetic passed 结果
 
-当前仓库默认提交的 `config/runtime_flags.yaml` 已将重试与 checker 关闭；如需临时恢复，可把对应开关改为 `false`。
+当前仓库默认提交的 `config/runtime_flags.yaml` 保持开发态；如需启用生产模式，可设置 `VG_PRODUCTION=1` 或显式开启上述开关。
 
 示例（Windows PowerShell）：
 
