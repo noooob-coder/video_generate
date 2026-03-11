@@ -65,6 +65,8 @@ python scripts/run_step14.py --step10-trace tmp/<tmp_id>/step10/04_trace.json --
 python scripts/run_step14.py --step10-trace tmp/<tmp_id>/step10/04_trace.json --step11-worker-max-concurrency 8 --step11-module-batch-size 8
 ```
 
+如果 Step14 在依赖补跑时拉起 Step11 且 Step11 进入 module-batch 模式，那么该补跑链路的有效并发仍等于单角色最大分块数；`worker_max_concurrency` 不会把分块路径抬高到超过分块数。
+
 如果只有更早 trace，入口会按依赖链自动补跑到 Step13：
 
 - Step8 -> Step9 -> Step10 -> Step11 -> Step12 -> Step13 -> Step14

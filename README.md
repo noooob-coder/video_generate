@@ -885,6 +885,13 @@ Defaults: `runtime.step11.worker_max_concurrency=4`, `runtime.step11.module_batc
 
 Step11 的默认并发来自 `config/config.yaml` 中的 `runtime.step11.worker_max_concurrency`，当前默认值为 `4`。如果 Step12 / Step13 / Step14 需要自动补跑 Step11，也支持传入同一个 `--step11-worker-max-concurrency` 参数。
 
+Step11 分块路径的并发规则：
+- 只有当 `module_batch_size > 0` 且单角色模块数大于该值时，才会进入 module-batch 模式。
+- 一旦进入 module-batch 模式，有效并发不再按“总任务数”或 `worker_max_concurrency` 决定，而是等于“单个角色的最大分块数”。
+- 例：`universal_14` 角色在 `--step11-module-batch-size 8` 下会被拆成 `2` 块，因此该轮 Step11 的有效并发就是 `2`。
+- `--step11-worker-max-concurrency` 仍然保留，但只控制非分块路径；分块路径下它不会把并发抬高到超过分块数。
+- 这条规则的目的不是追求最高吞吐，而是让“并发数 = 分块数”，使角色内分块调度与模块拆分保持一致。
+
 Step11 输出目录：`tmp/<tmp_id>/step11/`
 - `01_character_specs.md`
 - `02_self_check.json`

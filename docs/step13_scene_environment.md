@@ -59,6 +59,8 @@ python scripts/run_step13.py --step10-trace tmp/<tmp_id>/step10/04_trace.json --
 python scripts/run_step13.py --step10-trace tmp/<tmp_id>/step10/04_trace.json --step11-worker-max-concurrency 8 --step11-module-batch-size 8
 ```
 
+如果 Step13 触发 Step11 自动补跑，并且 Step11 进入 module-batch 模式，则该补跑链路的有效并发仍按“单角色最大分块数”计算，不按总 batch 任务数扩张。
+
 从用户输入直跑（自动补齐至 Step12）：
 
 ```bash

@@ -68,6 +68,8 @@ python scripts/run_step12.py --step10-trace tmp/<tmp_id>/step10/04_trace.json --
 python scripts/run_step12.py --step10-trace tmp/<tmp_id>/step10/04_trace.json --step11-worker-max-concurrency 8 --step11-module-batch-size 8
 ```
 
+如果 Step12 需要自动补跑 Step11，且 `step11-module-batch-size` 触发了角色内分块，那么补跑时的有效并发同样遵循 Step11 规则：并发数等于单角色最大分块数，而不是总 batch 数。
+
 从用户输入直跑（自动补齐到 Step11）：
 
 ```bash

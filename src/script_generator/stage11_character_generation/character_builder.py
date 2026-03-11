@@ -346,9 +346,11 @@ class CharacterSpecBuilder:
     ) -> Dict[str, List[CharacterGenerationSpec]]:
         worker_system_prompt = self._prompt_manager.get("character_spec_module_batch_worker_builder")
         tasks: List[dict] = []
+        role_batch_counts: List[int] = []
 
         for role, fallback in zip(character_matrix, fallback_specs):
             module_batches = self._chunk_module_codes(self._required_modules(fallback.profile_mode))
+            role_batch_counts.append(len(module_batches))
             for batch_index, module_codes in enumerate(module_batches, start=1):
                 tasks.append(
                     {
@@ -376,9 +378,10 @@ class CharacterSpecBuilder:
                     }
                 )
 
+        requested_max_workers = self._resolve_module_batch_concurrency(role_batch_counts=role_batch_counts)
         max_workers = resolve_max_workers(
             task_count=len(tasks),
-            requested_max_workers=self._worker_max_concurrency,
+            requested_max_workers=requested_max_workers,
             allow_parallel=self._supports_parallel_workers(),
         )
         worker_specs = parallel_map_ordered(
@@ -834,6 +837,16 @@ class CharacterSpecBuilder:
             codes[index: index + self._module_batch_size]
             for index in range(0, len(codes), self._module_batch_size)
         ]
+
+    def _resolve_module_batch_concurrency(
+        self,
+        *,
+        role_batch_counts: Sequence[int],
+    ) -> int:
+        normalized = [max(1, int(count)) for count in role_batch_counts if int(count) > 0]
+        if not normalized:
+            return 1
+        return max(normalized)
 
     def _merge_spec_with_fallback(
         self,

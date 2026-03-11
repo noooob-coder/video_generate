@@ -97,6 +97,13 @@ Defaults: `runtime.step11.worker_max_concurrency=4`, `runtime.step11.module_batc
 
 默认值读取 `config/config.yaml -> runtime.step11.worker_max_concurrency`，当前默认值为 `4`。
 
+Step11 的 module-batch 并发规则：
+- 只有当 `module_batch_size > 0` 且角色模块数超过该阈值时，才进入分块路径。
+- 分块路径的有效并发 = 单角色最大分块数，而不是总 batch 任务数，也不是 `worker_max_concurrency`。
+- 例如 `universal_14` 在 `--step11-module-batch-size 8` 下会拆成 `2` 个 batch，因此有效并发就是 `2`。
+- `worker_max_concurrency` 仍用于非分块路径；进入分块路径后，它不会继续把并发抬高到超过分块数。
+- 这样做是为了让 Step11 的角色内模块拆分和调度强绑定，避免“分块后总任务全并发”带来的失控放大。
+
 从用户输入直跑（自动补齐 Step8->Step10）：
 
 ```bash
