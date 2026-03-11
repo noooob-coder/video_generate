@@ -323,9 +323,11 @@
 
 具体方法：
 - 为每场先建立对白计划矩阵：结构任务、观众任务、KIP、情绪温度、说话轮次预算。
+- Step14 采用“逐场 worker 并行 + 小型全局 reviewer”结构：每个 scene 独立生成 `scene_dialogue_bundle`，再由 builder 合并成全片产物。
 - 再生成逐场对白卡，把对白细化到行级：`line_id / beat_id / speaker / utterance / intent / tactic / target / subtext / action_bind / info_function / source_refs`。
-- 每句对白都必须回绑到上游阶段产物，防止脱链发挥。
-- 内置 Step10 四项硬门槛预检：高潮后无余震、高压信息超载、重复揭示、说教对白。
+- 合并层会主动清洗脏 worker 输出：占位文本、非规范 `source_refs`、缺锚点行都会整场回退到 fallback dialogue card，而不是把脏结果直接透传。
+- 每句对白都必须回绑到上游阶段产物，防止脱链发挥；`line_source_map` 与 `cross_stage_binding_report` 会显式给出 Step6/7/9/10/11/12/13 的绑定覆盖。
+- 内置 Step10 四项硬门槛预检：高潮后无余震、高压信息超载、重复揭示、说教对白；最终布尔值由合并后的 Step14 结果做代码级稳定判定，不直接信任 reviewer 原始输出。
 - 若门槛失败，会输出定向改写动作，而不是直接放过。
 
 主要产物：
@@ -1003,6 +1005,12 @@ Step14 输出目录示例：`tmp/<tmp_id>/step14/`
 - `06_self_check.json`
 - `07_trace.json`
 - `08_retry_report.json`
+
+Step14 当前实现细节：
+- scene 级并行：每个 `Step12 scene_id` 独立调用 `step14_dialogue_scene_worker`
+- 合并兜底：若 scene 结果存在 placeholder、脏 `source_refs` 或行级锚点缺失，则整场回退到 fallback card
+- gate 稳定层：`04_step10_gate_report.json` 基于最终合并后的 `scene_dialogue_cards` 做结构化复核
+- 自检锚定层：`06_self_check.json` 的 `has_full_upstream_binding` 等核心布尔值由 `structural_binding_summary` 代码计算后再参与 `passed`
 
 Step14 提示词入口：
 - `step14_dialogue_builder`

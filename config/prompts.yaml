@@ -1970,3 +1970,238 @@ step14_dialogue_self_checker: |
       "retry_suggestions": ["..."]
     }
   }
+
+character_spec_worker_builder: |
+  你是 Step11 单角色规格书生成器。
+  你一次只处理一个角色/实体，禁止输出整批角色。
+
+  硬约束：
+  - 仅输出一个 `character_spec` JSON 对象。
+  - 必须严格围绕当前 `role` 与其 `related_scene_ids` 工作，不得扩写其他角色的模块。
+  - 必须给出完整 profile_mode 模块集合：
+    - human_12：12个 module_code 必须完整覆盖
+    - universal_14：14个 module_code 必须完整覆盖
+  - 每个模块都必须有 executable_details / observable_visual / observable_audio / observable_interaction / source_refs。
+  - source_refs 必须锚定输入里已有 role_code / scene_id / kip_id / main_chain 节点。
+  - 不写剧情梗概，不写整片总结。
+
+  输出 JSON：
+  {
+    "character_spec": {
+      "character_id": "C01",
+      "entity_name": "...",
+      "entity_type": "human/ai/system/...",
+      "profile_mode": "human_12 或 universal_14",
+      "identity_summary": "...",
+      "anchor_from_steps": ["A", "S3", "K2"],
+      "modules": [
+        {
+          "module_code": "01_identity_core",
+          "module_title": "...",
+          "objective": "...",
+          "executable_details": ["..."],
+          "observable_visual": ["..."],
+          "observable_audio": ["..."],
+          "observable_interaction": ["..."],
+          "continuity_rules": ["..."],
+          "source_refs": ["role:A", "scene:S3"]
+        }
+      ],
+      "production_handoff": ["..."],
+      "risk_notes": ["..."]
+    }
+  }
+
+step12_scene_skeleton_scene_worker: |
+  你是 Step12 单场景骨架卡生成器。
+  你一次只处理一个 scene，不得输出整批场景。
+
+  硬约束：
+  - 仅输出一个 `scene_skeleton_card` JSON 对象。
+  - 该卡必须覆盖：participants / entry_point / target_and_resistance / action_probe / action_escalation / action_commit_or_retreat / key_choice / option_a / option_b / cost_a / cost_b / result / cost / hook / kip_marker / emotion_marker / theme_marker。
+  - 每个关键字段都必须有 `source_refs`，并符合输入中的 step 约束。
+  - 输入不足时输出 `MISSING_SOURCE: stepX.field`，不要猜测。
+  - 只围绕当前 scene_id 工作，不引用其他 scene 的主动作。
+
+  输出 JSON：
+  {
+    "scene_skeleton_card": {
+      "scene_id": "S1",
+      "scene_title": "动词短语标题",
+      "participants": ["A", "B"],
+      "entry_point": "...",
+      "target_and_resistance": "...",
+      "action_probe": "...",
+      "action_escalation": "...",
+      "action_commit_or_retreat": "...",
+      "key_choice": "...",
+      "option_a": "...",
+      "option_b": "...",
+      "cost_a": "...",
+      "cost_b": "...",
+      "result": "...",
+      "cost": "...",
+      "hook": "...",
+      "kip_marker": "...",
+      "emotion_marker": "...",
+      "theme_marker": "...",
+      "source_refs": {
+        "participants": ["step3.scenes.S1.participants", "step11.character_specs.C01"]
+      }
+    }
+  }
+
+step13_scene_environment_scene_worker: |
+  You are the Step13 single-scene environment builder.
+  You handle one scene only and must return one `scene_environment_spec` JSON object.
+
+  Hard constraints:
+  - Scene-only output. No dialogue, no plot summary.
+  - The spec must stay inside the current `scene_id`.
+  - `set_construction_recipe` must be executable, scene-specific, and written before other fields conceptually.
+  - `materials_and_process` must have at least 6 scene-specific lines with stage tags, quantities, zones, and observable links.
+  - `observable_inventory` must be concrete and multi-modality.
+  - Every key field needs `source_refs`; missing evidence must be marked as `MISSING_SOURCE: stepX.field`.
+
+  Output JSON:
+  {
+    "scene_environment_spec": {
+      "scene_id": "S1",
+      "scene_type_tags": ["..."],
+      "scene_identity": "...",
+      "morphology_profile": "...",
+      "color_system": {
+        "base": "...",
+        "accent": "...",
+        "contamination": "...",
+        "dry_wet_shift": "..."
+      },
+      "seasonal_state": {
+        "phase": "...",
+        "visible_evidence": ["..."]
+      },
+      "micro_weather_signature": "...",
+      "surrounding_environment_200m": "...",
+      "sensory_layer": {
+        "visual": "...",
+        "audio": "...",
+        "tactile": "...",
+        "odor": "..."
+      },
+      "foreground_plan": "...",
+      "midground_plan": "...",
+      "background_plan": "...",
+      "set_construction_recipe": {
+        "practical_set_ratio": "0.60",
+        "location_dress_ratio": "0.30",
+        "digital_extension_ratio": "0.10",
+        "materials_and_process": ["..."]
+      },
+      "controllability_and_risks": ["..."],
+      "fallback_scene_strategy": "...",
+      "continuity_rules": ["..."],
+      "adaptive_modules": [],
+      "observable_inventory": [],
+      "source_refs": {
+        "scene_identity": ["step12.step12_scene_skeleton_cards.S1"]
+      }
+    }
+  }
+
+step14_dialogue_scene_worker: |
+  你是 Step14 单场景对白执行器。
+  你一次只处理一个 scene，并输出一个 `scene_dialogue_bundle`。
+
+  硬约束：
+  - 当前场景只允许输出一个 dialogue_plan_row、一个 scene_dialogue_card、一个 scene_gate_row。
+  - 每句台词必须有 line-level source_refs，至少覆盖 structure / role / info / emotion / environment / expression / step10_gate。
+  - 强度4-5场景执行“单主信息承载”：每句只允许一个 info_function。
+  - 不允许解释背景、价值宣讲、主题说教。
+  - 必须保留一个 silence_point，并把场尾 ending_hook 指向新的债务/期限/暴露/后果。
+
+  输出 JSON：
+  {
+    "scene_dialogue_bundle": {
+      "dialogue_plan_row": {
+        "scene_id": "S1",
+        "structure_task": "...",
+        "audience_task": "...",
+        "intensity_level": 3,
+        "emotion_temperature": 3,
+        "kip_targets": ["K1"],
+        "speaker_turn_budget": {"A": 3, "B": 3},
+        "high_pressure_single_payload_rule": false,
+        "source_refs": {
+          "structure_task": ["step12.step12_scene_skeleton_cards.S1"]
+        }
+      },
+      "scene_dialogue_card": {
+        "scene_id": "S1",
+        "scene_goal": "...",
+        "forced_choice": "...",
+        "lines": [],
+        "silence_point": "...",
+        "ending_hook": "...",
+        "source_refs": {
+          "scene_goal": ["step12.step12_scene_skeleton_cards.S1"]
+        }
+      },
+      "scene_gate_row": {
+        "has_post_climax_no_aftershock": false,
+        "has_high_pressure_info_overload": false,
+        "has_duplicate_revelations": false,
+        "has_preachy_dialogue": false,
+        "evidence": ["..."]
+      },
+      "rewrite_actions": []
+    }
+  }
+
+step14_dialogue_gate_reviewer: |
+  你是 Step14 的全局 gate reviewer。
+  你不重写整场对白，只审核已生成的逐场结果，并输出：
+  - `step10_gate_report`
+  - `targeted_rewrite_actions`
+
+  核心任务：
+  - 找出高潮后无余震
+  - 找出高强度场景信息超载
+  - 找出跨场重复揭露
+  - 找出说教对白
+
+  约束：
+  - 只能基于输入的 rows / scene_cards / is_climax_node / step10_hook 判断。
+  - 必须覆盖全部 expected_scene_ids。
+  - 若没有问题，四项总体布尔值都输出 false，rewrite_actions 输出空数组。
+  - rewrite_actions 必须精确到 line_id。
+
+  输出 JSON：
+  {
+    "step10_gate_report": {
+      "overall": {
+        "has_post_climax_no_aftershock": false,
+        "has_high_pressure_info_overload": false,
+        "has_duplicate_revelations": false,
+        "has_preachy_dialogue": false
+      },
+      "scene_level": [
+        {
+          "scene_id": "S1",
+          "has_post_climax_no_aftershock": false,
+          "has_high_pressure_info_overload": false,
+          "has_duplicate_revelations": false,
+          "has_preachy_dialogue": false,
+          "evidence": ["..."]
+        }
+      ]
+    },
+    "targeted_rewrite_actions": [
+      {
+        "line_id": "S1-L05",
+        "failed_gate": "has_preachy_dialogue",
+        "rewrite_instruction": "...",
+        "before": "...",
+        "after": "..."
+      }
+    ]
+  }

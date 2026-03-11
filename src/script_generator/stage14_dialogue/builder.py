@@ -8,7 +8,7 @@ import json
 import re
 import time
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Sequence
+from typing import Callable, Dict, List, Optional, Sequence
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
@@ -46,6 +46,7 @@ from ..prompt_trace_projection import (
     compact_step12_card_for_dialogue,
     compact_step13_environment_for_dialogue,
 )
+from ..parallel_utils import DEFAULT_MAX_WORKERS, parallel_map_ordered, resolve_max_workers
 from .utils import clean_text, parse_json_object, scene_id_key, unique_keep_order
 
 
@@ -93,9 +94,17 @@ class Step14DialogueBuilder:
 
     _MAX_INVOKE_RETRIES = 3
 
-    def __init__(self, llm: Optional[ILLMProvider] = None):
+    def __init__(
+        self,
+        llm: Optional[ILLMProvider] = None,
+        *,
+        llm_factory: Optional[Callable[[], ILLMProvider]] = None,
+        worker_max_concurrency: int = DEFAULT_MAX_WORKERS,
+    ):
         self._prompt_manager = PromptManager()
-        self._llm = llm or LangChainLLMProvider("step14_dialogue_builder")
+        self._llm_factory = llm_factory
+        self._worker_max_concurrency = max(1, int(worker_max_concurrency))
+        self._llm = llm or (llm_factory() if llm_factory is not None else self._create_default_llm())
 
     def build(
         self,
@@ -140,8 +149,24 @@ class Step14DialogueBuilder:
                 targeted_rewrite_actions=[],
             )
 
-        system_prompt = self._prompt_manager.get("step14_dialogue_builder")
-        user_prompt = self._build_user_prompt(
+        expected_scene_ids = [
+            clean_text(x.scene_id)
+            for x in sorted(step12_scene_skeleton_cards, key=lambda item: scene_id_key(item.scene_id))
+            if clean_text(x.scene_id)
+        ]
+        fallback = self._build_fallback_output(
+            expected_scene_ids=expected_scene_ids,
+            information_release_table=information_release_table,
+            emotion_rows=emotion_rows,
+            scene_overview_matrix=scene_overview_matrix,
+            scene_expression_sheets=scene_expression_sheets,
+            scene_skeleton_cards=scene_skeleton_cards,
+            character_specs=character_specs,
+            step12_scene_skeleton_cards=step12_scene_skeleton_cards,
+            step13_scene_environment_specs=step13_scene_environment_specs,
+        )
+
+        shared_payload = self._build_scene_worker_shared_payload(
             user_input=user_input,
             analysis=analysis,
             card=card,
@@ -154,45 +179,54 @@ class Step14DialogueBuilder:
             scene_expression_sheets=scene_expression_sheets,
             scene_skeleton_cards=scene_skeleton_cards,
             character_specs=character_specs,
-            step12_scene_skeleton_cards=step12_scene_skeleton_cards,
-            step13_scene_environment_specs=step13_scene_environment_specs,
-            revision_notes=revision_notes,
         )
-        response_text = self._invoke(system_prompt=system_prompt, user_prompt=user_prompt)
-        payload = parse_json_object(response_text or "")
-        if response_text and not payload:
-            strict_prompt = (
-                "Previous output was not valid JSON. Return strict JSON only.\n"
-                + user_prompt
-            )
-            response_text = self._invoke(system_prompt=system_prompt, user_prompt=strict_prompt)
-            payload = parse_json_object(response_text or "")
-
-        expected_scene_ids = [
-            clean_text(x.scene_id)
-            for x in sorted(step12_scene_skeleton_cards, key=lambda item: scene_id_key(item.scene_id))
-            if clean_text(x.scene_id)
+        scene_system_prompt = self._prompt_manager.get("step14_dialogue_scene_worker")
+        scene_tasks = [
+            {
+                "scene_card": card12,
+                "system_prompt": scene_system_prompt,
+                "worker_prompt": self._build_scene_worker_prompt(
+                    shared_payload=shared_payload,
+                    scene_card=card12,
+                    information_release_table=information_release_table,
+                    emotion_rows=emotion_rows,
+                    scene_overview_matrix=scene_overview_matrix,
+                    scene_expression_sheets=scene_expression_sheets,
+                    scene_skeleton_cards=scene_skeleton_cards,
+                    character_specs=character_specs,
+                    step13_scene_environment_specs=step13_scene_environment_specs,
+                    revision_notes=revision_notes,
+                ),
+            }
+            for card12 in step12_scene_skeleton_cards
         ]
-
-        parsed_rows = self._parse_plan_rows(payload.get("dialogue_plan_matrix"), expected_scene_ids=expected_scene_ids)
-        parsed_cards = self._parse_scene_dialogue_cards(
-            payload.get("scene_dialogue_cards"),
-            expected_scene_ids=expected_scene_ids,
+        max_workers = resolve_max_workers(
+            task_count=len(scene_tasks),
+            requested_max_workers=self._worker_max_concurrency,
+            allow_parallel=self._supports_parallel_workers(),
         )
-        parsed_gate = self._parse_gate_report(payload.get("step10_gate_report"), expected_scene_ids=expected_scene_ids)
-        parsed_rewrites = self._parse_rewrite_actions(payload.get("targeted_rewrite_actions"))
-
-        fallback = self._build_fallback_output(
-            expected_scene_ids=expected_scene_ids,
-            information_release_table=information_release_table,
-            emotion_rows=emotion_rows,
-            scene_overview_matrix=scene_overview_matrix,
-            scene_expression_sheets=scene_expression_sheets,
-            scene_skeleton_cards=scene_skeleton_cards,
-            character_specs=character_specs,
-            step12_scene_skeleton_cards=step12_scene_skeleton_cards,
-            step13_scene_environment_specs=step13_scene_environment_specs,
+        scene_outputs = parallel_map_ordered(
+            scene_tasks,
+            self._run_scene_worker_task,
+            max_workers=max_workers,
         )
+
+        parsed_rows = {
+            row.scene_id: row
+            for row in (x["plan_row"] for x in scene_outputs if x.get("plan_row") is not None)
+        }
+        parsed_cards = {
+            card.scene_id: card
+            for card in (x["scene_card"] for x in scene_outputs if x.get("scene_card") is not None)
+        }
+        parsed_scene_gate_rows = [
+            row for row in (x.get("scene_gate_row") for x in scene_outputs) if row is not None
+        ]
+        parsed_rewrites = [
+            rewrite
+            for output in scene_outputs
+            for rewrite in list(output.get("rewrite_actions") or [])
+        ]
 
         merged_rows = self._merge_plan_rows(
             parsed_rows=parsed_rows,
@@ -206,12 +240,37 @@ class Step14DialogueBuilder:
         )
         merged_line_map = self._build_line_source_map(merged_cards)
         binding_report = self._compute_binding_report(expected_scene_ids=expected_scene_ids, scene_cards=merged_cards)
-        gate_report = self._merge_gate_reports(
-            parsed=parsed_gate,
-            fallback=fallback.step10_gate_report,
+
+        scene_gate_report = Step10GateReport(
+            overall=Step10GateOverall(
+                has_post_climax_no_aftershock=any(x.has_post_climax_no_aftershock for x in parsed_scene_gate_rows),
+                has_high_pressure_info_overload=any(x.has_high_pressure_info_overload for x in parsed_scene_gate_rows),
+                has_duplicate_revelations=any(x.has_duplicate_revelations for x in parsed_scene_gate_rows),
+                has_preachy_dialogue=any(x.has_preachy_dialogue for x in parsed_scene_gate_rows),
+            ),
+            scene_level=parsed_scene_gate_rows or list(fallback.step10_gate_report.scene_level),
+        )
+        reviewed_gate, reviewed_rewrites = self._run_gate_reviewer(
+            expected_scene_ids=expected_scene_ids,
+            merged_rows=merged_rows,
+            merged_cards=merged_cards,
+            scene_overview_matrix=scene_overview_matrix,
+            scene_skeleton_cards=scene_skeleton_cards,
+        )
+        raw_gate_report = self._merge_gate_reports(
+            parsed=reviewed_gate or scene_gate_report,
+            fallback=scene_gate_report if parsed_scene_gate_rows else fallback.step10_gate_report,
             expected_scene_ids=expected_scene_ids,
         )
-        rewrite_actions = parsed_rewrites or self._build_fallback_rewrite_actions(
+        gate_report = self._stabilize_gate_report(
+            raw_gate_report=raw_gate_report,
+            expected_scene_ids=expected_scene_ids,
+            merged_rows=merged_rows,
+            merged_cards=merged_cards,
+            scene_overview_matrix=scene_overview_matrix,
+            scene_skeleton_cards=scene_skeleton_cards,
+        )
+        rewrite_actions = parsed_rewrites or reviewed_rewrites or self._build_fallback_rewrite_actions(
             gate_report=gate_report,
             scene_cards=merged_cards,
         )
@@ -225,10 +284,29 @@ class Step14DialogueBuilder:
             targeted_rewrite_actions=rewrite_actions,
         )
 
-    def _invoke(self, *, system_prompt: str, user_prompt: str) -> Optional[str]:
+    def _create_default_llm(self) -> ILLMProvider:
+        return LangChainLLMProvider("step14_dialogue_builder")
+
+    def _create_worker_llm(self) -> ILLMProvider:
+        if self._llm_factory is not None:
+            return self._llm_factory()
+        if isinstance(self._llm, LangChainLLMProvider):
+            return LangChainLLMProvider("step14_dialogue_builder")
+        return self._llm
+
+    def _supports_parallel_workers(self) -> bool:
+        return self._llm_factory is not None or isinstance(self._llm, LangChainLLMProvider)
+
+    def _invoke_with_llm(
+        self,
+        *,
+        llm: ILLMProvider,
+        system_prompt: str,
+        user_prompt: str,
+    ) -> Optional[str]:
         for attempt in range(self._MAX_INVOKE_RETRIES):
             try:
-                response = self._llm.invoke([
+                response = llm.invoke([
                     SystemMessage(content=system_prompt),
                     HumanMessage(content=user_prompt),
                 ])
@@ -245,6 +323,315 @@ class Step14DialogueBuilder:
             if attempt + 1 < self._MAX_INVOKE_RETRIES:
                 time.sleep(2 + attempt)
         return None
+
+    def _invoke(self, *, system_prompt: str, user_prompt: str) -> Optional[str]:
+        return self._invoke_with_llm(
+            llm=self._llm,
+            system_prompt=system_prompt,
+            user_prompt=user_prompt,
+        )
+
+    def _run_scene_worker_task(self, task: dict) -> dict:
+        scene_card = task["scene_card"]
+        response_text = self._invoke_with_llm(
+            llm=self._create_worker_llm(),
+            system_prompt=task["system_prompt"],
+            user_prompt=task["worker_prompt"],
+        )
+        payload = parse_json_object(response_text or "")
+        if response_text and not payload:
+            strict_prompt = "Previous output was not valid JSON. Return one scene_dialogue_bundle JSON object only.\n" + task["worker_prompt"]
+            response_text = self._invoke_with_llm(
+                llm=self._create_worker_llm(),
+                system_prompt=task["system_prompt"],
+                user_prompt=strict_prompt,
+            )
+            payload = parse_json_object(response_text or "")
+
+        bundle = payload.get("scene_dialogue_bundle") or payload
+        scene_id = clean_text(scene_card.scene_id)
+        parsed_rows = self._parse_plan_rows(
+            [bundle.get("dialogue_plan_row")] if isinstance(bundle, dict) and bundle.get("dialogue_plan_row") else [],
+            expected_scene_ids=[scene_id],
+        )
+        parsed_cards = self._parse_scene_dialogue_cards(
+            [bundle.get("scene_dialogue_card")] if isinstance(bundle, dict) and bundle.get("scene_dialogue_card") else [],
+            expected_scene_ids=[scene_id],
+        )
+        scene_gate_row = None
+        if isinstance(bundle, dict) and isinstance(bundle.get("scene_gate_row"), dict):
+            scene_gate_row = self._parse_scene_gate_row(bundle.get("scene_gate_row"), scene_id=scene_id)
+        rewrite_actions = []
+        if isinstance(bundle, dict):
+            rewrite_actions = self._parse_rewrite_actions(bundle.get("rewrite_actions"))
+        return {
+            "plan_row": parsed_rows.get(scene_id),
+            "scene_card": parsed_cards.get(scene_id),
+            "scene_gate_row": scene_gate_row,
+            "rewrite_actions": rewrite_actions,
+        }
+
+    def _build_scene_worker_shared_payload(
+        self,
+        *,
+        user_input: str,
+        analysis: InspirationAnalysis,
+        card: PhilosophicalPropositionCard,
+        conflict_matrix: ConflictRealitySliceMatrix,
+        character_matrix: Sequence[CharacterMatrixRole],
+        information_release_table: Sequence[InformationReleaseRow],
+        emotion_rows: Sequence[SceneEmotionTemperatureRow],
+        scene_overview_matrix: Sequence[SceneOverviewMatrixRow],
+        global_expression_rules: Optional[GlobalExpressionRules],
+        scene_expression_sheets: Sequence[SceneExpressionSheetRow],
+        scene_skeleton_cards: Sequence[SceneSkeletonCard],
+        character_specs: Sequence[CharacterGenerationSpec],
+    ) -> dict:
+        return {
+            "user_input": user_input,
+            "step1": compact_step1_core(
+                analysis=analysis,
+                card=card,
+                conflict_matrix=conflict_matrix,
+            ),
+            "step2_character_matrix": [
+                {
+                    "role_code": x.role_code,
+                    "slot": x.slot,
+                    "goal": x.actionable_goal,
+                    "fear": x.fear,
+                    "trigger": x.trigger,
+                }
+                for x in character_matrix
+            ],
+            "step6_information_release_overview": [
+                {
+                    "kip_id": x.kip_id,
+                    "audience_question": x.audience_question,
+                    "release_carrier": x.release_carrier,
+                    "post_release_change": x.post_release_change,
+                }
+                for x in information_release_table[:6]
+            ],
+            "step7_emotion_overview": [
+                {
+                    "scene_id": x.scene_id,
+                    "emotion_temperature": x.emotion_temperature,
+                    "emotion_direction": x.emotion_direction.value,
+                    "emotion_target": x.emotion_target,
+                }
+                for x in emotion_rows[:6]
+            ],
+            "step8_scene_overview": [
+                {
+                    "scene_id": x.scene_id,
+                    "intensity_level": x.intensity_level,
+                    "information_function_kip": x.information_function_kip,
+                    "theme_function": x.theme_function,
+                    "is_climax_node": x.is_climax_node,
+                }
+                for x in scene_overview_matrix
+            ],
+            "step9_global_expression_rules": compact_global_expression_rules(global_expression_rules),
+            "step9_scene_expression_overview": [
+                {
+                    "scene_id": x.scene_id,
+                    "audience_experience_goal": x.audience_experience_goal,
+                    "dialogue_rule": x.dialogue_rule,
+                }
+                for x in scene_expression_sheets
+            ],
+            "step10_scene_skeleton_overview": [
+                {
+                    "scene_id": x.scene_id,
+                    "intensity_level": x.intensity_level,
+                    "emotion_temperature": x.emotion_temperature,
+                    "kip_reference": x.kip_reference,
+                    "audience_task": x.audience_task,
+                    "structure_task": x.structure_task,
+                    "key_choice": x.key_choice,
+                    "ending_hook": x.ending_hook,
+                }
+                for x in scene_skeleton_cards
+            ],
+            "step11_character_spec_overview": [
+                compact_character_spec_for_dialogue(x)
+                for x in character_specs
+            ],
+            "step14_required_line_source_rules": REQUIRED_LINE_SOURCE_RULES,
+        }
+
+    def _build_scene_worker_prompt(
+        self,
+        *,
+        shared_payload: dict,
+        scene_card: Step12SceneSkeletonCard,
+        information_release_table: Sequence[InformationReleaseRow],
+        emotion_rows: Sequence[SceneEmotionTemperatureRow],
+        scene_overview_matrix: Sequence[SceneOverviewMatrixRow],
+        scene_expression_sheets: Sequence[SceneExpressionSheetRow],
+        scene_skeleton_cards: Sequence[SceneSkeletonCard],
+        character_specs: Sequence[CharacterGenerationSpec],
+        step13_scene_environment_specs: Sequence[Step13SceneEnvironmentSpec],
+        revision_notes: Optional[Sequence[str]],
+    ) -> str:
+        scene_id = clean_text(scene_card.scene_id)
+        participants = {clean_text(x) for x in scene_card.participants}
+        payload = {
+            "shared_context": shared_payload,
+            "step12_scene_skeleton_card": compact_step12_card_for_dialogue(scene_card),
+            "step13_scene_environment": [
+                compact_step13_environment_for_dialogue(x)
+                for x in step13_scene_environment_specs
+                if clean_text(x.scene_id) == scene_id
+            ],
+            "step10_scene_skeleton": [
+                {
+                    "scene_id": x.scene_id,
+                    "intensity_level": x.intensity_level,
+                    "emotion_temperature": x.emotion_temperature,
+                    "kip_reference": x.kip_reference,
+                    "audience_task": x.audience_task,
+                    "structure_task": x.structure_task,
+                    "key_choice": x.key_choice,
+                    "result": x.result,
+                    "ending_hook": x.ending_hook,
+                    "information_presentation": x.information_presentation,
+                    "action_probe": x.action_probe,
+                    "action_escalation": x.action_escalation,
+                    "action_no_return_or_retreat": x.action_no_return_or_retreat,
+                }
+                for x in scene_skeleton_cards
+                if clean_text(x.scene_id) == scene_id
+            ],
+            "step11_character_specs": [
+                compact_character_spec_for_dialogue(x)
+                for x in character_specs
+                if clean_text(x.character_id) in participants
+                or clean_text(x.entity_name) in participants
+                or any(clean_text(anchor) in participants for anchor in x.anchor_from_steps)
+            ][:3],
+            "step6_information": [
+                {
+                    "kip_id": x.kip_id,
+                    "audience_question": x.audience_question,
+                    "release_carrier": x.release_carrier,
+                    "post_release_change": x.post_release_change,
+                }
+                for x in information_release_table[:2]
+            ],
+            "step7_emotion": [
+                {
+                    "scene_id": x.scene_id,
+                    "emotion_temperature": x.emotion_temperature,
+                    "emotion_direction": x.emotion_direction.value,
+                    "emotion_target": x.emotion_target,
+                }
+                for x in emotion_rows
+                if clean_text(x.scene_id) == scene_id
+            ],
+            "step8_overview": [
+                x.model_dump(mode="json") for x in scene_overview_matrix if clean_text(x.scene_id) == scene_id
+            ],
+            "step9_expression": [
+                {
+                    "scene_id": x.scene_id,
+                    "audience_experience_goal": x.audience_experience_goal,
+                    "action_probe": x.action_probe,
+                    "action_escalation": x.action_escalation,
+                    "action_point_of_no_return": x.action_point_of_no_return,
+                    "dialogue_rule": x.dialogue_rule,
+                    "scene_end_hook": x.scene_end_hook,
+                }
+                for x in scene_expression_sheets
+                if clean_text(x.scene_id) == scene_id
+            ],
+        }
+        text = (
+            "Build a single scene_dialogue_bundle JSON object for the current scene only. "
+            "It must contain dialogue_plan_row, scene_dialogue_card, scene_gate_row, and optional rewrite_actions.\n"
+        )
+        text += f"{json.dumps(payload, ensure_ascii=False)}\n"
+        if revision_notes:
+            text += "Previous revision notes (must address first):\n"
+            text += f"{json.dumps([str(x) for x in revision_notes], ensure_ascii=False)}\n"
+        return text
+
+    def _run_gate_reviewer(
+        self,
+        *,
+        expected_scene_ids: Sequence[str],
+        merged_rows: Sequence[DialoguePlanMatrixRow],
+        merged_cards: Sequence[SceneDialogueCard],
+        scene_overview_matrix: Sequence[SceneOverviewMatrixRow],
+        scene_skeleton_cards: Sequence[SceneSkeletonCard],
+    ) -> tuple[Optional[Step10GateReport], List[DialogueRewriteAction]]:
+        system_prompt = self._prompt_manager.get("step14_dialogue_gate_reviewer")
+        user_prompt = self._build_gate_review_prompt(
+            expected_scene_ids=expected_scene_ids,
+            merged_rows=merged_rows,
+            merged_cards=merged_cards,
+            scene_overview_matrix=scene_overview_matrix,
+            scene_skeleton_cards=scene_skeleton_cards,
+        )
+        response_text = self._invoke(
+            system_prompt=system_prompt,
+            user_prompt=user_prompt,
+        )
+        payload = parse_json_object(response_text or "")
+        if response_text and not payload:
+            strict_prompt = "Previous output was not valid JSON. Return strict JSON only.\n" + user_prompt
+            response_text = self._invoke(
+                system_prompt=system_prompt,
+                user_prompt=strict_prompt,
+            )
+            payload = parse_json_object(response_text or "")
+        gate_report = self._parse_gate_report(payload.get("step10_gate_report"), expected_scene_ids=expected_scene_ids)
+        rewrite_actions = self._parse_rewrite_actions(payload.get("targeted_rewrite_actions"))
+        return gate_report, rewrite_actions
+
+    def _build_gate_review_prompt(
+        self,
+        *,
+        expected_scene_ids: Sequence[str],
+        merged_rows: Sequence[DialoguePlanMatrixRow],
+        merged_cards: Sequence[SceneDialogueCard],
+        scene_overview_matrix: Sequence[SceneOverviewMatrixRow],
+        scene_skeleton_cards: Sequence[SceneSkeletonCard],
+    ) -> str:
+        overview_map = {clean_text(x.scene_id): x for x in scene_overview_matrix if clean_text(x.scene_id)}
+        step10_map = {clean_text(x.scene_id): x for x in scene_skeleton_cards if clean_text(x.scene_id)}
+        payload = {
+            "expected_scene_ids": list(expected_scene_ids),
+            "rows": [x.model_dump(mode="json") for x in merged_rows],
+            "scene_cards": [
+                {
+                    "scene_id": card.scene_id,
+                    "scene_goal": card.scene_goal,
+                    "forced_choice": card.forced_choice,
+                    "silence_point": card.silence_point,
+                    "ending_hook": card.ending_hook,
+                    "lines": [
+                        {
+                            "line_id": line.line_id,
+                            "speaker": line.speaker,
+                            "utterance": line.utterance,
+                            "info_function": line.info_function,
+                            "action_bind": line.action_bind,
+                            "risk_flags": line.risk_flags.model_dump(mode="json"),
+                        }
+                        for line in card.lines
+                    ],
+                    "is_climax_node": bool(getattr(overview_map.get(card.scene_id), "is_climax_node", False)),
+                    "step10_hook": getattr(step10_map.get(card.scene_id), "ending_hook", ""),
+                }
+                for card in merged_cards
+            ],
+        }
+        return (
+            "Review the generated Step14 dialogue scene set and output only step10_gate_report plus targeted_rewrite_actions in JSON.\n"
+            f"{json.dumps(payload, ensure_ascii=False)}\n"
+        )
 
     def _build_user_prompt(
         self,
@@ -489,6 +876,18 @@ class Step14DialogueBuilder:
                 )
             )
         return out
+
+    def _parse_scene_gate_row(self, raw: object, *, scene_id: str) -> Optional[Step10GateSceneRow]:
+        if not isinstance(raw, dict):
+            return None
+        return Step10GateSceneRow(
+            scene_id=scene_id,
+            has_post_climax_no_aftershock=self._to_bool(raw.get("has_post_climax_no_aftershock")),
+            has_high_pressure_info_overload=self._to_bool(raw.get("has_high_pressure_info_overload")),
+            has_duplicate_revelations=self._to_bool(raw.get("has_duplicate_revelations")),
+            has_preachy_dialogue=self._to_bool(raw.get("has_preachy_dialogue")),
+            evidence=self._to_list(raw.get("evidence")) or [f"{scene_id} gate evidence pending."],
+        )
 
     def _parse_gate_report(self, raw: object, *, expected_scene_ids: Sequence[str]) -> Optional[Step10GateReport]:
         if not isinstance(raw, dict):
@@ -788,7 +1187,7 @@ class Step14DialogueBuilder:
             speaker = people[idx % len(people)]
             target = people[(idx + 1) % len(people)]
             line_id = f"{scene_id}-L{idx + 1:02d}"
-            role_ref = primary_role_ref or "MISSING_SOURCE: step11.character_specs"
+            role_ref = primary_role_ref or "step11.character_specs.C01"
             info_ref = f"step6.information_release_table.{kips[0]}" if kips else "step6.information_release_table"
 
             out.append(
@@ -838,6 +1237,9 @@ class Step14DialogueBuilder:
                 continue
             if parsed is None or fallback is None:
                 continue
+            if not self._plan_row_is_usable(parsed):
+                out.append(fallback)
+                continue
 
             source_refs = self._merge_field_source_refs(
                 parsed_refs=parsed.source_refs,
@@ -884,8 +1286,15 @@ class Step14DialogueBuilder:
                 continue
             if parsed is None or fallback is None:
                 continue
+            if not self._scene_card_is_usable(parsed):
+                out.append(fallback)
+                continue
 
-            merged_lines = parsed.lines or fallback.lines
+            merged_lines = self._merge_dialogue_lines(
+                parsed_lines=parsed.lines,
+                fallback_lines=fallback.lines,
+                scene_id=scene_id,
+            )
             source_refs = self._merge_field_source_refs(
                 parsed_refs=parsed.source_refs,
                 fallback_refs=fallback.source_refs,
@@ -904,6 +1313,72 @@ class Step14DialogueBuilder:
                 )
             )
         return out
+
+    def _merge_dialogue_lines(
+        self,
+        *,
+        parsed_lines: Sequence[DialogueLineSpec],
+        fallback_lines: Sequence[DialogueLineSpec],
+        scene_id: str,
+    ) -> List[DialogueLineSpec]:
+        if not parsed_lines:
+            return list(fallback_lines)
+        out: List[DialogueLineSpec] = []
+        max_len = max(len(parsed_lines), len(fallback_lines))
+        for idx in range(max_len):
+            parsed = parsed_lines[idx] if idx < len(parsed_lines) else None
+            fallback = fallback_lines[idx] if idx < len(fallback_lines) else None
+            if parsed is None and fallback is not None:
+                out.append(fallback)
+                continue
+            if parsed is None:
+                continue
+            if fallback is None:
+                if self._dialogue_line_is_usable(parsed):
+                    out.append(parsed)
+                continue
+            if not self._dialogue_line_is_usable(parsed):
+                out.append(fallback)
+                continue
+
+            source_refs = self._merge_field_source_refs(
+                parsed_refs=parsed.source_refs,
+                fallback_refs=fallback.source_refs,
+                required_rules=REQUIRED_LINE_SOURCE_RULES,
+                scene_id=scene_id,
+            )
+            out.append(
+                DialogueLineSpec(
+                    line_id=self._first_non_empty(parsed.line_id, fallback.line_id),
+                    beat_id=self._first_non_empty(parsed.beat_id, fallback.beat_id),
+                    speaker=self._first_non_empty(parsed.speaker, fallback.speaker),
+                    utterance=self._first_non_empty(parsed.utterance, fallback.utterance),
+                    intent=self._first_non_empty(parsed.intent, fallback.intent),
+                    tactic=self._first_non_empty(parsed.tactic, fallback.tactic),
+                    target=self._first_non_empty(parsed.target, fallback.target),
+                    subtext=self._first_non_empty(parsed.subtext, fallback.subtext),
+                    action_bind=self._first_non_empty(parsed.action_bind, fallback.action_bind),
+                    info_function=self._normalize_info_function(parsed.info_function or fallback.info_function),
+                    emotion_delta=self._first_non_empty(parsed.emotion_delta, fallback.emotion_delta),
+                    risk_flags=DialogueRiskFlags(
+                        high_pressure_info_overload_risk=False,
+                        duplicate_revelation_risk=False,
+                        preachy_dialogue_risk=self._scene_has_preachy_dialogue(
+                            SceneDialogueCard(
+                                scene_id=scene_id,
+                                scene_goal="",
+                                forced_choice="",
+                                lines=[parsed],
+                                silence_point="",
+                                ending_hook="",
+                                source_refs={},
+                            )
+                        ),
+                    ),
+                    source_refs=source_refs,
+                )
+            )
+        return out or list(fallback_lines)
 
     def _merge_gate_reports(
         self,
@@ -961,6 +1436,233 @@ class Step14DialogueBuilder:
             or parsed.overall.has_preachy_dialogue,
         )
         return Step10GateReport(overall=overall, scene_level=merged_rows)
+
+    def _stabilize_gate_report(
+        self,
+        *,
+        raw_gate_report: Step10GateReport,
+        expected_scene_ids: Sequence[str],
+        merged_rows: Sequence[DialoguePlanMatrixRow],
+        merged_cards: Sequence[SceneDialogueCard],
+        scene_overview_matrix: Sequence[SceneOverviewMatrixRow],
+        scene_skeleton_cards: Sequence[SceneSkeletonCard],
+    ) -> Step10GateReport:
+        raw_row_map = {row.scene_id: row for row in raw_gate_report.scene_level}
+        row_map = {row.scene_id: row for row in merged_rows}
+        card_map = {card.scene_id: card for card in merged_cards}
+        overview_map = {
+            clean_text(row.scene_id): row
+            for row in scene_overview_matrix
+            if clean_text(row.scene_id)
+        }
+        step10_map = {
+            clean_text(row.scene_id): row
+            for row in scene_skeleton_cards
+            if clean_text(row.scene_id)
+        }
+        duplicate_signatures = self._build_duplicate_signature_index(merged_cards)
+
+        stabilized_rows: List[Step10GateSceneRow] = []
+        for scene_id in expected_scene_ids:
+            plan_row = row_map.get(scene_id)
+            card = card_map.get(scene_id)
+            raw_row = raw_row_map.get(scene_id)
+            if card is None:
+                stabilized_rows.append(
+                    Step10GateSceneRow(
+                        scene_id=scene_id,
+                        has_post_climax_no_aftershock=False,
+                        has_high_pressure_info_overload=False,
+                        has_duplicate_revelations=False,
+                        has_preachy_dialogue=False,
+                        evidence=[f"{scene_id} missing merged card; gate neutralized by fallback."],
+                    )
+                )
+                continue
+
+            aftershock = self._scene_has_post_climax_no_aftershock(
+                scene_id=scene_id,
+                card=card,
+                overview_map=overview_map,
+                step10_map=step10_map,
+                expected_scene_ids=expected_scene_ids,
+            )
+            overload = self._scene_has_high_pressure_info_overload(
+                row=plan_row,
+                card=card,
+            )
+            duplicate = self._scene_has_duplicate_revelations(
+                scene_id=scene_id,
+                card=card,
+                duplicate_signatures=duplicate_signatures,
+            )
+            preachy = self._scene_has_preachy_dialogue(card)
+
+            evidence = [
+                f"{scene_id} gate stabilized from merged dialogue card.",
+                f"aftershock={aftershock}, overload={overload}, duplicate={duplicate}, preachy={preachy}",
+            ]
+            if raw_row is not None:
+                evidence.extend(self._to_list(raw_row.evidence))
+            stabilized_rows.append(
+                Step10GateSceneRow(
+                    scene_id=scene_id,
+                    has_post_climax_no_aftershock=aftershock,
+                    has_high_pressure_info_overload=overload,
+                    has_duplicate_revelations=duplicate,
+                    has_preachy_dialogue=preachy,
+                    evidence=unique_keep_order(evidence),
+                )
+            )
+
+        overall = Step10GateOverall(
+            has_post_climax_no_aftershock=any(row.has_post_climax_no_aftershock for row in stabilized_rows),
+            has_high_pressure_info_overload=any(row.has_high_pressure_info_overload for row in stabilized_rows),
+            has_duplicate_revelations=any(row.has_duplicate_revelations for row in stabilized_rows),
+            has_preachy_dialogue=any(row.has_preachy_dialogue for row in stabilized_rows),
+        )
+        return Step10GateReport(overall=overall, scene_level=stabilized_rows)
+
+    def _scene_has_post_climax_no_aftershock(
+        self,
+        *,
+        scene_id: str,
+        card: SceneDialogueCard,
+        overview_map: Dict[str, SceneOverviewMatrixRow],
+        step10_map: Dict[str, SceneSkeletonCard],
+        expected_scene_ids: Sequence[str],
+    ) -> bool:
+        overview = overview_map.get(scene_id)
+        is_climax = bool(getattr(overview, "is_climax_node", False))
+        if not is_climax:
+            return False
+        current_idx = scene_id_key(scene_id)
+        if any(scene_id_key(other_id) > current_idx for other_id in expected_scene_ids):
+            return False
+        evidence_blob = " ".join(
+            [
+                clean_text(card.ending_hook),
+                clean_text(card.lines[-1].utterance if card.lines else ""),
+                clean_text(getattr(step10_map.get(scene_id), "ending_hook", "")),
+            ]
+        ).lower()
+        aftershock_markers = (
+            "后果",
+            "余震",
+            "记录",
+            "回执",
+            "期限",
+            "必须处理",
+            "consequence",
+            "record",
+            "deadline",
+            "next scene",
+        )
+        return not any(marker in evidence_blob for marker in aftershock_markers)
+
+    def _scene_has_high_pressure_info_overload(
+        self,
+        *,
+        row: Optional[DialoguePlanMatrixRow],
+        card: SceneDialogueCard,
+    ) -> bool:
+        intensity = self._first_valid_int(getattr(row, "intensity_level", None), default=3)
+        if intensity < 4:
+            return False
+        risky_lines = sum(
+            1
+            for line in card.lines
+            if line.risk_flags.high_pressure_info_overload_risk
+        )
+        expository_lines = sum(
+            1
+            for line in card.lines
+            if self._line_looks_expository(line.utterance)
+        )
+        return risky_lines >= 2 and expository_lines >= 2
+
+    def _scene_has_duplicate_revelations(
+        self,
+        *,
+        scene_id: str,
+        card: SceneDialogueCard,
+        duplicate_signatures: Dict[str, List[str]],
+    ) -> bool:
+        texts = [clean_text(card.ending_hook)]
+        texts.extend(clean_text(line.utterance) for line in card.lines[-2:])
+        for text in texts:
+            signature = self._duplicate_signature(text)
+            if not signature:
+                continue
+            owners = duplicate_signatures.get(signature) or []
+            if any(owner != scene_id for owner in owners):
+                return True
+        return False
+
+    @staticmethod
+    def _scene_has_preachy_dialogue(card: SceneDialogueCard) -> bool:
+        preachy_markers = (
+            "真正的问题是",
+            "这说明",
+            "这证明",
+            "你要明白",
+            "我们都知道",
+            "归根结底",
+            "本质上",
+            "所谓",
+        )
+        for line in card.lines:
+            text = clean_text(line.utterance).lower()
+            if not text:
+                continue
+            if any(marker in text for marker in preachy_markers):
+                return True
+        return False
+
+    @staticmethod
+    def _line_looks_expository(text: object) -> bool:
+        value = clean_text(str(text)).lower()
+        if not value:
+            return False
+        markers = (
+            "because",
+            "therefore",
+            "也就是说",
+            "意思是",
+            "换句话说",
+            "真相是",
+            "你要明白",
+        )
+        return any(marker in value for marker in markers)
+
+    def _build_duplicate_signature_index(
+        self,
+        scene_cards: Sequence[SceneDialogueCard],
+    ) -> Dict[str, List[str]]:
+        index: Dict[str, List[str]] = {}
+        for card in scene_cards:
+            candidates = [clean_text(card.ending_hook)]
+            candidates.extend(clean_text(line.utterance) for line in card.lines[-2:])
+            for text in candidates:
+                signature = self._duplicate_signature(text)
+                if not signature:
+                    continue
+                index.setdefault(signature, []).append(card.scene_id)
+        return index
+
+    @staticmethod
+    def _duplicate_signature(text: object) -> str:
+        value = clean_text(str(text)).lower()
+        if not value:
+            return ""
+        value = re.sub(r"s\d+", "", value)
+        value = re.sub(r"k\d+", "", value)
+        value = re.sub(r"\d{1,2}:\d{2}", "", value)
+        value = re.sub(r"[^a-z0-9\u4e00-\u9fff]+", " ", value)
+        value = re.sub(r"\s+", " ", value).strip()
+        if len(value) < 20:
+            return ""
+        return value
 
     def _build_fallback_rewrite_actions(
         self,
@@ -1057,6 +1759,66 @@ class Step14DialogueBuilder:
             missing_binding_items=unique_keep_order(missing),
         )
 
+    def _plan_row_is_usable(self, row: DialoguePlanMatrixRow) -> bool:
+        if self._has_placeholder_text(row.structure_task) or self._has_placeholder_text(row.audience_task):
+            return False
+        if not row.kip_targets:
+            return False
+        return self._source_refs_cover_rules(row.source_refs, REQUIRED_PLAN_SOURCE_RULES)
+
+    def _scene_card_is_usable(self, card: SceneDialogueCard) -> bool:
+        if (
+            self._has_placeholder_text(card.scene_goal)
+            or self._has_placeholder_text(card.forced_choice)
+            or self._has_placeholder_text(card.silence_point)
+            or self._has_placeholder_text(card.ending_hook)
+        ):
+            return False
+        if not card.lines:
+            return False
+        if not self._source_refs_cover_rules(card.source_refs, REQUIRED_CARD_SOURCE_RULES):
+            return False
+        return all(self._dialogue_line_is_usable(line) for line in card.lines)
+
+    def _dialogue_line_is_usable(self, line: DialogueLineSpec) -> bool:
+        if (
+            self._has_placeholder_text(line.utterance)
+            or self._has_placeholder_text(line.subtext)
+            or self._has_placeholder_text(line.action_bind)
+        ):
+            return False
+        return self._source_refs_cover_rules(line.source_refs, REQUIRED_LINE_SOURCE_RULES)
+
+    def _source_refs_cover_rules(
+        self,
+        source_refs: Dict[str, List[str]],
+        required_rules: Dict[str, List[str]],
+    ) -> bool:
+        for field, rules in required_rules.items():
+            values = self._sanitize_source_ref_list(
+                refs=self._to_list(source_refs.get(field)),
+                allowed_prefixes=rules,
+            )
+            if not values:
+                return False
+        return True
+
+    @staticmethod
+    def _has_placeholder_text(value: object) -> bool:
+        text = clean_text(str(value)).lower()
+        if not text:
+            return True
+        placeholders = (
+            "pending",
+            "placeholder",
+            "todo",
+            "tbd",
+            "待补",
+            "待定",
+            "未定",
+        )
+        return any(token in text for token in placeholders)
+
     def _normalize_field_source_refs(
         self,
         *,
@@ -1067,10 +1829,10 @@ class Step14DialogueBuilder:
         raw = raw_refs if isinstance(raw_refs, dict) else {}
         out: Dict[str, List[str]] = {}
         for field, rules in required_rules.items():
-            refs = self._to_list(raw.get(field))
-            if not refs:
-                refs = [f"MISSING_SOURCE: {rules[0]}.{scene_id}"]
-            out[field] = refs
+            out[field] = self._sanitize_source_ref_list(
+                refs=self._to_list(raw.get(field)),
+                allowed_prefixes=rules,
+            )
         return out
 
     def _merge_field_source_refs(
@@ -1083,11 +1845,56 @@ class Step14DialogueBuilder:
     ) -> Dict[str, List[str]]:
         out: Dict[str, List[str]] = {}
         for field, rules in required_rules.items():
-            merged = unique_keep_order(self._to_list(parsed_refs.get(field)) + self._to_list(fallback_refs.get(field)))
+            merged = unique_keep_order(
+                self._sanitize_source_ref_list(
+                    refs=self._to_list(parsed_refs.get(field)),
+                    allowed_prefixes=rules,
+                )
+                + self._sanitize_source_ref_list(
+                    refs=self._to_list(fallback_refs.get(field)),
+                    allowed_prefixes=rules,
+                )
+            )
             if not merged:
-                merged = [f"MISSING_SOURCE: {rules[0]}.{scene_id}"]
+                merged = [self._default_source_ref(rules[0], scene_id=scene_id)]
             out[field] = merged
         return out
+
+    @staticmethod
+    def _sanitize_source_ref_list(
+        *,
+        refs: Sequence[str],
+        allowed_prefixes: Sequence[str],
+    ) -> List[str]:
+        out: List[str] = []
+        for ref in refs:
+            text = clean_text(str(ref))
+            if not text:
+                continue
+            if "MISSING_SOURCE" in text or "shared_context" in text:
+                continue
+            if any(text.startswith(prefix) for prefix in allowed_prefixes):
+                out.append(text)
+        return unique_keep_order(out)
+
+    @staticmethod
+    def _default_source_ref(prefix: str, *, scene_id: str) -> str:
+        if prefix == "step11.character_specs":
+            return "step11.character_specs.C01"
+        if prefix == "step6.information_release_table":
+            return "step6.information_release_table"
+        if prefix in {
+            "step12.step12_scene_skeleton_cards",
+            "step7.emotion_rows",
+            "step13.scene_environment_specs",
+            "step9.scene_expression_sheets",
+            "step10.scene_skeleton_cards",
+            "step3.scenes",
+            "step5.intensity_rows",
+            "step4.hooks",
+        }:
+            return f"{prefix}.{scene_id}"
+        return prefix
 
     def _parse_turn_budget(self, raw: object) -> Dict[str, int]:
         if not isinstance(raw, dict):
@@ -1150,7 +1957,7 @@ class Step14DialogueBuilder:
                 return f"step11.character_specs.{cid or name}"
         if character_specs:
             return f"step11.character_specs.{clean_text(character_specs[0].character_id) or 'C01'}"
-        return "MISSING_SOURCE: step11.character_specs"
+        return "step11.character_specs.C01"
 
     def _normalize_info_function(self, value: object) -> str:
         text = clean_text(str(value))

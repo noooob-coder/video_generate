@@ -5,7 +5,8 @@ Model-first builder for Step 11 character-generation specs.
 from __future__ import annotations
 
 import json
-from typing import Dict, List, Optional, Sequence
+import re
+from typing import Callable, Dict, List, Optional, Sequence
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
@@ -36,6 +37,7 @@ from ..prompt_trace_projection import (
     compact_rhythm_plan,
     compact_step1_core,
 )
+from ..parallel_utils import DEFAULT_MAX_WORKERS, parallel_map_ordered, resolve_max_workers
 from .utils import clean_text, parse_enum, parse_json_object, unique_keep_order
 
 
@@ -71,6 +73,13 @@ UNIVERSAL_MODULE_ORDER = [
     "14_arc_transformation",
 ]
 
+UNIVERSAL_STRICT_FALLBACK_CODES = {
+    "02_physical_or_operational_form",
+    "07_constraints_and_rules",
+    "10_expression_language",
+    "12_temporal_behavior",
+}
+
 
 DEFAULT_MODULE_TITLES: Dict[str, str] = {
     "01_identity_core": "Identity Core",
@@ -104,9 +113,17 @@ DEFAULT_MODULE_TITLES: Dict[str, str] = {
 class CharacterSpecBuilder:
     """Build Step11 role/entity specs from Step1-Step10 artifacts."""
 
-    def __init__(self, llm: Optional[ILLMProvider] = None):
+    def __init__(
+        self,
+        llm: Optional[ILLMProvider] = None,
+        *,
+        llm_factory: Optional[Callable[[], ILLMProvider]] = None,
+        worker_max_concurrency: int = DEFAULT_MAX_WORKERS,
+    ):
         self._prompt_manager = PromptManager()
-        self._llm = llm or LangChainLLMProvider("character_spec_builder")
+        self._llm_factory = llm_factory
+        self._worker_max_concurrency = max(1, int(worker_max_concurrency))
+        self._llm = llm or (llm_factory() if llm_factory is not None else self._create_default_llm())
 
     def build(
         self,
@@ -132,12 +149,20 @@ class CharacterSpecBuilder:
         if not character_matrix:
             return []
 
-        system_prompt = self._prompt_manager.get("character_spec_builder")
-        user_prompt = self._build_user_prompt(
+        fallback_specs = self._build_fallback_specs_from_matrix(
+            character_matrix=character_matrix,
+            scenes=scenes,
+        )
+        fallback_map = {
+            clean_text(role.role_code): fallback
+            for role, fallback in zip(character_matrix, fallback_specs)
+            if clean_text(role.role_code)
+        }
+
+        shared_payload = self._build_worker_shared_payload(
             user_input=user_input,
             analysis=analysis,
             card=card,
-            character_matrix=character_matrix,
             axes=axes,
             scenes=scenes,
             main_chain=main_chain,
@@ -150,47 +175,74 @@ class CharacterSpecBuilder:
             scene_expression_sheets=scene_expression_sheets,
             scene_skeleton_cards=scene_skeleton_cards,
             pressure_test_report=pressure_test_report,
-            revision_notes=revision_notes,
         )
-        response_text = self._invoke(system_prompt=system_prompt, user_prompt=user_prompt)
-        if not response_text:
-            response_text = self._invoke(
-                system_prompt=system_prompt,
-                user_prompt=self._build_fallback_user_prompt(
-                    user_input=user_input,
-                    card=card,
-                    character_matrix=character_matrix,
+        worker_system_prompt = self._prompt_manager.get("character_spec_worker_builder")
+        tasks = [
+            {
+                "role": role,
+                "fallback": fallback_map.get(clean_text(role.role_code)),
+                "worker_prompt": self._build_worker_prompt(
+                    shared_payload=shared_payload,
+                    role=role,
+                    scenes=scenes,
+                    intensity_rows=intensity_rows,
+                    information_release_table=information_release_table,
+                    emotion_rows=emotion_rows,
+                    scene_overview_matrix=scene_overview_matrix,
+                    scene_expression_sheets=scene_expression_sheets,
                     scene_skeleton_cards=scene_skeleton_cards,
+                    revision_notes=revision_notes,
                 ),
-            )
-        if not response_text:
-            return self._build_fallback_specs_from_matrix(character_matrix=character_matrix, scenes=scenes)
+                "system_prompt": worker_system_prompt,
+            }
+            for role in character_matrix
+        ]
 
-        payload = parse_json_object(response_text)
-        if not payload:
-            strict_prompt = (
-                "上一轮输出无法解析为 JSON。请严格按约定结构输出 JSON，不要任何解释文字。\n"
-                + self._build_fallback_user_prompt(
-                    user_input=user_input,
-                    card=card,
-                    character_matrix=character_matrix,
-                    scene_skeleton_cards=scene_skeleton_cards,
+        max_workers = resolve_max_workers(
+            task_count=len(tasks),
+            requested_max_workers=self._worker_max_concurrency,
+            allow_parallel=self._supports_parallel_workers(),
+        )
+        worker_specs = parallel_map_ordered(
+            tasks,
+            self._run_worker_task,
+            max_workers=max_workers,
+        )
+
+        out: List[CharacterGenerationSpec] = []
+        for role, fallback in zip(character_matrix, fallback_specs):
+            worker_spec = worker_specs[len(out)] if len(out) < len(worker_specs) else None
+            out.append(
+                self._merge_spec_with_fallback(
+                    parsed=worker_spec,
+                    fallback=fallback,
+                    role=role,
                 )
             )
-            response_text = self._invoke(system_prompt=system_prompt, user_prompt=strict_prompt)
-            payload = parse_json_object(response_text or "")
+        return out
 
-        parsed_specs = self._parse_specs(
-            payload.get("character_specs") or payload.get("specs") or payload.get("characters"),
-            character_matrix=character_matrix,
-        )
-        if parsed_specs:
-            return parsed_specs
-        return self._build_fallback_specs_from_matrix(character_matrix=character_matrix, scenes=scenes)
+    def _create_default_llm(self) -> ILLMProvider:
+        return LangChainLLMProvider("character_spec_builder")
 
-    def _invoke(self, *, system_prompt: str, user_prompt: str) -> Optional[str]:
+    def _create_worker_llm(self) -> ILLMProvider:
+        if self._llm_factory is not None:
+            return self._llm_factory()
+        if isinstance(self._llm, LangChainLLMProvider):
+            return LangChainLLMProvider("character_spec_builder")
+        return self._llm
+
+    def _supports_parallel_workers(self) -> bool:
+        return self._llm_factory is not None or isinstance(self._llm, LangChainLLMProvider)
+
+    def _invoke_with_llm(
+        self,
+        *,
+        llm: ILLMProvider,
+        system_prompt: str,
+        user_prompt: str,
+    ) -> Optional[str]:
         try:
-            response = self._llm.invoke([
+            response = llm.invoke([
                 SystemMessage(content=system_prompt),
                 HumanMessage(content=user_prompt),
             ])
@@ -199,6 +251,442 @@ class CharacterSpecBuilder:
         if not isinstance(response, str):
             response = str(response)
         return response
+
+    def _invoke(self, *, system_prompt: str, user_prompt: str) -> Optional[str]:
+        return self._invoke_with_llm(
+            llm=self._llm,
+            system_prompt=system_prompt,
+            user_prompt=user_prompt,
+        )
+
+    def _run_worker_task(self, task: dict) -> Optional[CharacterGenerationSpec]:
+        role = task["role"]
+        response_text = self._invoke_with_llm(
+            llm=self._create_worker_llm(),
+            system_prompt=task["system_prompt"],
+            user_prompt=task["worker_prompt"],
+        )
+        if not response_text:
+            return None
+
+        payload = parse_json_object(response_text)
+        if not payload:
+            strict_prompt = (
+                "上一轮输出无法解析为 JSON。请仅输出单个 character_spec JSON 对象。\n"
+                + task["worker_prompt"]
+            )
+            response_text = self._invoke_with_llm(
+                llm=self._create_worker_llm(),
+                system_prompt=task["system_prompt"],
+                user_prompt=strict_prompt,
+            )
+            payload = parse_json_object(response_text or "")
+
+        candidate = payload.get("character_spec") or payload.get("spec") or payload
+        parsed = self._parse_specs([candidate], character_matrix=[role])
+        if parsed:
+            return parsed[0]
+        return None
+
+    def _build_worker_shared_payload(
+        self,
+        *,
+        user_input: str,
+        analysis: InspirationAnalysis,
+        card: PhilosophicalPropositionCard,
+        axes: Sequence[SceneConflictAxis],
+        scenes: Sequence[SceneMatrixRow],
+        main_chain: Sequence[str],
+        intensity_rows: Sequence[SceneIntensityScore],
+        rhythm_plan: PressureRhythmPlan,
+        information_release_table: Sequence[InformationReleaseRow],
+        emotion_rows: Sequence[SceneEmotionTemperatureRow],
+        scene_overview_matrix: Sequence[SceneOverviewMatrixRow],
+        global_expression_rules: Optional[GlobalExpressionRules],
+        scene_expression_sheets: Sequence[SceneExpressionSheetRow],
+        scene_skeleton_cards: Sequence[SceneSkeletonCard],
+        pressure_test_report: Optional[Step10PressureTestReport],
+    ) -> dict:
+        return {
+            "user_input": user_input,
+            "step1": compact_step1_core(
+                analysis=analysis,
+                card=card,
+            ),
+            "step3_scene_axes": [
+                {
+                    "axis_id": x.axis_id,
+                    "axis_statement": x.axis_statement,
+                    "burst_condition": x.burst_condition,
+                }
+                for x in axes
+            ],
+            "step4_main_chain": list(main_chain),
+            "step5_rhythm_plan": compact_rhythm_plan(rhythm_plan),
+            "step5_intensity_overview": [
+                {
+                    "scene_id": x.scene_id,
+                    "combined_score": x.combined_score,
+                }
+                for x in intensity_rows
+            ],
+            "step6_information_release_overview": [
+                {
+                    "kip_id": x.kip_id,
+                    "release_carrier": x.release_carrier,
+                    "post_release_change": x.post_release_change,
+                }
+                for x in information_release_table[:6]
+            ],
+            "step7_emotion_overview": [
+                {
+                    "scene_id": x.scene_id,
+                    "emotion_temperature": x.emotion_temperature,
+                    "emotion_direction": x.emotion_direction.value,
+                }
+                for x in emotion_rows[:6]
+            ],
+            "step8_overview": [
+                {
+                    "scene_id": x.scene_id,
+                    "theme_function": x.theme_function,
+                    "is_climax_node": x.is_climax_node,
+                }
+                for x in scene_overview_matrix
+            ],
+            "step9_global_expression_rules": compact_global_expression_rules(global_expression_rules),
+            "step9_scene_expression_overview": [
+                {
+                    "scene_id": x.scene_id,
+                    "audience_experience_goal": x.audience_experience_goal,
+                }
+                for x in scene_expression_sheets
+            ],
+            "step10_scene_skeleton_overview": [
+                {
+                    "scene_id": x.scene_id,
+                    "scene_title": x.scene_title,
+                    "key_choice": x.key_choice,
+                    "ending_hook": x.ending_hook,
+                }
+                for x in scene_skeleton_cards
+            ],
+            "step10_pressure_summary": compact_pressure_summary(pressure_test_report),
+            "available_scene_ids": [x.scene_id for x in scenes if clean_text(x.scene_id)],
+        }
+
+    def _build_worker_prompt(
+        self,
+        *,
+        shared_payload: dict,
+        role: CharacterMatrixRole,
+        scenes: Sequence[SceneMatrixRow],
+        intensity_rows: Sequence[SceneIntensityScore],
+        information_release_table: Sequence[InformationReleaseRow],
+        emotion_rows: Sequence[SceneEmotionTemperatureRow],
+        scene_overview_matrix: Sequence[SceneOverviewMatrixRow],
+        scene_expression_sheets: Sequence[SceneExpressionSheetRow],
+        scene_skeleton_cards: Sequence[SceneSkeletonCard],
+        revision_notes: Optional[Sequence[str]],
+    ) -> str:
+        related_scene_ids = self._related_scene_ids(role=role, scenes=scenes)
+        payload = {
+            "shared_context": shared_payload,
+            "role": {
+                "role_code": role.role_code,
+                "slot": role.slot,
+                "stance": role.stance,
+                "actionable_goal": role.actionable_goal,
+                "desire": role.desire,
+                "fear": role.fear,
+                "power_resources": list(role.power_resources),
+                "dependency_targets": list(role.dependency_targets),
+                "antagonist": role.antagonist,
+                "ally": role.ally,
+                "variability": role.variability.value,
+                "trigger": role.trigger,
+                "escalation_action": role.escalation_action,
+            },
+            "related_scene_ids": related_scene_ids,
+            "step3_related_scenes": [
+                {
+                    "scene_id": x.scene_id,
+                    "scene_goal": x.scene_goal,
+                    "deep_choice": x.deep_choice,
+                    "power_shift": x.power_shift,
+                    "escalation_level": x.escalation_level,
+                }
+                for x in scenes
+                if clean_text(x.scene_id) in related_scene_ids
+            ],
+            "step5_related_intensity": [
+                {
+                    "scene_id": x.scene_id,
+                    "combined_score": x.combined_score,
+                    "delta_from_previous": x.delta_from_previous,
+                }
+                for x in intensity_rows
+                if clean_text(x.scene_id) in related_scene_ids
+            ],
+            "step6_related_information": [
+                {
+                    "kip_id": x.kip_id,
+                    "cognitive_state": x.audience_cognitive_state,
+                    "release_carrier": x.release_carrier,
+                    "post_release_change": x.post_release_change,
+                }
+                for x in information_release_table[: max(2, len(related_scene_ids))]
+            ],
+            "step7_related_emotions": [
+                {
+                    "scene_id": x.scene_id,
+                    "emotion_temperature": x.emotion_temperature,
+                    "emotion_direction": x.emotion_direction.value,
+                    "emotion_target": x.emotion_target,
+                }
+                for x in emotion_rows
+                if clean_text(x.scene_id) in related_scene_ids
+            ],
+            "step8_related_overview": [
+                {
+                    "scene_id": x.scene_id,
+                    "intensity_level": x.intensity_level,
+                    "theme_function": x.theme_function,
+                    "is_climax_node": x.is_climax_node,
+                }
+                for x in scene_overview_matrix
+                if clean_text(x.scene_id) in related_scene_ids
+            ],
+            "step9_related_expression": [
+                {
+                    "scene_id": x.scene_id,
+                    "audience_experience_goal": x.audience_experience_goal,
+                    "information_carrier": x.information_carrier,
+                    "action_probe": x.action_probe,
+                    "action_escalation": x.action_escalation,
+                    "action_point_of_no_return": x.action_point_of_no_return,
+                }
+                for x in scene_expression_sheets
+                if clean_text(x.scene_id) in related_scene_ids
+            ],
+            "step10_related_scene_skeletons": [
+                {
+                    "scene_id": x.scene_id,
+                    "scene_title": x.scene_title,
+                    "key_choice": x.key_choice,
+                    "result": x.result,
+                    "cost": x.cost,
+                    "ending_hook": x.ending_hook,
+                }
+                for x in scene_skeleton_cards
+                if clean_text(x.scene_id) in related_scene_ids
+            ],
+        }
+        text = "请基于以下聚焦数据，仅为当前角色输出一个 Step11 character_spec JSON 对象：\n"
+        text += f"{json.dumps(payload, ensure_ascii=False)}\n"
+        if revision_notes:
+            text += "\n上一轮修改建议（本轮优先修复）：\n"
+            text += f"{json.dumps([str(x) for x in revision_notes], ensure_ascii=False)}\n"
+        return text
+
+    def _related_scene_ids(
+        self,
+        *,
+        role: CharacterMatrixRole,
+        scenes: Sequence[SceneMatrixRow],
+    ) -> List[str]:
+        out: List[str] = []
+        role_code = clean_text(role.role_code)
+        slot = clean_text(role.slot)
+        for scene in scenes:
+            scene_id = clean_text(scene.scene_id)
+            if not scene_id:
+                continue
+            participants = {clean_text(x) for x in scene.participants}
+            text_blob = " ".join(
+                [
+                    clean_text(scene.scene_goal),
+                    clean_text(scene.deep_choice),
+                    clean_text(scene.conflict_axis),
+                ]
+            )
+            if role_code in participants or slot in participants:
+                out.append(scene_id)
+                continue
+            if role_code and role_code in text_blob:
+                out.append(scene_id)
+                continue
+            if slot and slot in text_blob:
+                out.append(scene_id)
+        return unique_keep_order(out)[:6]
+
+    def _merge_spec_with_fallback(
+        self,
+        *,
+        parsed: Optional[CharacterGenerationSpec],
+        fallback: CharacterGenerationSpec,
+        role: CharacterMatrixRole,
+    ) -> CharacterGenerationSpec:
+        if parsed is None:
+            return fallback
+
+        profile_mode = parsed.profile_mode or fallback.profile_mode
+        required_codes = set(self._required_modules(profile_mode))
+        parsed_codes = {clean_text(x.module_code) for x in parsed.modules if clean_text(x.module_code)}
+        if len(parsed_codes & required_codes) < len(required_codes):
+            return fallback
+        entity_type = self._first_non_empty(parsed.entity_type, fallback.entity_type, "human")
+        if profile_mode == CharacterProfileMode.HUMAN_12:
+            entity_type = "human"
+        return CharacterGenerationSpec(
+            character_id=fallback.character_id,
+            entity_name=self._first_non_empty(parsed.entity_name, fallback.entity_name, role.slot),
+            entity_type=entity_type,
+            profile_mode=profile_mode,
+            identity_summary=self._first_non_empty(parsed.identity_summary, fallback.identity_summary),
+            anchor_from_steps=unique_keep_order(
+                [role.role_code] + list(parsed.anchor_from_steps) + list(fallback.anchor_from_steps)
+            ),
+            modules=self._merge_modules(
+                parsed_modules=parsed.modules,
+                fallback_modules=fallback.modules,
+                profile_mode=profile_mode,
+            ),
+            production_handoff=unique_keep_order(
+                list(parsed.production_handoff) + list(fallback.production_handoff)
+            ),
+            risk_notes=unique_keep_order(list(parsed.risk_notes) + list(fallback.risk_notes)),
+        )
+
+    def _merge_modules(
+        self,
+        *,
+        parsed_modules: Sequence[CharacterSpecModule],
+        fallback_modules: Sequence[CharacterSpecModule],
+        profile_mode: CharacterProfileMode,
+    ) -> List[CharacterSpecModule]:
+        fallback_map = {x.module_code: x for x in fallback_modules if clean_text(x.module_code)}
+        parsed_map = {x.module_code: x for x in parsed_modules if clean_text(x.module_code)}
+        ordered_codes = self._required_modules(profile_mode)
+        merged: List[CharacterSpecModule] = []
+        for code in ordered_codes:
+            fallback = fallback_map.get(code)
+            parsed = parsed_map.get(code)
+            if parsed is None and fallback is not None:
+                merged.append(fallback)
+                continue
+            if parsed is None:
+                continue
+            if (
+                profile_mode == CharacterProfileMode.UNIVERSAL_14
+                and fallback is not None
+                and self._should_force_universal_fallback(code=code, module=parsed)
+            ):
+                merged.append(fallback)
+                continue
+            merged.append(
+                CharacterSpecModule(
+                    module_code=code,
+                    module_title=self._first_non_empty(
+                        parsed.module_title,
+                        fallback.module_title if fallback else "",
+                        DEFAULT_MODULE_TITLES.get(code, code),
+                    ),
+                    objective=self._first_non_empty(
+                        fallback.objective if fallback and self._is_meta_instruction(parsed.objective) else parsed.objective,
+                        fallback.objective if fallback else "",
+                    ),
+                    executable_details=unique_keep_order(
+                        list(fallback.executable_details if fallback else [])
+                        + [
+                            x
+                            for x in parsed.executable_details
+                            if not self._is_meta_instruction(x)
+                        ]
+                    ),
+                    observable_visual=unique_keep_order(
+                        list(fallback.observable_visual if fallback else [])
+                        + list(parsed.observable_visual)
+                    ),
+                    observable_audio=unique_keep_order(
+                        list(fallback.observable_audio if fallback else [])
+                        + list(parsed.observable_audio)
+                    ),
+                    observable_interaction=unique_keep_order(
+                        list(fallback.observable_interaction if fallback else [])
+                        + list(parsed.observable_interaction)
+                    ),
+                    continuity_rules=unique_keep_order(
+                        list(parsed.continuity_rules)
+                        + list(fallback.continuity_rules if fallback else [])
+                    ),
+                    source_refs=unique_keep_order(
+                        list(parsed.source_refs)
+                        + list(fallback.source_refs if fallback else [])
+                    ),
+                )
+            )
+        return merged
+
+    @staticmethod
+    def _first_non_empty(*values: str) -> str:
+        for value in values:
+            text = clean_text(str(value))
+            if text:
+                return text
+        return ""
+
+    @staticmethod
+    def _is_meta_instruction(value: object) -> bool:
+        text = clean_text(str(value)).lower()
+        if not text:
+            return False
+        prefixes = (
+            "define ",
+            "write ",
+            "specify ",
+            "assign ",
+            "list ",
+            "record ",
+            "capture ",
+            "state ",
+        )
+        return text.startswith(prefixes)
+
+    def _should_force_universal_fallback(
+        self,
+        *,
+        code: str,
+        module: CharacterSpecModule,
+    ) -> bool:
+        if code not in UNIVERSAL_STRICT_FALLBACK_CODES:
+            return False
+        details = [clean_text(x) for x in module.executable_details if clean_text(x)]
+        if len(details) < 3:
+            return True
+        joined = "\n".join(details).lower()
+        if any(self._is_meta_instruction(x) for x in details):
+            return True
+        if code == "02_physical_or_operational_form":
+            has_top = any(token in joined for token in ("top", "header", "顶部", "顶栏"))
+            has_middle = any(token in joined for token in ("middle", "center", "中部", "中栏"))
+            has_bottom = any(token in joined for token in ("bottom", "footer", "底部", "底栏"))
+            return not (has_top and has_middle and has_bottom)
+        if code == "07_constraints_and_rules":
+            return not all(
+                "condition:" in x.lower() and "response:" in x.lower() and "evidence:" in x.lower()
+                for x in details[:3]
+            )
+        if code == "10_expression_language":
+            has_color = any(re.search(r"#[0-9a-fA-F]{6}", x) for x in details)
+            has_motion = any(any(token in x.lower() for token in ("ms", "px", "%")) for x in details)
+            has_rhythm = any(any(token in x.lower() for token in ("char", "line", "punct", "字", "行", "标点")) for x in details)
+            return not (has_color and has_motion and has_rhythm)
+        if code == "12_temporal_behavior":
+            numeric_count = sum(1 for x in details if re.search(r"\d", x))
+            has_clock = any(any(token in x.lower() for token in ("countdown", "timestamp", "倒计时", "时间戳")) for x in details)
+            return not (numeric_count >= 3 and has_clock)
+        return False
 
     def _build_user_prompt(
         self,
@@ -629,14 +1117,17 @@ class CharacterSpecBuilder:
         scene_anchor = scene_ids[0] if scene_ids else "S1"
         out: List[CharacterGenerationSpec] = []
         for idx, role in enumerate(character_matrix, start=1):
-            mode = CharacterProfileMode.HUMAN_12
+            mode, entity_type = self._infer_fallback_mode_and_entity_type(role)
+            module_order = self._required_modules(mode)
             modules: List[CharacterSpecModule] = []
-            for code in HUMAN_MODULE_ORDER:
+            for code in module_order:
                 title = DEFAULT_MODULE_TITLES.get(code, code)
                 objective, executable, visual, audio, interaction, continuity = self._fallback_module_payload(
                     code=code,
                     role=role,
                     scene_anchor=scene_anchor,
+                    profile_mode=mode,
+                    entity_type=entity_type,
                 )
                 modules.append(
                     CharacterSpecModule(
@@ -661,9 +1152,13 @@ class CharacterSpecBuilder:
                 CharacterGenerationSpec(
                     character_id=f"C{idx:02d}",
                     entity_name=role.slot,
-                    entity_type="human",
+                    entity_type=entity_type,
                     profile_mode=mode,
-                    identity_summary=f"{role.slot} wants {role.actionable_goal} but fears {role.fear}.",
+                    identity_summary=self._fallback_identity_summary(
+                        role=role,
+                        profile_mode=mode,
+                        entity_type=entity_type,
+                    ),
                     anchor_from_steps=[
                         role.role_code,
                         scene_anchor,
@@ -671,10 +1166,10 @@ class CharacterSpecBuilder:
                         f"antagonist:{role.antagonist}",
                     ],
                     modules=modules,
-                    production_handoff=[
-                        f"Casting: actor must play desire({role.desire}) versus fear({role.fear}) without exposition lines.",
-                        f"Performance: trigger({role.trigger}) must visibly shift into escalation action({role.escalation_action}).",
-                    ],
+                    production_handoff=self._fallback_production_handoff(
+                        role=role,
+                        profile_mode=mode,
+                    ),
                     risk_notes=[
                         f"If module drift appears, re-anchor to trigger={role.trigger} and goal={role.actionable_goal}.",
                     ],
@@ -688,7 +1183,16 @@ class CharacterSpecBuilder:
         code: str,
         role: CharacterMatrixRole,
         scene_anchor: str,
+        profile_mode: CharacterProfileMode,
+        entity_type: str,
     ) -> tuple[str, List[str], List[str], List[str], List[str], List[str]]:
+        if profile_mode == CharacterProfileMode.UNIVERSAL_14:
+            return self._fallback_universal_module_payload(
+                code=code,
+                role=role,
+                scene_anchor=scene_anchor,
+                entity_type=entity_type,
+            )
         slot = role.slot
         antagonist = role.antagonist
         if code == "01_identity_core":
@@ -848,3 +1352,324 @@ class CharacterSpecBuilder:
             ["Arc phase change must coincide with matrix or chain status change."],
             ["Final phase must echo opening image with a reversed power meaning."],
         )
+
+    def _infer_fallback_mode_and_entity_type(
+        self,
+        role: CharacterMatrixRole,
+    ) -> tuple[CharacterProfileMode, str]:
+        text = " ".join(
+            [
+                clean_text(role.slot).lower(),
+                clean_text(role.actionable_goal).lower(),
+                clean_text(role.desire).lower(),
+                clean_text(role.fear).lower(),
+            ]
+        )
+        universal_keywords = [
+            "算法",
+            "系统",
+            "机制",
+            "规则",
+            "面板",
+            "评分",
+            "账单",
+            "扣款",
+            "工单",
+            "弹窗",
+            "语音",
+            "短信",
+            "通知",
+            "合同",
+            "自动",
+            "导航",
+        ]
+        if any(keyword in text for keyword in universal_keywords):
+            return CharacterProfileMode.UNIVERSAL_14, "system"
+        return CharacterProfileMode.HUMAN_12, "human"
+
+    def _fallback_identity_summary(
+        self,
+        *,
+        role: CharacterMatrixRole,
+        profile_mode: CharacterProfileMode,
+        entity_type: str,
+    ) -> str:
+        if profile_mode == CharacterProfileMode.HUMAN_12:
+            return f"{role.slot} wants {role.actionable_goal} but fears {role.fear}."
+        return (
+            f"{role.slot} operates as a {entity_type} entity that enforces {role.actionable_goal} "
+            f"and escalates whenever {role.trigger} threatens its control loop."
+        )
+
+    def _fallback_production_handoff(
+        self,
+        *,
+        role: CharacterMatrixRole,
+        profile_mode: CharacterProfileMode,
+    ) -> List[str]:
+        if profile_mode == CharacterProfileMode.HUMAN_12:
+            return [
+                f"Casting: actor must play desire({role.desire}) versus fear({role.fear}) without exposition lines.",
+                f"Performance: trigger({role.trigger}) must visibly shift into escalation action({role.escalation_action}).",
+            ]
+        return [
+            f"Design: expose {role.slot} through UI, sound, or procedural surfaces rather than human close-up.",
+            f"Post/VFX: every escalation beat must render {role.escalation_action} as a visible state change with timestampable evidence.",
+        ]
+
+    def _fallback_universal_module_payload(
+        self,
+        *,
+        code: str,
+        role: CharacterMatrixRole,
+        scene_anchor: str,
+        entity_type: str,
+    ) -> tuple[str, List[str], List[str], List[str], List[str], List[str]]:
+        slot = role.slot
+        goal = role.actionable_goal
+        trigger = role.trigger
+        fear = role.fear
+        surfaces = self._fallback_surface_terms(role)
+        visual_surface = surfaces["visual"]
+        audio_surface = surfaces["audio"]
+        interaction_surface = surfaces["interaction"]
+        goal_short = self._short_fragment(goal, 36)
+        trigger_short = self._short_fragment(trigger, 36)
+        fear_short = self._short_fragment(fear, 24)
+        alliance_trade = self._short_fragment(role.alliance_trade or "visible trade item", 32)
+
+        if code == "01_entity_type":
+            return (
+                f"Ontology lock and narrative carrier for {slot}.",
+                [
+                    f"Entity class remains {entity_type}; its story carrier is fixed to {visual_surface}, first verified in {scene_anchor}.",
+                    f"On-screen label format uses {role.role_code}-SYS plus one status word tied to {goal_short}.",
+                    f"No human-face substitution is allowed; control appears only through {visual_surface}, {audio_surface}, and {interaction_surface}.",
+                ],
+                [f"{visual_surface} must appear with stable labels, IDs, or thresholds."],
+                [f"{audio_surface} introduces the entity before or during escalation."],
+                [f"{interaction_surface} confirms the entity can change world state in-scene."],
+                [f"Entity classification cannot drift once the first enforcement surface is established."],
+            )
+        if code == "02_physical_or_operational_form":
+            return (
+                f"Operational shell and state layout for {slot}.",
+                [
+                    f"Warning layout: top bar shows order/account ID and HH:MM:SS timestamp; middle area holds {visual_surface}; bottom row keeps two controls from {interaction_surface}.",
+                    f"Consequence layout: top bar switches to execution time and state code; middle area swaps to penalty or lock reason; bottom row collapses to one disabled acknowledgement strip.",
+                    f"When {trigger_short} fires, the header color changes within 200ms, the middle field adds an evidence code, and the footer removes the last free-exit path tied to {goal_short}.",
+                ],
+                [f"Show the shell through frames that reveal hierarchy, lock state, and field density."],
+                [f"{audio_surface} changes when the shell shifts from warning to execution."],
+                [f"{interaction_surface} must be reachable, blockable, or acknowledged by the human subject."],
+                [f"Operational form changes only at decision or punishment thresholds."],
+            )
+        if code == "03_scale_and_boundaries":
+            return (
+                f"Scale and boundary map for {slot}.",
+                [
+                    "Visible boundary set is locked to three layers: pocket-screen panel, room-level audio spill, and screenshot/printable notice residue.",
+                    f"Off-screen data may exist, but it cannot affect the plot until a receipt, badge, or notice enters frame after {goal_short}.",
+                    f"Boundary crossing occurs in one beat when {trigger_short} upgrades the entity from background strip to blocking card or forced audio channel.",
+                ],
+                [f"Frames must indicate whether {slot} occupies pocket-screen, room audio, or public notice space."],
+                [f"{audio_surface} must reveal when the entity crosses from background into forced attention."],
+                [f"Boundary crossing should interrupt or redirect the protagonist's current action."],
+                [f"Do not expand the entity beyond its declared channel set without a new rule trigger."],
+            )
+        if code == "04_perception_system":
+            return (
+                f"Sensing fields for {slot}.",
+                [
+                    "Observed fields are fixed to timestamp, GPS drift, order or account state, answer status, payment status, and evidence-upload count.",
+                    f"Blind spot: context explanations tied to {fear_short} do not enter scoring until they are converted into file, time, or location tokens.",
+                    "Every read event must leave one visible field bundle: status chip, last-update time, and one traceable evidence code.",
+                ],
+                [f"Use highlighted fields or counters on {visual_surface} to show sensing logic."],
+                [f"{audio_surface} must differentiate warning readout from confirmed detection."],
+                [f"{interaction_surface} should force the protagonist to feed or deny data."],
+                [f"Sensed inputs remain consistent across scenes unless a new channel is introduced on-screen."],
+            )
+        if code == "05_action_system":
+            return (
+                f"Action loop for {slot}.",
+                [
+                    f"Output ladder is fixed as detect -> warn -> compress choices -> execute -> record, centered on {goal_short}.",
+                    f"Execution gesture resolves into {self._short_fragment(role.escalation_action, 40)} and must leave one visible confirmation plus one residue artifact.",
+                    "After any execution, a record ID remains on-screen for at least two beats and can be captured by screenshot or ledger view.",
+                ],
+                [f"Visible outputs include {visual_surface} state flips, locks, badges, countdowns, or deduction marks."],
+                [f"{audio_surface} must mark warning, escalation, and execution as separate cues."],
+                [f"{interaction_surface} must either narrow choices or force acknowledgement."],
+                [f"Action loop cannot skip the record/evidence step once punishment is triggered."],
+            )
+        if code == "06_energy_or_resource_model":
+            return (
+                f"Resource model for {slot}.",
+                [
+                    "Primary resources are live data freshness, authority badge, countdown budget, and reachable channel availability.",
+                    "Secondary resources are compliance history, stored evidence, and user attention; low attention is shown by repeat pings rather than narration.",
+                    f"When the protagonist evades {goal_short}, drain order is fixed as privilege first, response time second, benefit rows third.",
+                ],
+                [f"Visual resource cues appear as timers, signal bars, queue counters, or privilege badges on {visual_surface}."],
+                [f"{audio_surface} must thin out or repeat when resource pressure increases."],
+                [f"{interaction_surface} should expose which resource must be paid, uploaded, or surrendered."],
+                [f"Resource rules must align with the same trigger path across all appearances."],
+            )
+        if code == "07_constraints_and_rules":
+            return (
+                f"Rule sheet for {slot}.",
+                [
+                    f"Rule R1 condition: refusal or exit stays on-screen for 2.0s during {goal_short}; response: the free-exit control greys out for 15s and a yellow risk badge appears; evidence: one event row with reason code R1 and exact timestamp is written.",
+                    f"Rule R2 condition: {trigger_short} is detected or confirmed by screenshot/log; response: the state upgrades to red enforcement and applies the next penalty surface within one refresh; evidence: UI shows a penalty ID plus one retained screenshot or ledger reference.",
+                    f"Rule R3 condition: appeal or negotiation starts without the required proof bundle; response: system refuses reversal, keeps the current punishment state, and routes the user into a closed acknowledgement path; evidence: one rejection stamp or locked-ticket note remains visible.",
+                ],
+                [f"{visual_surface} must show one rule in plain text or icon-lock form."],
+                [f"{audio_surface} must encode rule severity with tone/pace changes."],
+                [f"{interaction_surface} should reveal that rules are not negotiable without extra evidence."],
+                [f"Rule phrasing must stay consistent across scenes; only severity can escalate."],
+            )
+        if code == "08_goal_system":
+            return (
+                f"Layered goal stack for {slot}.",
+                [
+                    f"Immediate goal is {goal_short}; it occupies the largest text block and highest-priority action path whenever the entity appears.",
+                    "Phase goal is visible discipline: every deviation must leave a badge, score loss, or deduction row that other modules can read.",
+                    f"Long goal is internalized fear: by late scenes the subject self-adjusts before the prompt finishes, proving {fear_short} has become routine.",
+                ],
+                [f"Goal priority must be inferable from which element dominates {visual_surface}."],
+                [f"{audio_surface} should shorten as the immediate goal overtakes persuasion."],
+                [f"{interaction_surface} must show when the entity shifts from option to command."],
+                [f"Layered goals cannot contradict the core stance: {role.stance}."],
+            )
+        if code == "09_behavior_patterns":
+            return (
+                f"Repeatable behavior patterns for {slot}.",
+                [
+                    "Pattern A: soft warning appears once with neutral tone and one escape route still open.",
+                    "Pattern B: ignored prompt returns as countdown or queue compression, reducing button count or decision time by roughly one third to two thirds.",
+                    "Pattern C: refusal or delay ends with irreversible logging, leaving a receipt row, lock badge, or account residue that persists into the next scene.",
+                ],
+                [f"Patterns must be recognizable via recurring arrangement on {visual_surface}."],
+                [f"{audio_surface} should repeat with measurable interval changes rather than random variation."],
+                [f"{interaction_surface} must reveal the cost of each ignored prompt."],
+                [f"Repeated patterns intensify, but their order remains stable for audience comprehension."],
+            )
+        if code == "10_expression_language":
+            return (
+                f"Expression language pack for {slot}.",
+                [
+                    f"Warning lexicon is limited to three verb families tied to {goal_short}: continue / confirm / accept for compliance, and lock / overdue / downgrade for punishment; each line stays within 12 Chinese characters or 24 Latin characters.",
+                    "State colors are fixed as #6B7280 for idle, #F59E0B for warning, and #EF4444 for execution; after punishment the palette cannot return to warm neutral within the same scene.",
+                    "Alert motion is fixed to 240ms scale 100%-108%-100% plus 16px vertical shake, while voice or chime repeats every 1.2s; punctuation rhythm keeps one clause per line and never exceeds two lines before the next cue.",
+                ],
+                [f"{visual_surface} must expose typography, contrast, and state-color rules."],
+                [f"{audio_surface} must include voice/alert cadence rules with repeat interval."],
+                [f"{interaction_surface} must surface command verbs, disabled states, and acknowledgement wording."],
+                [f"Expression language cannot soften after execution; it must stay colder or more final."],
+            )
+        if code == "11_relationship_vectors":
+            return (
+                f"Dependency and control vectors for {slot}.",
+                [
+                    f"Primary control over {self._short_fragment(role.antagonist, 24)} appears as blocked buttons, priced delay, or disabled appeal path, with the current holder marked by one badge or payer label.",
+                    f"Alliance with {self._short_fragment(role.ally, 24)} activates only after {alliance_trade}; before that the ally surface stays grey, pending, or rate-limited.",
+                    "Any leverage shift requires one visible transaction: payment posted, evidence accepted, authority badge added, or public confirmation stamped.",
+                ],
+                [f"Relationship power must be visible as access states or highlighted fields on {visual_surface}."],
+                [f"{audio_surface} must turn harsher when dependency becomes enforceable."],
+                [f"{interaction_surface} should let another actor confirm, deny, or escalate the vector."],
+                [f"Vectors only change after payment, evidence, or public confirmation occurs."],
+            )
+        if code == "12_temporal_behavior":
+            return (
+                f"Temporal ladder for {slot}.",
+                [
+                    "Default interval: state refresh every 30s with a visible HH:MM:SS timestamp in the top-right corner and one neutral cue on each refresh.",
+                    f"Reminder interval: if no compliant action arrives for 10s, the next prompt repeats every 10s; once {trigger_short} is detected, the open decision window collapses from 30s to 8s.",
+                    "Final execution interval: last 5s flash at 1Hz and hard-lock at 0s for 60s, leaving a countdown ring, one execution timestamp, and a retained penalty or route-change record.",
+                ],
+                [f"{visual_surface} must show shrinking time margins or refreshed timestamps."],
+                [f"{audio_surface} must accelerate, repeat, or hard-stop according to deadline phase."],
+                [f"{interaction_surface} must deny postponement after the final interval begins."],
+                [f"Temporal behavior must match the same escalation ladder in every recurrence."],
+            )
+        if code == "13_failure_modes":
+            return (
+                f"Failure and override matrix for {slot}.",
+                [
+                    "Failure mode FM-1: missing timestamp, GPS, or evidence file turns the panel amber, writes 'pending verification', and pauses punishment for one refresh cycle.",
+                    "Failure mode FM-2: public contradiction or manual override inserts an override badge and delays execution until the next authoritative refresh.",
+                    f"Failure mode FM-3: exploiting the blind spot tied to {fear_short} creates conflicting logs; only a new authority badge or uploaded proof bundle can resolve it.",
+                ],
+                [f"Failures must be visible as missing fields, warning states, or paused enforcement on {visual_surface}."],
+                [f"{audio_surface} should flatten, loop, or cut when failure mode is active."],
+                [f"{interaction_surface} must expose the exact field or proof that can stop enforcement."],
+                [f"Failure states are temporary unless a new authority intervenes on-screen."],
+            )
+        return (
+            f"Arc transformation map for {slot}.",
+            [
+                f"Phase 1 in {scene_anchor}: the entity occupies no more than 20% of the frame or one narrow audio lane and reads as routine background governance.",
+                "Phase 2: warning expands into a blocking card or forced audio state, reducing available actions to one compliant path and one costly refusal path.",
+                "Phase 3: consequence executes with a timestamped log, a visible loss, and a residue artifact the protagonist can carry into the next scene.",
+                "Phase 4: the closing state echoes Phase 1 with changed power meaning, so the same prompt shape now reads as threat, debt, or exposed weakness.",
+            ],
+            [f"Each phase must alter {visual_surface} in density, contrast, or visibility."],
+            [f"{audio_surface} must shift from signal to command to residue."],
+            [f"{interaction_surface} must move from optional attention to forced acknowledgement."],
+            [f"The final phase must echo the first phase with changed power meaning in {scene_anchor} or later scenes."],
+        )
+
+    @staticmethod
+    def _short_fragment(value: object, max_length: int) -> str:
+        text = clean_text(str(value))
+        if len(text) <= max_length:
+            return text
+        if max_length <= 1:
+            return text[:max_length]
+        return text[: max_length - 1] + "…"
+
+    def _fallback_surface_terms(self, role: CharacterMatrixRole) -> Dict[str, str]:
+        text = " ".join([clean_text(role.slot), clean_text(role.actionable_goal)])
+        if any(keyword in text for keyword in ["弹窗", "导航", "派单"]):
+            return {
+                "visual": "order cards, route overlays, and countdown pop-ups",
+                "audio": "navigation chimes and forced-prompt voice lines",
+                "interaction": "accept/refuse buttons and auto-redirect controls",
+            }
+        if any(keyword in text for keyword in ["评分", "分数", "面板", "等级"]):
+            return {
+                "visual": "score panels, downgraded badges, and greyed-out benefit rows",
+                "audio": "penalty pips and rank-drop confirmation tones",
+                "interaction": "tap-through score detail drawers and disabled privilege buttons",
+            }
+        if any(keyword in text for keyword in ["扣款", "账单", "净收入", "罚款"]):
+            return {
+                "visual": "ledger rows, red deduction chips, and net-income jump fields",
+                "audio": "deduction confirmation ticks and settlement buzzers",
+                "interaction": "statement expanders, deduction detail toggles, and receipt exports",
+            }
+        if any(keyword in text for keyword in ["工单", "申诉", "客服", "证据"]):
+            return {
+                "visual": "ticket forms, evidence checklists, and rejection stamps",
+                "audio": "queue prompts and canned-service voice responses",
+                "interaction": "upload slots, dropdown verdicts, and resubmit locks",
+            }
+        if any(keyword in text for keyword in ["短信", "电话", "催收", "还款"]):
+            return {
+                "visual": "incoming-call banners, repayment reminders, and urgency message stacks",
+                "audio": "auto-dial loops and debt-reminder voice prompts",
+                "interaction": "answer/decline actions, callback timers, and promise-to-pay fields",
+            }
+        if any(keyword in text for keyword in ["房租", "合同", "押金", "通知"]):
+            return {
+                "visual": "contract clauses, deadline notices, and deposit-deduction highlights",
+                "audio": "message alerts and confirmation tones",
+                "interaction": "notice acknowledgements, signature boxes, and rule links",
+            }
+        return {
+            "visual": "dashboard rows, warning labels, and status fields",
+            "audio": "notification pings and execution tones",
+            "interaction": "confirm buttons, locked actions, and evidence panels",
+        }

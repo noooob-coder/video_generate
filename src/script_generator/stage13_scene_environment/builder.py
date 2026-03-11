@@ -1,4 +1,4 @@
-"""
+﻿"""
 Model-first builder for Step 13 scene environment system.
 """
 
@@ -7,7 +7,7 @@ from __future__ import annotations
 import json
 import re
 import time
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
@@ -40,6 +40,7 @@ from ..prompt_trace_projection import (
     compact_step1_core,
     compact_step12_card_for_environment,
 )
+from ..parallel_utils import DEFAULT_MAX_WORKERS, parallel_map_ordered, resolve_max_workers
 from .utils import clean_text, scene_id_key, unique_keep_order, parse_json_object
 
 
@@ -73,9 +74,17 @@ class Step13SceneEnvironmentBuilder:
 
     _MAX_INVOKE_RETRIES = 3
 
-    def __init__(self, llm: Optional[ILLMProvider] = None):
+    def __init__(
+        self,
+        llm: Optional[ILLMProvider] = None,
+        *,
+        llm_factory: Optional[Callable[[], ILLMProvider]] = None,
+        worker_max_concurrency: int = DEFAULT_MAX_WORKERS,
+    ):
         self._prompt_manager = PromptManager()
-        self._llm = llm or LangChainLLMProvider("step13_scene_environment_builder")
+        self._llm_factory = llm_factory
+        self._worker_max_concurrency = max(1, int(worker_max_concurrency))
+        self._llm = llm or (llm_factory() if llm_factory is not None else self._create_default_llm())
 
     def build(
         self,
@@ -98,8 +107,15 @@ class Step13SceneEnvironmentBuilder:
         if not step12_scene_skeleton_cards:
             return []
 
-        system_prompt = self._prompt_manager.get("step13_scene_environment_builder")
-        user_prompt = self._build_user_prompt(
+        fallback_specs = self._build_fallback_specs(
+            step12_scene_skeleton_cards=step12_scene_skeleton_cards,
+            scene_skeleton_cards=scene_skeleton_cards,
+            character_specs=character_specs,
+            scene_overview_matrix=scene_overview_matrix,
+            emotion_rows=emotion_rows,
+            information_release_table=information_release_table,
+        )
+        shared_payload = self._build_worker_shared_payload(
             user_input=user_input,
             analysis=analysis,
             card=card,
@@ -112,41 +128,65 @@ class Step13SceneEnvironmentBuilder:
             scene_expression_sheets=scene_expression_sheets,
             scene_skeleton_cards=scene_skeleton_cards,
             character_specs=character_specs,
-            step12_scene_skeleton_cards=step12_scene_skeleton_cards,
-            revision_notes=revision_notes,
         )
-        response_text = self._invoke(system_prompt=system_prompt, user_prompt=user_prompt)
-        payload = parse_json_object(response_text or "")
-        if response_text and not payload:
-            strict_prompt = (
-                "Previous output was not valid JSON. Return strict JSON only.\n"
-                + user_prompt
-            )
-            response_text = self._invoke(system_prompt=system_prompt, user_prompt=strict_prompt)
-            payload = parse_json_object(response_text or "")
-
-        parsed_specs = self._parse_specs(
-            payload.get("scene_environment_specs") or payload.get("specs"),
-            step12_scene_skeleton_cards=step12_scene_skeleton_cards,
+        worker_system_prompt = self._prompt_manager.get("step13_scene_environment_scene_worker")
+        tasks = [
+            {
+                "card": card12,
+                "system_prompt": worker_system_prompt,
+                "worker_prompt": self._build_worker_prompt(
+                    shared_payload=shared_payload,
+                    scene_card=card12,
+                    information_release_table=information_release_table,
+                    emotion_rows=emotion_rows,
+                    scene_overview_matrix=scene_overview_matrix,
+                    scene_expression_sheets=scene_expression_sheets,
+                    scene_skeleton_cards=scene_skeleton_cards,
+                    character_specs=character_specs,
+                    revision_notes=revision_notes,
+                ),
+            }
+            for card12 in step12_scene_skeleton_cards
+        ]
+        max_workers = resolve_max_workers(
+            task_count=len(tasks),
+            requested_max_workers=self._worker_max_concurrency,
+            allow_parallel=self._supports_parallel_workers(),
         )
-        fallback_specs = self._build_fallback_specs(
-            step12_scene_skeleton_cards=step12_scene_skeleton_cards,
-            scene_skeleton_cards=scene_skeleton_cards,
-            character_specs=character_specs,
-            scene_overview_matrix=scene_overview_matrix,
-            emotion_rows=emotion_rows,
-            information_release_table=information_release_table,
-        )
+        parsed_specs = {
+            spec.scene_id: spec
+            for spec in parallel_map_ordered(tasks, self._run_worker_task, max_workers=max_workers)
+            if spec is not None
+        }
         return self._merge_specs(
             parsed_specs=parsed_specs,
             fallback_specs=fallback_specs,
             step12_scene_skeleton_cards=step12_scene_skeleton_cards,
         )
 
-    def _invoke(self, *, system_prompt: str, user_prompt: str) -> Optional[str]:
+    def _create_default_llm(self) -> ILLMProvider:
+        return LangChainLLMProvider("step13_scene_environment_builder")
+
+    def _create_worker_llm(self) -> ILLMProvider:
+        if self._llm_factory is not None:
+            return self._llm_factory()
+        if isinstance(self._llm, LangChainLLMProvider):
+            return LangChainLLMProvider("step13_scene_environment_builder")
+        return self._llm
+
+    def _supports_parallel_workers(self) -> bool:
+        return self._llm_factory is not None or isinstance(self._llm, LangChainLLMProvider)
+
+    def _invoke_with_llm(
+        self,
+        *,
+        llm: ILLMProvider,
+        system_prompt: str,
+        user_prompt: str,
+    ) -> Optional[str]:
         for attempt in range(self._MAX_INVOKE_RETRIES):
             try:
-                response = self._llm.invoke([
+                response = llm.invoke([
                     SystemMessage(content=system_prompt),
                     HumanMessage(content=user_prompt),
                 ])
@@ -163,6 +203,203 @@ class Step13SceneEnvironmentBuilder:
             if attempt + 1 < self._MAX_INVOKE_RETRIES:
                 time.sleep(2 + attempt)
         return None
+
+    def _invoke(self, *, system_prompt: str, user_prompt: str) -> Optional[str]:
+        return self._invoke_with_llm(
+            llm=self._llm,
+            system_prompt=system_prompt,
+            user_prompt=user_prompt,
+        )
+
+    def _run_worker_task(self, task: dict) -> Optional[Step13SceneEnvironmentSpec]:
+        scene_card = task["card"]
+        response_text = self._invoke_with_llm(
+            llm=self._create_worker_llm(),
+            system_prompt=task["system_prompt"],
+            user_prompt=task["worker_prompt"],
+        )
+        payload = parse_json_object(response_text or "")
+        if response_text and not payload:
+            strict_prompt = "Previous output was not valid JSON. Return a single scene_environment_spec JSON object only.\n" + task["worker_prompt"]
+            response_text = self._invoke_with_llm(
+                llm=self._create_worker_llm(),
+                system_prompt=task["system_prompt"],
+                user_prompt=strict_prompt,
+            )
+            payload = parse_json_object(response_text or "")
+
+        candidate = payload.get("scene_environment_spec") or payload.get("spec") or payload
+        parsed = self._parse_specs([candidate], step12_scene_skeleton_cards=[scene_card])
+        return parsed.get(clean_text(scene_card.scene_id))
+
+    def _build_worker_shared_payload(
+        self,
+        *,
+        user_input: str,
+        analysis: InspirationAnalysis,
+        card: PhilosophicalPropositionCard,
+        conflict_matrix: ConflictRealitySliceMatrix,
+        character_matrix: Sequence[CharacterMatrixRole],
+        information_release_table: Sequence[InformationReleaseRow],
+        emotion_rows: Sequence[SceneEmotionTemperatureRow],
+        scene_overview_matrix: Sequence[SceneOverviewMatrixRow],
+        global_expression_rules: Optional[GlobalExpressionRules],
+        scene_expression_sheets: Sequence[SceneExpressionSheetRow],
+        scene_skeleton_cards: Sequence[SceneSkeletonCard],
+        character_specs: Sequence[CharacterGenerationSpec],
+    ) -> dict:
+        return {
+            "user_input": user_input,
+            "step1": compact_step1_core(
+                analysis=analysis,
+                card=card,
+                conflict_matrix=conflict_matrix,
+            ),
+            "step2_character_matrix": [
+                {
+                    "role_code": x.role_code,
+                    "slot": x.slot,
+                    "goal": x.actionable_goal,
+                    "fear": x.fear,
+                    "trigger": x.trigger,
+                }
+                for x in character_matrix
+            ],
+            "step6_information_release_overview": [
+                {
+                    "kip_id": x.kip_id,
+                    "audience_question": x.audience_question,
+                    "release_carrier": x.release_carrier,
+                    "post_release_change": x.post_release_change,
+                }
+                for x in information_release_table[:6]
+            ],
+            "step7_emotion_overview": [
+                {
+                    "scene_id": x.scene_id,
+                    "emotion_temperature": x.emotion_temperature,
+                    "emotion_direction": x.emotion_direction.value,
+                }
+                for x in emotion_rows[:6]
+            ],
+            "step8_scene_overview": [
+                {
+                    "scene_id": x.scene_id,
+                    "information_function_kip": x.information_function_kip,
+                    "theme_function": x.theme_function,
+                    "is_climax_node": x.is_climax_node,
+                }
+                for x in scene_overview_matrix
+            ],
+            "step9_global_expression_rules": compact_global_expression_rules(global_expression_rules),
+            "step9_scene_expression_overview": [
+                {
+                    "scene_id": x.scene_id,
+                    "audience_experience_goal": x.audience_experience_goal,
+                    "action_probe": x.action_probe,
+                    "action_escalation": x.action_escalation,
+                    "action_point_of_no_return": x.action_point_of_no_return,
+                }
+                for x in scene_expression_sheets
+            ],
+            "step10_scene_skeleton_overview": [
+                {
+                    "scene_id": x.scene_id,
+                    "scene_title": x.scene_title,
+                    "entry_state": x.entry_state,
+                    "space_power": x.space_power,
+                    "ending_hook": x.ending_hook,
+                }
+                for x in scene_skeleton_cards
+            ],
+            "step11_character_spec_overview": [
+                compact_character_spec_for_environment(x)
+                for x in character_specs
+            ],
+            "step13_required_source_rules": STEP13_REQUIRED_SOURCE_RULES,
+        }
+
+    def _build_worker_prompt(
+        self,
+        *,
+        shared_payload: dict,
+        scene_card: Step12SceneSkeletonCard,
+        information_release_table: Sequence[InformationReleaseRow],
+        emotion_rows: Sequence[SceneEmotionTemperatureRow],
+        scene_overview_matrix: Sequence[SceneOverviewMatrixRow],
+        scene_expression_sheets: Sequence[SceneExpressionSheetRow],
+        scene_skeleton_cards: Sequence[SceneSkeletonCard],
+        character_specs: Sequence[CharacterGenerationSpec],
+        revision_notes: Optional[Sequence[str]],
+    ) -> str:
+        scene_id = clean_text(scene_card.scene_id)
+        participants = {clean_text(x) for x in scene_card.participants}
+        payload = {
+            "shared_context": shared_payload,
+            "step12_scene_skeleton_card": compact_step12_card_for_environment(scene_card),
+            "step10_scene_skeleton": [
+                {
+                    "scene_id": x.scene_id,
+                    "scene_title": x.scene_title,
+                    "entry_state": x.entry_state,
+                    "space_power": x.space_power,
+                    "result": x.result,
+                    "cost": x.cost,
+                    "ending_hook": x.ending_hook,
+                }
+                for x in scene_skeleton_cards
+                if clean_text(x.scene_id) == scene_id
+            ],
+            "step11_character_specs": [
+                compact_character_spec_for_environment(x)
+                for x in character_specs
+                if clean_text(x.character_id) in participants
+                or clean_text(x.entity_name) in participants
+                or any(clean_text(anchor) in participants for anchor in x.anchor_from_steps)
+            ][:3],
+            "step6_information": [
+                {
+                    "kip_id": x.kip_id,
+                    "audience_question": x.audience_question,
+                    "release_carrier": x.release_carrier,
+                    "post_release_change": x.post_release_change,
+                }
+                for x in information_release_table[:2]
+            ],
+            "step7_emotion": [
+                {
+                    "scene_id": x.scene_id,
+                    "emotion_temperature": x.emotion_temperature,
+                    "emotion_direction": x.emotion_direction.value,
+                    "emotion_target": x.emotion_target,
+                }
+                for x in emotion_rows
+                if clean_text(x.scene_id) == scene_id
+            ],
+            "step8_overview": [
+                x.model_dump(mode="json") for x in scene_overview_matrix if clean_text(x.scene_id) == scene_id
+            ],
+            "step9_expression": [
+                {
+                    "scene_id": x.scene_id,
+                    "audience_experience_goal": x.audience_experience_goal,
+                    "action_probe": x.action_probe,
+                    "action_escalation": x.action_escalation,
+                    "action_point_of_no_return": x.action_point_of_no_return,
+                }
+                for x in scene_expression_sheets
+                if clean_text(x.scene_id) == scene_id
+            ],
+        }
+        text = (
+            "Build a single Step13 scene_environment_spec JSON object for the current scene only. "
+            "Return JSON only.\n"
+        )
+        text += f"{json.dumps(payload, ensure_ascii=False)}\n"
+        if revision_notes:
+            text += "Previous revision notes (must address first):\n"
+            text += f"{json.dumps([str(x) for x in revision_notes], ensure_ascii=False)}\n"
+        return text
 
     def _build_user_prompt(
         self,
@@ -292,43 +529,43 @@ class Step13SceneEnvironmentBuilder:
                 scene_id=scene_id,
                 scene_type_tags=self._to_list(item.get("scene_type_tags")),
                 scene_identity=self._first_non_empty(
-                    clean_text(str(item.get("scene_identity") or "")),
+                    self._clean_generated_text(item.get("scene_identity") or ""),
                     f"{scene_id} environment identity pending",
                 ),
                 morphology_profile=self._first_non_empty(
-                    clean_text(str(item.get("morphology_profile") or "")),
+                    self._clean_generated_text(item.get("morphology_profile") or ""),
                     "Primary morphology profile pending.",
                 ),
                 color_system=self._parse_color_system(item.get("color_system")),
                 seasonal_state=self._parse_seasonal_state(item.get("seasonal_state")),
                 micro_weather_signature=self._first_non_empty(
-                    clean_text(str(item.get("micro_weather_signature") or "")),
+                    self._clean_generated_text(item.get("micro_weather_signature") or ""),
                     "Micro weather signature pending.",
                 ),
                 surrounding_environment_200m=self._first_non_empty(
-                    clean_text(str(item.get("surrounding_environment_200m") or "")),
+                    self._clean_generated_text(item.get("surrounding_environment_200m") or ""),
                     "200m surrounding environment pending.",
                 ),
                 sensory_layer=self._parse_sensory_layer(item.get("sensory_layer")),
                 foreground_plan=self._first_non_empty(
-                    clean_text(str(item.get("foreground_plan") or "")),
+                    self._clean_generated_text(item.get("foreground_plan") or ""),
                     "Foreground layout pending.",
                 ),
                 midground_plan=self._first_non_empty(
-                    clean_text(str(item.get("midground_plan") or "")),
+                    self._clean_generated_text(item.get("midground_plan") or ""),
                     "Midground layout pending.",
                 ),
                 background_plan=self._first_non_empty(
-                    clean_text(str(item.get("background_plan") or "")),
+                    self._clean_generated_text(item.get("background_plan") or ""),
                     "Background layout pending.",
                 ),
                 set_construction_recipe=self._parse_build_recipe(item.get("set_construction_recipe")),
-                controllability_and_risks=self._to_list(item.get("controllability_and_risks")),
+                controllability_and_risks=self._sanitize_free_text_list(item.get("controllability_and_risks")),
                 fallback_scene_strategy=self._first_non_empty(
-                    clean_text(str(item.get("fallback_scene_strategy") or "")),
+                    self._clean_generated_text(item.get("fallback_scene_strategy") or ""),
                     "Fallback to practical setup while preserving action geometry and evidence paths.",
                 ),
-                continuity_rules=self._to_list(item.get("continuity_rules")),
+                continuity_rules=self._sanitize_free_text_list(item.get("continuity_rules")),
                 adaptive_modules=self._parse_adaptive_modules(
                     item.get("adaptive_modules"),
                     scene_id=scene_id,
@@ -383,7 +620,11 @@ class Step13SceneEnvironmentBuilder:
                 step10_card=step10_card,
                 emotion=emotion,
             )
-            set_recipe = self._fallback_build_recipe(overview=overview)
+            set_recipe = self._fallback_build_recipe(
+                card=card,
+                step10_card=step10_card,
+                overview=overview,
+            )
             observable_inventory = self._build_observable_inventory(
                 scene_id=scene_id,
                 card=card,
@@ -400,6 +641,8 @@ class Step13SceneEnvironmentBuilder:
                 scene_id=scene_id,
                 values=[
                     card.scene_title,
+                    card.entry_point,
+                    card.target_and_resistance,
                     card.theme_marker,
                     step10_card.scene_title if step10_card else "",
                     step10_card.space_power if step10_card else "",
@@ -514,17 +757,25 @@ class Step13SceneEnvironmentBuilder:
             merged_observables = self._merge_observable_inventory(
                 parsed_inventory=parsed.observable_inventory,
                 fallback_inventory=fallback.observable_inventory,
+                scene_id=scene_id,
             )
             merged_modules = self._merge_adaptive_modules(
                 parsed_modules=parsed.adaptive_modules,
                 fallback_modules=fallback.adaptive_modules,
                 fallback_observables=[x.obs_id for x in merged_observables],
             )
+            merged_recipe = self._merge_build_recipe(
+                parsed=parsed.set_construction_recipe,
+                fallback=fallback.set_construction_recipe,
+            )
 
             out.append(
                 Step13SceneEnvironmentSpec(
                     scene_id=scene_id,
-                    scene_type_tags=parsed.scene_type_tags or fallback.scene_type_tags,
+                    scene_type_tags=self._merge_scene_type_tags(
+                        parsed_tags=parsed.scene_type_tags,
+                        fallback_tags=fallback.scene_type_tags,
+                    ),
                     scene_identity=self._first_non_empty(parsed.scene_identity, fallback.scene_identity),
                     morphology_profile=self._first_non_empty(parsed.morphology_profile, fallback.morphology_profile),
                     color_system=SceneColorSystem(
@@ -561,22 +812,7 @@ class Step13SceneEnvironmentBuilder:
                     foreground_plan=self._first_non_empty(parsed.foreground_plan, fallback.foreground_plan),
                     midground_plan=self._first_non_empty(parsed.midground_plan, fallback.midground_plan),
                     background_plan=self._first_non_empty(parsed.background_plan, fallback.background_plan),
-                    set_construction_recipe=SceneBuildRecipe(
-                        practical_set_ratio=self._first_non_empty(
-                            parsed.set_construction_recipe.practical_set_ratio,
-                            fallback.set_construction_recipe.practical_set_ratio,
-                        ),
-                        location_dress_ratio=self._first_non_empty(
-                            parsed.set_construction_recipe.location_dress_ratio,
-                            fallback.set_construction_recipe.location_dress_ratio,
-                        ),
-                        digital_extension_ratio=self._first_non_empty(
-                            parsed.set_construction_recipe.digital_extension_ratio,
-                            fallback.set_construction_recipe.digital_extension_ratio,
-                        ),
-                        materials_and_process=parsed.set_construction_recipe.materials_and_process
-                        or fallback.set_construction_recipe.materials_and_process,
-                    ),
+                    set_construction_recipe=merged_recipe,
                     controllability_and_risks=parsed.controllability_and_risks or fallback.controllability_and_risks,
                     fallback_scene_strategy=self._first_non_empty(
                         parsed.fallback_scene_strategy,
@@ -594,14 +830,14 @@ class Step13SceneEnvironmentBuilder:
         if not isinstance(raw, dict):
             raw = {}
         return SceneColorSystem(
-            base=self._first_non_empty(clean_text(str(raw.get("base") or "")), "neutral graphite base"),
-            accent=self._first_non_empty(clean_text(str(raw.get("accent") or "")), "controlled cyan accent"),
+            base=self._first_non_empty(self._clean_generated_text(raw.get("base") or ""), "neutral graphite base"),
+            accent=self._first_non_empty(self._clean_generated_text(raw.get("accent") or ""), "controlled cyan accent"),
             contamination=self._first_non_empty(
-                clean_text(str(raw.get("contamination") or "")),
+                self._clean_generated_text(raw.get("contamination") or ""),
                 "rust and sodium contamination along pressure contact points",
             ),
             dry_wet_shift=self._first_non_empty(
-                clean_text(str(raw.get("dry_wet_shift") or "")),
+                self._clean_generated_text(raw.get("dry_wet_shift") or ""),
                 "dry matte at entry; wet reflective streaks at pressure and exit paths",
             ),
         )
@@ -610,13 +846,14 @@ class Step13SceneEnvironmentBuilder:
         if not isinstance(raw, dict):
             raw = {}
         visible = self._to_list(raw.get("visible_evidence"))
+        visible = [self._clean_generated_text(x) for x in visible if self._clean_generated_text(x)]
         if not visible:
             visible = [
                 "edge vegetation and residue indicate ongoing seasonal transition",
                 "surface moisture pattern shifts between entry-mid-exit timeline",
             ]
         return SceneSeasonalState(
-            phase=self._first_non_empty(clean_text(str(raw.get("phase") or "")), "late season transition"),
+            phase=self._first_non_empty(self._clean_generated_text(raw.get("phase") or ""), "late season transition"),
             visible_evidence=visible,
         )
 
@@ -624,26 +861,27 @@ class Step13SceneEnvironmentBuilder:
         if not isinstance(raw, dict):
             raw = {}
         return SceneSensoryLayer(
-            visual=self._first_non_empty(clean_text(str(raw.get("visual") or "")), "visible stress lines and trace marks"),
-            audio=self._first_non_empty(clean_text(str(raw.get("audio") or "")), "compressed ambient band with sharp transients"),
-            tactile=self._first_non_empty(clean_text(str(raw.get("tactile") or "")), "surface temperature and friction shift"),
-            odor=self._first_non_empty(clean_text(str(raw.get("odor") or "")), "mixed metallic, damp, and synthetic residue"),
+            visual=self._first_non_empty(self._clean_generated_text(raw.get("visual") or ""), "visible stress lines and trace marks"),
+            audio=self._first_non_empty(self._clean_generated_text(raw.get("audio") or ""), "compressed ambient band with sharp transients"),
+            tactile=self._first_non_empty(self._clean_generated_text(raw.get("tactile") or ""), "surface temperature and friction shift"),
+            odor=self._first_non_empty(self._clean_generated_text(raw.get("odor") or ""), "mixed metallic, damp, and synthetic residue"),
         )
 
     def _parse_build_recipe(self, raw: object) -> SceneBuildRecipe:
         if not isinstance(raw, dict):
             raw = {}
         materials = self._to_list(raw.get("materials_and_process"))
+        materials = [self._clean_generated_text(x) for x in materials if self._clean_generated_text(x)]
         if not materials:
             materials = [
-                "Practical hard surfaces with controlled wear map on interaction edges.",
-                "Detachable pressure partitions for action escalation blocking.",
-                "Targeted wet-down and residue pass tied to timeline continuity marks.",
+                "Practical set 0.60: install 10m x 2.4m reusable hard flats, 3 resettable threshold blockers, and 2 contact-surface wear maps with tape marks every 0.5m.",
+                "Location dress 0.30: place 6 movable props, 2 signage sources, and one 1.2m x 3.0m wet-down strip aligned to the action corridor.",
+                "Digital extension 0.10: extend depth by 8m-12m beyond the practical end line and add no more than 3 distant movement traces per shot family.",
             ]
         return SceneBuildRecipe(
-            practical_set_ratio=self._first_non_empty(clean_text(str(raw.get("practical_set_ratio") or "")), "60%"),
-            location_dress_ratio=self._first_non_empty(clean_text(str(raw.get("location_dress_ratio") or "")), "30%"),
-            digital_extension_ratio=self._first_non_empty(clean_text(str(raw.get("digital_extension_ratio") or "")), "10%"),
+            practical_set_ratio=self._normalize_ratio(raw.get("practical_set_ratio"), "0.60"),
+            location_dress_ratio=self._normalize_ratio(raw.get("location_dress_ratio"), "0.30"),
+            digital_extension_ratio=self._normalize_ratio(raw.get("digital_extension_ratio"), "0.10"),
             materials_and_process=materials,
         )
 
@@ -664,17 +902,28 @@ class Step13SceneEnvironmentBuilder:
             out.append(
                 SceneAdaptiveModule(
                     module_name=self._first_non_empty(
-                        clean_text(str(item.get("module_name") or "")),
+                        self._clean_generated_text(item.get("module_name") or ""),
                         f"{scene_id}-adaptive-module-{idx:02d}",
                     ),
                     why_needed=self._first_non_empty(
-                        clean_text(str(item.get("why_needed") or "")),
+                        self._clean_generated_text(item.get("why_needed") or ""),
                         "Adaptive module required to keep scene-specific pressure cues observable.",
                     ),
                     observables=self._to_list(item.get("observables")),
-                    construction_method=self._to_list(item.get("construction_method")),
-                    constraints=self._to_list(item.get("constraints")),
-                    source_refs=self._to_list(item.get("source_refs")) or list(default_refs),
+                    construction_method=[
+                        self._clean_generated_text(x)
+                        for x in self._to_list(item.get("construction_method"))
+                        if self._clean_generated_text(x)
+                    ],
+                    constraints=[
+                        self._clean_generated_text(x)
+                        for x in self._to_list(item.get("constraints"))
+                        if self._clean_generated_text(x)
+                    ],
+                    source_refs=self._filter_source_refs_for_key(
+                        key="adaptive_modules",
+                        refs=self._to_list(item.get("source_refs")),
+                    ) or list(default_refs),
                 )
             )
         return out
@@ -698,25 +947,28 @@ class Step13SceneEnvironmentBuilder:
             zone = self._normalize_zone(item.get("location_zone"))
             out.append(
                 SceneObservableItem(
-                    obs_id=self._first_non_empty(clean_text(str(item.get("obs_id") or "")), f"{scene_id}-OBS-{idx:02d}"),
+                    obs_id=self._first_non_empty(self._clean_generated_text(item.get("obs_id") or ""), f"{scene_id}-OBS-{idx:02d}"),
                     modality=modality,
-                    object_name=self._first_non_empty(clean_text(str(item.get("object_name") or "")), f"{zone} {modality} object"),
+                    object_name=self._first_non_empty(self._clean_generated_text(item.get("object_name") or ""), f"{zone} {modality} object"),
                     location_zone=zone,
                     time_slice=time_slice,
-                    state=self._first_non_empty(clean_text(str(item.get("state") or "")), "observable baseline established"),
+                    state=self._first_non_empty(self._clean_generated_text(item.get("state") or ""), "observable baseline established"),
                     state_change=self._first_non_empty(
-                        clean_text(str(item.get("state_change") or "")),
+                        self._clean_generated_text(item.get("state_change") or ""),
                         "state shifts under local pressure variation",
                     ),
                     evidence=self._first_non_empty(
-                        clean_text(str(item.get("evidence") or "")),
+                        self._clean_generated_text(item.get("evidence") or ""),
                         "visible or audible trace confirms state change",
                     ),
                     capture_method=self._first_non_empty(
-                        clean_text(str(item.get("capture_method") or "")),
+                        self._clean_generated_text(item.get("capture_method") or ""),
                         "multi-angle practical capture with direct evidence framing",
                     ),
-                    source_refs=self._to_list(item.get("source_refs")) or list(default_refs),
+                    source_refs=self._filter_source_refs_for_key(
+                        key="observable_inventory",
+                        refs=self._to_list(item.get("source_refs")),
+                    ) or list(default_refs),
                 )
             )
         return out
@@ -817,21 +1069,28 @@ class Step13SceneEnvironmentBuilder:
             odor += "; sharp burnt-plastic spikes during escalation"
         return SceneSensoryLayer(visual=visual, audio=audio, tactile=tactile, odor=odor)
 
-    def _fallback_build_recipe(self, *, overview: Optional[SceneOverviewMatrixRow]) -> SceneBuildRecipe:
+    def _fallback_build_recipe(
+        self,
+        *,
+        card: Step12SceneSkeletonCard,
+        step10_card: Optional[SceneSkeletonCard],
+        overview: Optional[SceneOverviewMatrixRow],
+    ) -> SceneBuildRecipe:
         if overview and overview.is_climax_node:
-            practical_ratio, location_ratio, digital_ratio = "70%", "20%", "10%"
+            practical_ratio, location_ratio, digital_ratio = "0.70", "0.20", "0.10"
         else:
-            practical_ratio, location_ratio, digital_ratio = "60%", "30%", "10%"
+            practical_ratio, location_ratio, digital_ratio = "0.60", "0.30", "0.10"
+        scene_seed = self._observable_scene_seed(card=card, step10_card=step10_card)
         return SceneBuildRecipe(
             practical_set_ratio=practical_ratio,
             location_dress_ratio=location_ratio,
             digital_extension_ratio=digital_ratio,
             materials_and_process=[
-                "Build practical hard surfaces with removable weathering layers for continuity resets.",
-                "Use modular partitions to switch corridor width between probe and escalation beats.",
-                "Apply directional wet-down maps tied to timeline state changes.",
-                "Integrate practical fixtures that can shift dominance without relighting full set.",
-                "Reserve digital extension for depth continuation and distant movement traces.",
+                f"Practical set {practical_ratio}: build a {scene_seed} action lane 3.6m x 1.8m with 2 threshold markers, 1 resettable blocker, and 2 hero contact surfaces aligned to the entry threshold and primary control surface.",
+                f"Location dress {location_ratio}: place 6 scene-specific props/signage units, 2 practical motivator lights, and 1 residue strip 1.5m x 4.0m tied to the mid-scene pressure beat and evidence carrier.",
+                f"Digital extension {digital_ratio}: extend background depth by 8m-12m only beyond the practical stop line, adding no more than 3 distant traces that support the exit consequence and unresolved debt cue.",
+                f"Continuity map: capture entry/mid/exit stills for {scene_seed}, reset residue in under 3 minutes, and re-hit tape marks every 0.5m before the next take.",
+                "Measured pressure shift: choose one per scene and lock it before shoot day: lux drop 20-30%, corridor width reduction 0.4m-0.8m, or reflection increase 3dB-6dB.",
             ],
         )
 
@@ -845,6 +1104,7 @@ class Step13SceneEnvironmentBuilder:
     ) -> List[SceneObservableItem]:
         items: List[SceneObservableItem] = []
         obs_index = 1
+        scene_seed = self._observable_scene_seed(card=card, step10_card=step10_card)
         evidence_seed = self._join_non_empty(
             [card.action_probe, card.action_escalation, card.action_commit_or_retreat],
             sep=" -> ",
@@ -855,10 +1115,10 @@ class Step13SceneEnvironmentBuilder:
             "exit": ("residual and unresolved", "trace marks remain while movement paths split"),
         }
         visual_object = {
-            "entry_zone": "threshold seam, door hardware, and control interface",
-            "action_zone": "primary interaction table cluster and hand-contact surfaces",
-            "pressure_zone": "narrow corridor and choke-point blocker objects",
-            "exit_zone": "release path boundary and carry-out residue area",
+            "entry_zone": f"{scene_seed} entry threshold and first control surface",
+            "action_zone": f"{scene_seed} primary interaction surface and hand-contact cluster",
+            "pressure_zone": f"{scene_seed} choke point, blocker edge, and compression marker",
+            "exit_zone": f"{scene_seed} exit residue band and carry-out boundary",
         }
         capture_visual = {
             "entry_zone": "wide static frame plus threshold-mark inserts",
@@ -894,36 +1154,36 @@ class Step13SceneEnvironmentBuilder:
             (
                 "audio",
                 [
-                    "ambient room tone and infrastructure hum",
-                    "movement friction and object-impact transients",
-                    "distant external feedback channel",
+                    f"{scene_seed} alert stack and ambient infrastructure hum",
+                    f"{scene_seed} movement friction and object-impact transients",
+                    f"{scene_seed} distant feedback or public spill channel",
                 ],
                 "directional boom + plant mic + isolated ambience stem",
             ),
             (
                 "tactile",
                 [
-                    "contact temperature on handles and edge rails",
-                    "surface friction and vibration transfer under movement",
-                    "air-pressure feel between open and compressed zones",
+                    f"{scene_seed} handle temperature and edge pressure transfer",
+                    f"{scene_seed} surface drag and vibration transfer under movement",
+                    f"{scene_seed} air-pressure squeeze between open and compressed zones",
                 ],
                 "close contact insert + actor reaction benchmark",
             ),
             (
                 "odor",
                 [
-                    "metal and damp residue blend",
-                    "synthetic insulation and dust lift from active movement",
-                    "detergent and stale air mismatch near exit path",
+                    f"{scene_seed} metal-damp residue blend",
+                    f"{scene_seed} synthetic insulation and dust lift",
+                    f"{scene_seed} stale-air mismatch near exit path",
                 ],
                 "odor cue via actor response and material interaction trace",
             ),
             (
                 "dynamic",
                 [
-                    "crowd and actor flow vectors through entry and action lines",
-                    "line-of-sight occlusion changes during escalation",
-                    "residual motion decay and consequence drift at exit",
+                    f"{scene_seed} crowd and actor flow vectors through entry and action lines",
+                    f"{scene_seed} line-of-sight occlusion changes during escalation",
+                    f"{scene_seed} residual motion decay and consequence drift at exit",
                 ],
                 "overhead blocking map + moving witness markers",
             ),
@@ -1032,7 +1292,7 @@ class Step13SceneEnvironmentBuilder:
         out: Dict[str, List[str]] = {}
         raw_dict = raw if isinstance(raw, dict) else {}
         for key in STEP13_KEY_SOURCE_FIELDS:
-            refs = self._to_list(raw_dict.get(key))
+            refs = self._clean_source_refs(self._to_list(raw_dict.get(key)))
             if not refs:
                 refs = [f"MISSING_SOURCE: {STEP13_REQUIRED_SOURCE_RULES[key][0]}.{scene_id}"]
             out[key] = refs
@@ -1047,7 +1307,11 @@ class Step13SceneEnvironmentBuilder:
     ) -> Dict[str, List[str]]:
         out: Dict[str, List[str]] = {}
         for key in STEP13_KEY_SOURCE_FIELDS:
-            merged = unique_keep_order(list(parsed_refs.get(key) or []) + list(fallback_refs.get(key) or []))
+            parsed_filtered = self._filter_source_refs_for_key(
+                key=key,
+                refs=list(parsed_refs.get(key) or []),
+            )
+            merged = self._clean_source_refs(parsed_filtered + list(fallback_refs.get(key) or []))
             if not merged:
                 merged = [f"MISSING_SOURCE: {STEP13_REQUIRED_SOURCE_RULES[key][0]}.{scene_id}"]
             out[key] = merged
@@ -1080,6 +1344,7 @@ class Step13SceneEnvironmentBuilder:
         *,
         parsed_inventory: Sequence[SceneObservableItem],
         fallback_inventory: Sequence[SceneObservableItem],
+        scene_id: str,
     ) -> List[SceneObservableItem]:
         fallback_by_key = {self._obs_key(x): x for x in fallback_inventory}
         merged: Dict[Tuple[str, str, str], SceneObservableItem] = {}
@@ -1090,22 +1355,28 @@ class Step13SceneEnvironmentBuilder:
                 merged[key] = item
                 continue
             merged[key] = SceneObservableItem(
-                obs_id=self._first_non_empty(item.obs_id, fb.obs_id),
+                obs_id=fb.obs_id,
                 modality=self._normalize_modality(item.modality),
                 object_name=self._first_non_empty(item.object_name, fb.object_name),
                 location_zone=self._normalize_zone(item.location_zone),
                 time_slice=self._normalize_time_slice(item.time_slice),
                 state=self._first_non_empty(item.state, fb.state),
                 state_change=self._first_non_empty(item.state_change, fb.state_change),
-                evidence=self._first_non_empty(item.evidence, fb.evidence),
+                evidence=fb.evidence if self._is_placeholder_observation_evidence(item.evidence) else self._first_non_empty(item.evidence, fb.evidence),
                 capture_method=self._first_non_empty(item.capture_method, fb.capture_method),
-                source_refs=unique_keep_order(list(item.source_refs) + list(fb.source_refs)),
+                source_refs=self._filter_source_refs_for_key(
+                    key="observable_inventory",
+                    refs=list(item.source_refs) + list(fb.source_refs),
+                ) or list(fb.source_refs),
             )
         for fb in fallback_inventory:
             key = self._obs_key(fb)
             if key not in merged:
                 merged[key] = fb
-        return sorted(merged.values(), key=lambda x: self._obs_sort_key(x.obs_id))
+        return self._renumber_observable_inventory(
+            scene_id=scene_id,
+            items=sorted(merged.values(), key=lambda x: self._obs_sort_key(x.obs_id)),
+        )
 
     def _merge_adaptive_modules(
         self,
@@ -1125,14 +1396,6 @@ class Step13SceneEnvironmentBuilder:
                 continue
             fb = module_map.get(key)
             if fb is None:
-                module_map[key] = SceneAdaptiveModule(
-                    module_name=module.module_name,
-                    why_needed=module.why_needed,
-                    observables=module.observables or list(fallback_observables[:3]),
-                    construction_method=module.construction_method,
-                    constraints=module.constraints,
-                    source_refs=module.source_refs,
-                )
                 continue
             module_map[key] = SceneAdaptiveModule(
                 module_name=self._first_non_empty(module.module_name, fb.module_name),
@@ -1140,36 +1403,45 @@ class Step13SceneEnvironmentBuilder:
                 observables=module.observables or fb.observables or list(fallback_observables[:3]),
                 construction_method=module.construction_method or fb.construction_method,
                 constraints=module.constraints or fb.constraints,
-                source_refs=unique_keep_order(list(module.source_refs) + list(fb.source_refs)),
+                source_refs=self._filter_source_refs_for_key(
+                    key="adaptive_modules",
+                    refs=list(module.source_refs) + list(fb.source_refs),
+                ) or list(fb.source_refs),
             )
         out = list(module_map.values())
         out.sort(key=lambda x: clean_text(x.module_name).lower())
         return out
 
     def _derive_scene_type_tags(self, *, scene_id: str, values: Sequence[str]) -> List[str]:
-        tags: List[str] = [f"{scene_id.lower()}-environment"]
-        for value in values:
-            text = clean_text(value)
-            if not text:
-                continue
-            slug = self._slug(text)
-            if slug:
-                tags.append(slug)
-            for token in re.split(r"[^A-Za-z0-9]+", text):
-                token = clean_text(token).lower()
-                if len(token) >= 4:
-                    tags.append(token)
-            if any(x in text for x in ("会议", "board", "hearing", "tribunal")):
-                tags.append("institutional-negotiation-space")
-            if any(x in text for x in ("家", "家庭", "dining", "kitchen", "bedroom")):
-                tags.append("domestic-pressure-space")
-            if any(x in text for x in ("医院", "clinic", "ward", "icu")):
-                tags.append("medical-fragility-space")
-            if any(x in text for x in ("山", "森林", "峡谷", "coast", "harbor", "field")):
-                tags.append("terrain-exposed-space")
-            if any(x in text for x in ("车站", "站", "platform", "terminal", "transit")):
-                tags.append("transit-threshold-space")
-        return unique_keep_order(tags)[:10]
+        text = " ".join(clean_text(value) for value in values if clean_text(value))
+        tags: List[str] = []
+        keyword_tags = [
+            (("商圈", "mall", "pickup", "取餐"), "mall-pickup-corner"),
+            (("红绿灯", "路口", "斑马线", "intersection", "crosswalk"), "street-intersection-countdown"),
+            (("楼道", "走廊", "hallway", "stair"), "stairwell-threshold-pressure"),
+            (("雨棚", "awning", "棚下"), "rain-awning-call-trap"),
+            (("门外", "门口", "doorstep", "房东"), "doorstep-final-notice"),
+            (("厨房", "餐桌", "手账", "kitchen", "ledger"), "kitchen-ledger-collapse"),
+            (("便利店", "店门口", "convenience"), "convenience-front-pressure"),
+            (("分享", "发送", "导出", "录屏", "截图", "share", "export", "screen"), "evidence-capture-surface"),
+            (("申诉", "工单", "ticket", "appeal", "客服"), "appeal-gate-interface"),
+            (("扣款", "账单", "bill", "ledger", "罚款"), "deduction-ledger-surface"),
+            (("电话", "催收", "短信", "call", "debt"), "debt-call-pressure"),
+            (("合同", "租", "押金", "contract", "rent"), "contract-deadline-space"),
+            (("倒计时", "countdown", "时限", "deadline"), "countdown-pressure-space"),
+            (("公开", "群发", "曝光", "public", "broadcast"), "public-exposure-threshold"),
+        ]
+        for keywords, tag in keyword_tags:
+            if any(keyword in text for keyword in keywords):
+                tags.append(tag)
+
+        slug = self._slug(text)
+        if slug and self._is_descriptive_tag(slug):
+            tags.append(slug)
+
+        if not tags:
+            tags.append(f"{scene_id.lower()}-specific-pressure-space")
+        return unique_keep_order(tags)[:8]
 
     def _slug(self, text: str) -> str:
         ascii_text = re.sub(r"[^A-Za-z0-9]+", "-", text).strip("-").lower()
@@ -1179,6 +1451,178 @@ class Step13SceneEnvironmentBuilder:
         if compact:
             return f"scene-{compact}"
         return ""
+
+    @staticmethod
+    def _clean_generated_text(value: object) -> str:
+        text = clean_text(str(value))
+        if not text:
+            return ""
+        if "MISSING_SOURCE" in text.upper():
+            return ""
+        return text
+
+    @staticmethod
+    def _clean_source_refs(refs: Sequence[str]) -> List[str]:
+        cleaned = unique_keep_order([clean_text(x) for x in refs if clean_text(x)])
+        concrete = [x for x in cleaned if "MISSING_SOURCE" not in x.upper()]
+        return concrete or cleaned
+
+    def _filter_source_refs_for_key(self, *, key: str, refs: Sequence[str]) -> List[str]:
+        allowed_prefixes = STEP13_REQUIRED_SOURCE_RULES.get(key, [])
+        cleaned = self._clean_source_refs(refs)
+        if not allowed_prefixes:
+            return cleaned
+        filtered = []
+        for ref in cleaned:
+            if any(
+                ref == prefix or (ref.startswith(prefix + ".") and "[" not in ref and "shared_context" not in ref)
+                for prefix in allowed_prefixes
+            ):
+                filtered.append(ref)
+        return filtered
+
+    def _sanitize_free_text_list(self, raw: object) -> List[str]:
+        values = self._to_list(raw)
+        out: List[str] = []
+        for value in values:
+            text = self._clean_generated_text(value)
+            if not text:
+                continue
+            if "source_ref" in text.lower():
+                continue
+            out.append(text)
+        return out
+
+    @staticmethod
+    def _normalize_ratio(value: object, fallback: str) -> str:
+        text = clean_text(str(value))
+        if not text:
+            return fallback
+        percent_match = re.fullmatch(r"(\d+(?:\.\d+)?)\s*%", text)
+        if percent_match:
+            return f"{float(percent_match.group(1)) / 100.0:.2f}"
+        decimal_match = re.fullmatch(r"0(?:\.\d+)?|1(?:\.0+)?", text)
+        if decimal_match:
+            return f"{float(text):.2f}"
+        return fallback
+
+    @staticmethod
+    def _is_placeholder_observation_evidence(value: object) -> bool:
+        text = clean_text(str(value)).lower()
+        if not text:
+            return True
+        placeholder_patterns = (
+            "visible or audible trace confirms state change",
+            "placeholder",
+            "generic",
+            "pending",
+        )
+        return any(pattern in text for pattern in placeholder_patterns)
+
+    def _merge_build_recipe(
+        self,
+        *,
+        parsed: SceneBuildRecipe,
+        fallback: SceneBuildRecipe,
+    ) -> SceneBuildRecipe:
+        return fallback
+
+    def _merge_scene_type_tags(
+        self,
+        *,
+        parsed_tags: Sequence[str],
+        fallback_tags: Sequence[str],
+    ) -> List[str]:
+        cleaned = [clean_text(x).lower() for x in parsed_tags if clean_text(x)]
+        descriptive = [tag for tag in cleaned if self._is_descriptive_tag(tag)]
+        return unique_keep_order(descriptive or list(fallback_tags))[:8]
+
+    @staticmethod
+    def _is_descriptive_tag(tag: str) -> bool:
+        if len(tag) < 6:
+            return False
+        parts = [part for part in tag.split("-") if part]
+        if len(parts) < 2:
+            return False
+        if tag.startswith("scene-") or tag.endswith("-environment"):
+            return False
+        if sum(1 for part in parts if len(part) <= 1) >= 2:
+            return False
+        return True
+
+    @staticmethod
+    def _is_executable_recipe_materials(materials: Sequence[str]) -> bool:
+        if len(materials) < 3:
+            return False
+        measurable_count = 0
+        for item in materials:
+            text = clean_text(item).lower()
+            if re.search(r"\d", text) and any(
+                token in text for token in ("m", "cm", "mm", "db", "lux", "k", "minute", "min", "sec", "s")
+            ):
+                measurable_count += 1
+        return measurable_count >= 2
+
+    @staticmethod
+    def _renumber_observable_inventory(
+        *,
+        scene_id: str,
+        items: Sequence[SceneObservableItem],
+    ) -> List[SceneObservableItem]:
+        out: List[SceneObservableItem] = []
+        zone_order = {name: idx for idx, name in enumerate(ZONE_ORDER)}
+        time_order = {name: idx for idx, name in enumerate(TIME_SLICES)}
+        modality_order = {name: idx for idx, name in enumerate(MODALITIES)}
+        ordered_items = sorted(
+            items,
+            key=lambda item: (
+                time_order.get(clean_text(item.time_slice), 99),
+                modality_order.get(clean_text(item.modality), 99),
+                zone_order.get(clean_text(item.location_zone), 99),
+                clean_text(item.object_name),
+            ),
+        )
+        for idx, item in enumerate(ordered_items, start=1):
+            out.append(
+                SceneObservableItem(
+                    obs_id=f"{scene_id}-OBS-{idx:02d}",
+                    modality=item.modality,
+                    object_name=item.object_name,
+                    location_zone=item.location_zone,
+                    time_slice=item.time_slice,
+                    state=item.state,
+                    state_change=item.state_change,
+                    evidence=item.evidence,
+                    capture_method=item.capture_method,
+                    source_refs=item.source_refs,
+                )
+            )
+        return out
+
+    def _short_text(self, value: object, max_length: int) -> str:
+        text = clean_text(str(value))
+        if len(text) <= max_length:
+            return text
+        if max_length <= 1:
+            return text[:max_length]
+        return text[: max_length - 1] + "…"
+
+    def _observable_scene_seed(
+        self,
+        *,
+        card: Step12SceneSkeletonCard,
+        step10_card: Optional[SceneSkeletonCard],
+    ) -> str:
+        seed = self._first_non_empty(
+            card.scene_title,
+            step10_card.scene_title if step10_card else "",
+            card.theme_marker,
+            card.entry_point,
+        )
+        seed = clean_text(seed)
+        if len(seed) > 28:
+            seed = seed[:27] + "…"
+        return seed or clean_text(card.scene_id)
 
     def _weather_from_emotion(self, emotion: Optional[SceneEmotionTemperatureRow]) -> str:
         temperature = int(getattr(emotion, "emotion_temperature", 3) or 3)
@@ -1283,3 +1727,4 @@ class Step13SceneEnvironmentBuilder:
     def _join_non_empty(values: Sequence[str], *, sep: str) -> str:
         cleaned = [clean_text(x) for x in values if clean_text(x)]
         return sep.join(cleaned)
+

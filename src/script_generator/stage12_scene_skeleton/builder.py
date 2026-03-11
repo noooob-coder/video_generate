@@ -7,7 +7,7 @@ from __future__ import annotations
 import json
 import re
 import time
-from typing import Dict, List, Optional, Sequence
+from typing import Callable, Dict, List, Optional, Sequence
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
@@ -36,6 +36,7 @@ from ..prompt_trace_projection import (
     compact_global_expression_rules,
     compact_step1_core,
 )
+from ..parallel_utils import DEFAULT_MAX_WORKERS, parallel_map_ordered, resolve_max_workers
 from .utils import clean_text, scene_id_key, unique_keep_order, parse_json_object
 
 
@@ -62,9 +63,17 @@ class Step12SceneSkeletonBuilder:
 
     _MAX_INVOKE_RETRIES = 3
 
-    def __init__(self, llm: Optional[ILLMProvider] = None):
+    def __init__(
+        self,
+        llm: Optional[ILLMProvider] = None,
+        *,
+        llm_factory: Optional[Callable[[], ILLMProvider]] = None,
+        worker_max_concurrency: int = DEFAULT_MAX_WORKERS,
+    ):
         self._prompt_manager = PromptManager()
-        self._llm = llm or LangChainLLMProvider("step12_scene_skeleton_builder")
+        self._llm_factory = llm_factory
+        self._worker_max_concurrency = max(1, int(worker_max_concurrency))
+        self._llm = llm or (llm_factory() if llm_factory is not None else self._create_default_llm())
 
     def build(
         self,
@@ -91,41 +100,6 @@ class Step12SceneSkeletonBuilder:
         if not scenes:
             return []
 
-        system_prompt = self._prompt_manager.get("step12_scene_skeleton_builder")
-        user_prompt = self._build_user_prompt(
-            user_input=user_input,
-            analysis=analysis,
-            card=card,
-            conflict_matrix=conflict_matrix,
-            character_matrix=character_matrix,
-            scenes=scenes,
-            hooks=hooks,
-            main_chain=main_chain,
-            intensity_rows=intensity_rows,
-            retreat_map=retreat_map,
-            information_release_table=information_release_table,
-            emotion_rows=emotion_rows,
-            scene_overview_matrix=scene_overview_matrix,
-            global_expression_rules=global_expression_rules,
-            scene_expression_sheets=scene_expression_sheets,
-            scene_skeleton_cards=scene_skeleton_cards,
-            character_specs=character_specs,
-            revision_notes=revision_notes,
-        )
-        response_text = self._invoke(system_prompt=system_prompt, user_prompt=user_prompt)
-        payload = parse_json_object(response_text or "")
-        if response_text and not payload:
-            strict_prompt = (
-                "上一轮输出不是合法 JSON。请仅输出 JSON，不要任何解释。"
-                + user_prompt
-            )
-            response_text = self._invoke(system_prompt=system_prompt, user_prompt=strict_prompt)
-            payload = parse_json_object(response_text or "")
-
-        parsed_cards = self._parse_cards(
-            payload.get("scene_skeleton_cards") or payload.get("cards"),
-            scenes=scenes,
-        )
         fallback_cards = self._build_fallback_cards(
             character_matrix=character_matrix,
             scenes=scenes,
@@ -139,16 +113,85 @@ class Step12SceneSkeletonBuilder:
             scene_skeleton_cards=scene_skeleton_cards,
             character_specs=character_specs,
         )
+        shared_payload = self._build_worker_shared_payload(
+            user_input=user_input,
+            analysis=analysis,
+            card=card,
+            conflict_matrix=conflict_matrix,
+            character_matrix=character_matrix,
+            hooks=hooks,
+            main_chain=main_chain,
+            intensity_rows=intensity_rows,
+            retreat_map=retreat_map,
+            information_release_table=information_release_table,
+            emotion_rows=emotion_rows,
+            scene_overview_matrix=scene_overview_matrix,
+            global_expression_rules=global_expression_rules,
+            scene_expression_sheets=scene_expression_sheets,
+            scene_skeleton_cards=scene_skeleton_cards,
+            character_specs=character_specs,
+        )
+        worker_system_prompt = self._prompt_manager.get("step12_scene_skeleton_scene_worker")
+        tasks = [
+            {
+                "scene": scene,
+                "system_prompt": worker_system_prompt,
+                "worker_prompt": self._build_worker_prompt(
+                    shared_payload=shared_payload,
+                    scene=scene,
+                    character_specs=character_specs,
+                    hooks=hooks,
+                    intensity_rows=intensity_rows,
+                    retreat_map=retreat_map,
+                    information_release_table=information_release_table,
+                    emotion_rows=emotion_rows,
+                    scene_overview_matrix=scene_overview_matrix,
+                    scene_expression_sheets=scene_expression_sheets,
+                    scene_skeleton_cards=scene_skeleton_cards,
+                    revision_notes=revision_notes,
+                ),
+            }
+            for scene in scenes
+        ]
+        max_workers = resolve_max_workers(
+            task_count=len(tasks),
+            requested_max_workers=self._worker_max_concurrency,
+            allow_parallel=self._supports_parallel_workers(),
+        )
+        parsed_cards = {
+            card.scene_id: card
+            for card in parallel_map_ordered(tasks, self._run_worker_task, max_workers=max_workers)
+            if card is not None
+        }
         return self._merge_with_fallback(
             parsed_cards=parsed_cards,
             fallback_cards=fallback_cards,
             scenes=scenes,
         )
 
-    def _invoke(self, *, system_prompt: str, user_prompt: str) -> Optional[str]:
+    def _create_default_llm(self) -> ILLMProvider:
+        return LangChainLLMProvider("step12_scene_skeleton_builder")
+
+    def _create_worker_llm(self) -> ILLMProvider:
+        if self._llm_factory is not None:
+            return self._llm_factory()
+        if isinstance(self._llm, LangChainLLMProvider):
+            return LangChainLLMProvider("step12_scene_skeleton_builder")
+        return self._llm
+
+    def _supports_parallel_workers(self) -> bool:
+        return self._llm_factory is not None or isinstance(self._llm, LangChainLLMProvider)
+
+    def _invoke_with_llm(
+        self,
+        *,
+        llm: ILLMProvider,
+        system_prompt: str,
+        user_prompt: str,
+    ) -> Optional[str]:
         for attempt in range(self._MAX_INVOKE_RETRIES):
             try:
-                response = self._llm.invoke([
+                response = llm.invoke([
                     SystemMessage(content=system_prompt),
                     HumanMessage(content=user_prompt),
                 ])
@@ -165,6 +208,238 @@ class Step12SceneSkeletonBuilder:
             if attempt + 1 < self._MAX_INVOKE_RETRIES:
                 time.sleep(2 + attempt)
         return None
+
+    def _invoke(self, *, system_prompt: str, user_prompt: str) -> Optional[str]:
+        return self._invoke_with_llm(
+            llm=self._llm,
+            system_prompt=system_prompt,
+            user_prompt=user_prompt,
+        )
+
+    def _run_worker_task(self, task: dict) -> Optional[Step12SceneSkeletonCard]:
+        scene = task["scene"]
+        response_text = self._invoke_with_llm(
+            llm=self._create_worker_llm(),
+            system_prompt=task["system_prompt"],
+            user_prompt=task["worker_prompt"],
+        )
+        payload = parse_json_object(response_text or "")
+        if response_text and not payload:
+            strict_prompt = "上一轮输出不是合法 JSON。请仅输出单个 scene_skeleton_card JSON 对象。\n" + task["worker_prompt"]
+            response_text = self._invoke_with_llm(
+                llm=self._create_worker_llm(),
+                system_prompt=task["system_prompt"],
+                user_prompt=strict_prompt,
+            )
+            payload = parse_json_object(response_text or "")
+        candidate = payload.get("scene_skeleton_card") or payload.get("card") or payload
+        parsed = self._parse_cards([candidate], scenes=[scene])
+        return parsed.get(clean_text(scene.scene_id))
+
+    def _build_worker_shared_payload(
+        self,
+        *,
+        user_input: str,
+        analysis: InspirationAnalysis,
+        card: PhilosophicalPropositionCard,
+        conflict_matrix: ConflictRealitySliceMatrix,
+        character_matrix: Sequence[CharacterMatrixRole],
+        hooks: Sequence[SceneConsequenceHook],
+        main_chain: Sequence[str],
+        intensity_rows: Sequence[SceneIntensityScore],
+        retreat_map: Sequence[RetreatContractionEntry],
+        information_release_table: Sequence[InformationReleaseRow],
+        emotion_rows: Sequence[SceneEmotionTemperatureRow],
+        scene_overview_matrix: Sequence[SceneOverviewMatrixRow],
+        global_expression_rules: Optional[GlobalExpressionRules],
+        scene_expression_sheets: Sequence[SceneExpressionSheetRow],
+        scene_skeleton_cards: Sequence[SceneSkeletonCard],
+        character_specs: Sequence[CharacterGenerationSpec],
+    ) -> dict:
+        return {
+            "user_input": user_input,
+            "step1": compact_step1_core(
+                analysis=analysis,
+                card=card,
+                conflict_matrix=conflict_matrix,
+            ),
+            "step2_character_matrix": [
+                {
+                    "role_code": x.role_code,
+                    "slot": x.slot,
+                    "goal": x.actionable_goal,
+                    "desire": x.desire,
+                    "fear": x.fear,
+                    "antagonist": x.antagonist,
+                    "ally": x.ally,
+                }
+                for x in character_matrix
+            ],
+            "step4_main_chain": list(main_chain),
+            "step4_hooks_overview": [x.model_dump(mode="json") for x in hooks],
+            "step5_retreat_overview": [x.model_dump(mode="json") for x in retreat_map],
+            "step5_intensity_overview": [
+                {"scene_id": x.scene_id, "combined_score": x.combined_score}
+                for x in intensity_rows
+            ],
+            "step6_information_release_overview": [
+                {
+                    "kip_id": x.kip_id,
+                    "audience_question": x.audience_question,
+                    "release_carrier": x.release_carrier,
+                }
+                for x in information_release_table[:6]
+            ],
+            "step7_emotion_overview": [
+                {
+                    "scene_id": x.scene_id,
+                    "emotion_temperature": x.emotion_temperature,
+                    "emotion_direction": x.emotion_direction.value,
+                }
+                for x in emotion_rows[:6]
+            ],
+            "step8_scene_overview": [
+                {
+                    "scene_id": x.scene_id,
+                    "theme_function": x.theme_function,
+                    "is_climax_node": x.is_climax_node,
+                }
+                for x in scene_overview_matrix
+            ],
+            "step9_global_expression_rules": compact_global_expression_rules(global_expression_rules),
+            "step9_scene_expression_overview": [
+                {
+                    "scene_id": x.scene_id,
+                    "audience_experience_goal": x.audience_experience_goal,
+                    "scene_end_hook": x.scene_end_hook,
+                }
+                for x in scene_expression_sheets
+            ],
+            "step10_scene_skeleton_overview": [
+                {
+                    "scene_id": x.scene_id,
+                    "scene_title": x.scene_title,
+                    "key_choice": x.key_choice,
+                    "ending_hook": x.ending_hook,
+                }
+                for x in scene_skeleton_cards
+            ],
+            "step11_character_spec_overview": [
+                compact_character_spec_for_environment(x)
+                for x in character_specs
+            ],
+            "step12_hard_source_rules": REQUIRED_SOURCE_RULES,
+        }
+
+    def _build_worker_prompt(
+        self,
+        *,
+        shared_payload: dict,
+        scene: SceneMatrixRow,
+        character_specs: Sequence[CharacterGenerationSpec],
+        hooks: Sequence[SceneConsequenceHook],
+        intensity_rows: Sequence[SceneIntensityScore],
+        retreat_map: Sequence[RetreatContractionEntry],
+        information_release_table: Sequence[InformationReleaseRow],
+        emotion_rows: Sequence[SceneEmotionTemperatureRow],
+        scene_overview_matrix: Sequence[SceneOverviewMatrixRow],
+        scene_expression_sheets: Sequence[SceneExpressionSheetRow],
+        scene_skeleton_cards: Sequence[SceneSkeletonCard],
+        revision_notes: Optional[Sequence[str]],
+    ) -> str:
+        scene_id = clean_text(scene.scene_id)
+        participants = {clean_text(x) for x in scene.participants}
+        payload = {
+            "shared_context": shared_payload,
+            "scene": {
+                "scene_id": scene.scene_id,
+                "participants": list(scene.participants),
+                "scene_goal": scene.scene_goal,
+                "deep_choice": scene.deep_choice,
+                "cost_a": scene.cost_a,
+                "cost_b": scene.cost_b,
+                "surface_action": scene.surface_action,
+                "power_shift": scene.power_shift,
+                "escalation_level": scene.escalation_level,
+            },
+            "step4_hooks": [x.model_dump(mode="json") for x in hooks if clean_text(x.scene_id) == scene_id],
+            "step5_intensity": [
+                x.model_dump(mode="json") for x in intensity_rows if clean_text(x.scene_id) == scene_id
+            ],
+            "step5_retreat": [
+                x.model_dump(mode="json") for x in retreat_map if clean_text(x.scene_id) == scene_id
+            ],
+            "step6_information": [
+                {
+                    "kip_id": x.kip_id,
+                    "audience_question": x.audience_question,
+                    "release_carrier": x.release_carrier,
+                    "post_release_change": x.post_release_change,
+                }
+                for x in information_release_table[:2]
+            ],
+            "step7_emotion": [
+                {
+                    "scene_id": x.scene_id,
+                    "emotion_temperature": x.emotion_temperature,
+                    "emotion_direction": x.emotion_direction.value,
+                    "emotion_target": x.emotion_target,
+                }
+                for x in emotion_rows
+                if clean_text(x.scene_id) == scene_id
+            ],
+            "step8_overview": [
+                x.model_dump(mode="json") for x in scene_overview_matrix if clean_text(x.scene_id) == scene_id
+            ],
+            "step9_expression": [
+                {
+                    "scene_id": x.scene_id,
+                    "audience_experience_goal": x.audience_experience_goal,
+                    "action_probe": x.action_probe,
+                    "action_escalation": x.action_escalation,
+                    "action_point_of_no_return": x.action_point_of_no_return,
+                    "scene_end_hook": x.scene_end_hook,
+                }
+                for x in scene_expression_sheets
+                if clean_text(x.scene_id) == scene_id
+            ],
+            "step10_scene_skeleton": [
+                {
+                    "scene_id": x.scene_id,
+                    "scene_title": x.scene_title,
+                    "entry_state": x.entry_state,
+                    "a_goal_irreplaceability": x.a_goal_irreplaceability,
+                    "b_goal": x.b_goal,
+                    "action_probe": x.action_probe,
+                    "action_escalation": x.action_escalation,
+                    "action_no_return_or_retreat": x.action_no_return_or_retreat,
+                    "key_choice": x.key_choice,
+                    "option_a": x.option_a,
+                    "option_b": x.option_b,
+                    "cost_a": x.cost_a,
+                    "cost_b": x.cost_b,
+                    "result": x.result,
+                    "cost": x.cost,
+                    "ending_hook": x.ending_hook,
+                    "kip_reference": x.kip_reference,
+                    "marker_emotion": x.marker_emotion,
+                    "marker_theme": x.marker_theme,
+                }
+                for x in scene_skeleton_cards
+                if clean_text(x.scene_id) == scene_id
+            ],
+            "step11_character_specs": [
+                compact_character_spec_for_environment(x)
+                for x in character_specs
+                if clean_text(x.character_id) in participants or clean_text(x.entity_name) in participants
+            ][:3],
+        }
+        text = "请基于以下聚焦数据，仅为当前 scene 输出一个 Step12 scene_skeleton_card JSON 对象：\n"
+        text += f"{json.dumps(payload, ensure_ascii=False)}\n"
+        if revision_notes:
+            text += "\n上一轮修改建议（本轮必须优先修复）：\n"
+            text += f"{json.dumps([str(x) for x in revision_notes], ensure_ascii=False)}\n"
+        return text
 
     def _build_user_prompt(
         self,
@@ -335,24 +610,24 @@ class Step12SceneSkeletonBuilder:
             source_refs = self._normalize_source_refs(item.get("source_refs"), scene_id=scene_id)
             card = Step12SceneSkeletonCard(
                 scene_id=scene_id,
-                scene_title=clean_text(str(item.get("scene_title") or item.get("title") or "")),
+                scene_title=self._clean_generated_text(item.get("scene_title") or item.get("title") or ""),
                 participants=participants,
-                entry_point=clean_text(str(item.get("entry_point") or "")),
-                target_and_resistance=clean_text(str(item.get("target_and_resistance") or "")),
-                action_probe=clean_text(str(item.get("action_probe") or "")),
-                action_escalation=clean_text(str(item.get("action_escalation") or "")),
-                action_commit_or_retreat=clean_text(str(item.get("action_commit_or_retreat") or "")),
-                key_choice=clean_text(str(item.get("key_choice") or "")),
-                option_a=clean_text(str(item.get("option_a") or "")),
-                option_b=clean_text(str(item.get("option_b") or "")),
-                cost_a=clean_text(str(item.get("cost_a") or "")),
-                cost_b=clean_text(str(item.get("cost_b") or "")),
-                result=clean_text(str(item.get("result") or "")),
-                cost=clean_text(str(item.get("cost") or "")),
-                hook=clean_text(str(item.get("hook") or item.get("ending_hook") or "")),
-                kip_marker=clean_text(str(item.get("kip_marker") or "")),
-                emotion_marker=clean_text(str(item.get("emotion_marker") or "")),
-                theme_marker=clean_text(str(item.get("theme_marker") or "")),
+                entry_point=self._clean_generated_text(item.get("entry_point") or ""),
+                target_and_resistance=self._clean_generated_text(item.get("target_and_resistance") or ""),
+                action_probe=self._clean_generated_text(item.get("action_probe") or ""),
+                action_escalation=self._clean_generated_text(item.get("action_escalation") or ""),
+                action_commit_or_retreat=self._clean_generated_text(item.get("action_commit_or_retreat") or ""),
+                key_choice=self._clean_generated_text(item.get("key_choice") or ""),
+                option_a=self._clean_generated_text(item.get("option_a") or ""),
+                option_b=self._clean_generated_text(item.get("option_b") or ""),
+                cost_a=self._clean_generated_text(item.get("cost_a") or ""),
+                cost_b=self._clean_generated_text(item.get("cost_b") or ""),
+                result=self._clean_generated_text(item.get("result") or ""),
+                cost=self._clean_generated_text(item.get("cost") or ""),
+                hook=self._clean_generated_text(item.get("hook") or item.get("ending_hook") or ""),
+                kip_marker=self._clean_generated_text(item.get("kip_marker") or ""),
+                emotion_marker=self._clean_generated_text(item.get("emotion_marker") or ""),
+                theme_marker=self._clean_generated_text(item.get("theme_marker") or ""),
                 source_refs=source_refs,
             )
             out[scene_id] = card
@@ -707,6 +982,13 @@ class Step12SceneSkeletonBuilder:
     def _join_non_empty(values: Sequence[str], *, sep: str) -> str:
         cleaned = [clean_text(x) for x in values if clean_text(x)]
         return sep.join(cleaned)
+
+    @staticmethod
+    def _clean_generated_text(value: object) -> str:
+        text = clean_text(str(value))
+        if "MISSING_SOURCE" in text.upper():
+            return ""
+        return text
 
     def _pick_kip_row(
         self,

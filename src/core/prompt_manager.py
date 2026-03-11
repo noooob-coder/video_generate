@@ -518,6 +518,12 @@ class PromptManager:
         "expression_system_builder",
         # Step10 骨架生成（保持一致）
         "scene_skeleton_builder",
+        # Step11-14 worker prompts
+        "character_spec_worker_builder",
+        "step12_scene_skeleton_scene_worker",
+        "step13_scene_environment_scene_worker",
+        "step14_dialogue_scene_worker",
+        "step14_dialogue_gate_reviewer",
         # Step14 对白编排
         "step14_dialogue_builder",
     }
