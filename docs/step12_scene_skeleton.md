@@ -58,6 +58,12 @@ python scripts/run_step12.py
 python scripts/run_step12.py --step11-trace tmp/<tmp_id>/step11/03_trace.json
 ```
 
+If Step12 auto-runs Step11 from Step10, you can override Step11 worker concurrency:
+
+```bash
+python scripts/run_step12.py --step10-trace tmp/<tmp_id>/step10/04_trace.json --step11-worker-max-concurrency 8
+```
+
 从用户输入直跑（自动补齐到 Step11）：
 
 ```bash

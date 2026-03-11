@@ -24,7 +24,8 @@ from src.models import (
     Step11SelfCheck,
     Step12SceneSkeletonCard,
 )
-from src.script_generator import Stage11CharacterGenerationPipeline, Stage12SceneSkeletonPipeline
+from src.script_generator import CharacterSpecBuilder, Stage11CharacterGenerationPipeline, Stage12SceneSkeletonPipeline
+from src.script_generator.stage11_character_generation import resolve_step11_worker_max_concurrency
 from src.script_generator.stage12_scene_skeleton.builder import REQUIRED_SOURCE_RULES
 
 from run_step11 import (
@@ -199,8 +200,16 @@ def _load_step11_trace(path: Path) -> Step11Bundle:
     )
 
 
-def _run_step11_from_step10_bundle(bundle: Step10Bundle, *, max_retries: int) -> Step11Bundle:
-    pipeline = Stage11CharacterGenerationPipeline()
+def _run_step11_from_step10_bundle(
+    bundle: Step10Bundle,
+    *,
+    max_retries: int,
+    worker_max_concurrency: Optional[int] = None,
+) -> Step11Bundle:
+    resolved_worker_max_concurrency = resolve_step11_worker_max_concurrency(worker_max_concurrency)
+    pipeline = Stage11CharacterGenerationPipeline(
+        builder=CharacterSpecBuilder(worker_max_concurrency=resolved_worker_max_concurrency)
+    )
     revision_notes: List[str] = []
     artifacts = None
 
@@ -369,6 +378,12 @@ def main() -> None:
     parser.add_argument("--step11-max-retries", type=int, default=2)
     parser.add_argument("--step9-max-retries", type=int, default=1)
     parser.add_argument("--step10-max-retries", type=int, default=1)
+    parser.add_argument(
+        "--step11-worker-max-concurrency",
+        type=int,
+        default=None,
+        help="Override Step11 character worker concurrency when Step12 needs to auto-run Step11.",
+    )
 
     parser.add_argument("--slot-min", type=int, default=6)
     parser.add_argument("--slot-max", type=int, default=10)
@@ -399,7 +414,11 @@ def main() -> None:
         _validate_step9_bundle(step9_bundle)
         step10_bundle = _run_step10_from_step9_bundle(step9_bundle, max_retries=args.step10_max_retries)
         _validate_step10_bundle(step10_bundle)
-        bundle = _run_step11_from_step10_bundle(step10_bundle, max_retries=args.step11_max_retries)
+        bundle = _run_step11_from_step10_bundle(
+            step10_bundle,
+            max_retries=args.step11_max_retries,
+            worker_max_concurrency=args.step11_worker_max_concurrency,
+        )
     else:
         if args.step11_trace:
             p11 = Path(args.step11_trace).expanduser().resolve()
@@ -461,7 +480,11 @@ def main() -> None:
                 step10_bundle = _run_step10_from_step9_bundle(step9_bundle, max_retries=args.step10_max_retries)
 
             _validate_step10_bundle(step10_bundle)
-            bundle = _run_step11_from_step10_bundle(step10_bundle, max_retries=args.step11_max_retries)
+            bundle = _run_step11_from_step10_bundle(
+                step10_bundle,
+                max_retries=args.step11_max_retries,
+                worker_max_concurrency=args.step11_worker_max_concurrency,
+            )
 
     _validate_step11_bundle(bundle)
 

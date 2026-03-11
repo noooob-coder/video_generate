@@ -374,3 +374,7 @@ embeddings:
   local:
     dim: 1024
     ngram: 2
+
+runtime:
+  step11:
+    worker_max_concurrency: 4

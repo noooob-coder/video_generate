@@ -355,6 +355,12 @@ def main() -> None:
     parser.add_argument("--step11-max-retries", type=int, default=2)
     parser.add_argument("--step10-max-retries", type=int, default=1)
     parser.add_argument("--step9-max-retries", type=int, default=1)
+    parser.add_argument(
+        "--step11-worker-max-concurrency",
+        type=int,
+        default=None,
+        help="Override Step11 character worker concurrency when Step14 needs to auto-run Step11.",
+    )
 
     parser.add_argument("--slot-min", type=int, default=6)
     parser.add_argument("--slot-max", type=int, default=10)
@@ -385,7 +391,11 @@ def main() -> None:
         _validate_step9_bundle(step9_bundle)
         step10_bundle = _run_step10_from_step9_bundle(step9_bundle, max_retries=args.step10_max_retries)
         _validate_step10_bundle(step10_bundle)
-        step11_bundle = _run_step11_from_step10_bundle(step10_bundle, max_retries=args.step11_max_retries)
+        step11_bundle = _run_step11_from_step10_bundle(
+            step10_bundle,
+            max_retries=args.step11_max_retries,
+            worker_max_concurrency=args.step11_worker_max_concurrency,
+        )
         _validate_step11_bundle(step11_bundle)
         step12_bundle = _run_step12_from_step11_bundle(step11_bundle, max_retries=args.step12_max_retries)
         _validate_step12_bundle(step12_bundle)
@@ -479,7 +489,11 @@ def main() -> None:
                         step10_bundle = _run_step10_from_step9_bundle(step9_bundle, max_retries=args.step10_max_retries)
 
                     _validate_step10_bundle(step10_bundle)
-                    step11_bundle = _run_step11_from_step10_bundle(step10_bundle, max_retries=args.step11_max_retries)
+                    step11_bundle = _run_step11_from_step10_bundle(
+                        step10_bundle,
+                        max_retries=args.step11_max_retries,
+                        worker_max_concurrency=args.step11_worker_max_concurrency,
+                    )
 
                 _validate_step11_bundle(step11_bundle)
                 step12_bundle = _run_step12_from_step11_bundle(step11_bundle, max_retries=args.step12_max_retries)

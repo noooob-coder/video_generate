@@ -56,7 +56,8 @@ from src.models import (
     Step10PressureTestReport,
     Step10SelfCheck,
 )
-from src.script_generator import Stage10SceneWritingPipeline, Stage11CharacterGenerationPipeline
+from src.script_generator import CharacterSpecBuilder, Stage10SceneWritingPipeline, Stage11CharacterGenerationPipeline
+from src.script_generator.stage11_character_generation import resolve_step11_worker_max_concurrency
 
 from run_step10 import (
     Step9Bundle,
@@ -393,6 +394,12 @@ def main() -> None:
     parser.add_argument("--max-retries", type=int, default=2)
     parser.add_argument("--step9-max-retries", type=int, default=1)
     parser.add_argument("--step10-max-retries", type=int, default=1)
+    parser.add_argument(
+        "--step11-worker-max-concurrency",
+        type=int,
+        default=None,
+        help="Override Step11 character worker concurrency. Falls back to config runtime.step11.worker_max_concurrency.",
+    )
 
     parser.add_argument("--slot-min", type=int, default=6)
     parser.add_argument("--slot-max", type=int, default=10)
@@ -412,6 +419,7 @@ def main() -> None:
     parser.add_argument("--containers-n", type=int, default=None)
     args = parser.parse_args()
     args = enforce_no_retry_in_production(args)
+    worker_max_concurrency = resolve_step11_worker_max_concurrency(args.step11_worker_max_concurrency)
 
     user_input = (args.user_input or "").strip()
     bundle: Optional[Step10Bundle] = None
@@ -478,7 +486,9 @@ def main() -> None:
         tmp_id_hint=tmp_id_hint,
     )
 
-    pipeline = Stage11CharacterGenerationPipeline()
+    pipeline = Stage11CharacterGenerationPipeline(
+        builder=CharacterSpecBuilder(worker_max_concurrency=worker_max_concurrency)
+    )
     revision_notes: List[str] = []
     attempt_records: List[dict] = []
     max_retries = max(0, int(args.max_retries))

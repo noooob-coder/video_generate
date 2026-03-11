@@ -81,6 +81,14 @@ python scripts/run_step11.py
 python scripts/run_step11.py --step10-trace tmp/<tmp_id>/step10/04_trace.json
 ```
 
+覆盖 Step11 角色 worker 并发：
+
+```bash
+python scripts/run_step11.py --step10-trace tmp/<tmp_id>/step10/04_trace.json --step11-worker-max-concurrency 8
+```
+
+默认值读取 `config/config.yaml -> runtime.step11.worker_max_concurrency`，当前默认值为 `4`。
+
 从用户输入直跑（自动补齐 Step8->Step10）：
 
 ```bash

@@ -870,6 +870,14 @@ python scripts/run_step11.py
 python scripts/run_step11.py --step10-trace tmp/<tmp_id>/step10/04_trace.json
 ```
 
+调整 Step11 角色 worker 并发：
+
+```bash
+python scripts/run_step11.py --step10-trace tmp/<tmp_id>/step10/04_trace.json --step11-worker-max-concurrency 8
+```
+
+Step11 的默认并发来自 `config/config.yaml` 中的 `runtime.step11.worker_max_concurrency`，当前默认值为 `4`。如果 Step12 / Step13 / Step14 需要自动补跑 Step11，也支持传入同一个 `--step11-worker-max-concurrency` 参数。
+
 Step11 输出目录：`tmp/<tmp_id>/step11/`
 - `01_character_specs.md`
 - `02_self_check.json`
